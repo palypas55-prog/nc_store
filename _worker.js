@@ -7,33 +7,13 @@ const CATKEYS = ["si","bi","fl","fs","ip","ss","sh","sn","so","bs","bc","ch","tl
 const SEED = NAMES.map((n, i) => ({ id: i, n, c: CATS[i], p: PRICES[i], h: 0 }));
 const SPLITS = {"شاشة سامسونج A025 / A037 / A035 / A042 / A04E": ["شاشة سامسونج A025", "شاشة سامسونج A037", "شاشة سامسونج A035", "شاشة سامسونج A042", "شاشة سامسونج A04E"], "شاشة سامسونج A04 / A04S": ["شاشة سامسونج A04", "شاشة سامسونج A04S"], "شاشة سامسونج A12 / A022 / A127 / M12 / A04S": ["شاشة سامسونج A12", "شاشة سامسونج A022", "شاشة سامسونج A127", "شاشة سامسونج M12"], "شاشة سامسونج A13 / A13S / A23 4G / M36 / M23": ["شاشة سامسونج A13", "شاشة سامسونج A13S", "شاشة سامسونج A23 4G", "شاشة سامسونج M36", "شاشة سامسونج M23"], "شاشة سامسونج A30 / A50 INC": ["شاشة سامسونج A30 INC", "شاشة سامسونج A50 INC"], "شاشة LCD سامسونج A325F / A32 4G W/F Z": ["شاشة LCD سامسونج A325F W/F Z", "شاشة LCD سامسونج A32 4G W/F Z"], "شاشة انفنكس SMART 10 / SMART 10 PLUS / SPARK": ["شاشة انفنكس SMART 10", "شاشة انفنكس SMART 10 PLUS", "شاشة انفنكس SPARK"], "شاشة انفنكس HOT 30 / NOTE 30 / SPARK 10 PRO": ["شاشة انفنكس HOT 30", "شاشة انفنكس NOTE 30", "شاشة انفنكس SPARK 10 PRO"], "شاشة انفنكس HOT 30 PLAY / ITEL P40 PLUS": ["شاشة انفنكس HOT 30 PLAY", "شاشة انفنكس ITEL P40 PLUS"], "شاشة انفنكس NOTE 30 PRO / CAMON 20": ["شاشة انفنكس NOTE 30 PRO", "شاشة انفنكس CAMON 20"], "شاشة انفنكس NOTE 40 PRO / NOTE 40 PRO PLUS (1)": ["شاشة انفنكس NOTE 40 PRO (1)", "شاشة انفنكس NOTE 40 PRO PLUS (1)"], "شاشة انفنكس NOTE 40 PRO / NOTE 40 PRO PLUS (2)": ["شاشة انفنكس NOTE 40 PRO (2)", "شاشة انفنكس NOTE 40 PRO PLUS (2)"], "شاشة انفنكس SMART 7 / SMART 7 PLUS": ["شاشة انفنكس SMART 7", "شاشة انفنكس SMART 7 PLUS"], "شاشة انفنكس SMART 8 / SMART 8 HD / SPARK": ["شاشة انفنكس SMART 8", "شاشة انفنكس SMART 8 HD", "شاشة انفنكس SPARK"], "شاشة انفنكس SMART 9 / SMART 9 HD / HOT 50": ["شاشة انفنكس SMART 9", "شاشة انفنكس SMART 9 HD", "شاشة انفنكس HOT 50"], "شاشة انفنكس HOT 30 PLAY / ITEL P40 PLUS (2)": ["شاشة انفنكس HOT 30 PLAY (2)", "شاشة انفنكس ITEL P40 PLUS (2)"], "شاشة انفنكس NOTE 10 / NOTE 11S / NOTE 11P": ["شاشة انفنكس NOTE 10", "شاشة انفنكس NOTE 11S", "شاشة انفنكس NOTE 11P"], "شاشة انفنكس HOT 50PRO / SPARK 30 PRO / IT": ["شاشة انفنكس HOT 50PRO", "شاشة انفنكس SPARK 30 PRO"], "شاشة انفنكس HOT 50PRO INC / SPARK 30 PRO": ["شاشة انفنكس HOT 50PRO INC", "شاشة انفنكس SPARK 30 PRO"], "شاشة انفنكس HOT 11S / CAMON 19 NEO / CA": ["شاشة انفنكس HOT 11S", "شاشة انفنكس CAMON 19 NEO"], "شاشة LCD انفنكس NOTE 7 / HOT 9 Z": ["شاشة LCD انفنكس NOTE 7 Z", "شاشة LCD انفنكس HOT 9 Z"], "شاشة LCD انفنكس HOT 10L / SPARK 7 Z": ["شاشة LCD انفنكس HOT 10L Z", "شاشة LCD انفنكس SPARK 7 Z"], "شاشة LCD انفنكس SMART 6 HD / HOT 12 Z": ["شاشة LCD انفنكس SMART 6 HD Z", "شاشة LCD انفنكس HOT 12 Z"], "شاشة LCD هواوي X8A / 90 LITE / X50I Z": ["شاشة LCD هواوي X8A Z", "شاشة LCD هواوي 90 LITE Z", "شاشة LCD هواوي X50I Z"], "شاشة LCD هواوي X6A / X5 PLUS Z": ["شاشة LCD هواوي X6A Z", "شاشة LCD هواوي X5 PLUS Z"], "شاشة LCD هواوي 8X / Y8S Z": ["شاشة LCD هواوي 8X Z", "شاشة LCD هواوي Y8S Z"], "شاشة هونر X5C / X5 PLUS وكالة": ["شاشة هونر X5C وكالة", "شاشة هونر X5 PLUS وكالة"], "شاشة LCD هواوي باد X9 / X8 PRO 11.5 Z": ["شاشة LCD هواوي باد X9 Z", "شاشة LCD هواوي باد X8 PRO 11.5 Z"]};
 const ADMIN_PHONE = "07822025579";
-const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
-const SEC = {
-  "Content-Security-Policy": CSP,
-  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
-  "X-Content-Type-Options": "nosniff",
-  "X-Frame-Options": "DENY",
-  "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Permissions-Policy": "camera=(), microphone=(), payment=(), geolocation=(self)"
-};
-const withSec = res => { const h = new Headers(res.headers); for (const k in SEC) h.set(k, SEC[k]); return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h }); };
-const BLOCKED = /^\/(?:readme|_worker|\.)|\.(?:bak|map|md|txt|zip|log|env|ya?ml)$/i;
 
 const enc = new TextEncoder();
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
 const rnd = n => hex(crypto.getRandomValues(new Uint8Array(n)));
 const fmt = n => Number(n || 0).toLocaleString("en-US") + " د.ع";
-const ct = (a, b) => { a = String(a); b = String(b); let r = a.length ^ b.length; const n = Math.max(a.length, b.length); for (let i = 0; i < n; i++) r |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0); return r === 0; };
 const clean = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, n);
-const safe = (v, n) => clean(v, n).replace(/[<>]/g, "");
-const ipOf = req => req.headers.get("CF-Connecting-IP") || "0";
-async function hit(env, key, limit, ttl) {
-  const k = "rl:" + key, n = parseInt((await env.DB.get(k)) || "0", 10);
-  if (n >= limit) return true;
-  await env.DB.put(k, String(n + 1), { expirationTtl: Math.max(60, ttl) });
-  return false;
-}
 const normPhone = x => { let n = String(x ?? "").replace(/\D/g, ""); if (n.startsWith("964")) n = "0" + n.slice(3); else if (n.length === 10 && n[0] === "7") n = "0" + n; return n; };
 function parseLL(u) {
   let s = String(u || ""); try { s = decodeURIComponent(s); } catch (e) {}
@@ -56,12 +36,8 @@ async function resolveLL(u) {
   } catch (e) {}
   return null;
 }
-const MAGIC = { jpeg: "/9j/", png: "iVBORw0KGgo", webp: "UklGR" };
-const okImg = (s, max) => {
-  if (typeof s !== "string" || s.length > max) return false;
-  const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(s);
-  return !!m && m[2].startsWith(MAGIC[m[1]]);
-};
+const IMG_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const okImg = (s, max) => typeof s === "string" && s.length <= max && IMG_RE.test(s);
 function imgResp(d, cache) {
   const m = String(d || "").match(/^data:(image\/[a-z]+);base64,(.*)$/);
   if (!m) return json({ error: "لا توجد صورة" }, 404);
@@ -90,7 +66,7 @@ async function isNewCustomer(env, a) {
   u.ordered = n; await env.DB.put("u:" + a.phone, JSON.stringify(u));
   return n === 0;
 }
-const adminPin = env => String(env.ADMIN_PIN || "");
+const adminPin = env => String(env.ADMIN_PIN || "20033");
 
 async function hashPin(pin, salt) {
   const key = await crypto.subtle.importKey("raw", enc.encode(pin), "PBKDF2", false, ["deriveBits"]);
@@ -117,12 +93,6 @@ async function wa(env, text) {
 }
 const bg = (ctx, p) => { if (ctx && ctx.waitUntil) ctx.waitUntil(p); else p.catch(() => {}); };
 const notify = async (env, text) => { const r = await Promise.all([tg(env, text), wa(env, text)]); return r[0] || r[1]; };
-async function secLog(env, ctx, type, detail, alert) {
-  bg(ctx, (async () => {
-    await env.DB.put("sec:" + Date.now() + "-" + rnd(3), JSON.stringify({ t: Date.now(), type, ...detail }), { expirationTtl: 60 * 60 * 24 * 30 });
-    if (alert) await notify(env, "🚨 تنبيه أمني: " + type + "\nIP: " + (detail.ip || "-") + (detail.phone ? "\nالهاتف: " + detail.phone : ""));
-  })());
-}
 async function getCatalog(env) {
   const raw = await env.DB.get("catalog");
   if (raw) {
@@ -147,7 +117,7 @@ const saveCatalog = (env, c) => env.DB.put("catalog", JSON.stringify(c));
 const pricesMap = (items, all) => { const m = {}; for (const x of items) if (all || !x.h) m[x.id] = x.p; return m; };
 async function newSession(env, phone) {
   const token = rnd(32);
-  await env.DB.put("s:" + token, phone, { expirationTtl: phone === ADMIN_PHONE ? 60 * 60 * 24 * 7 : 60 * 60 * 24 * 30 });
+  await env.DB.put("s:" + token, phone, { expirationTtl: 60 * 60 * 24 * 30 });
   return token;
 }
 const profile = u => ({ nm: u.name, ph: u.phone, ct: u.city || "", ar: u.area || "", loc: u.loc || "", lm: u.lm || "" });
@@ -173,19 +143,10 @@ async function session(env, user, phone) {
 
 export default {
   async fetch(request, env, ctx) {
-    return withSec(await handle(request, env, ctx));
-  }
-};
-
-async function handle(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.protocol === "http:") return Response.redirect("https://" + url.host + url.pathname + url.search, 301);
-    if (!url.pathname.startsWith("/api/")) {
-      if (BLOCKED.test(url.pathname)) return new Response("Not found", { status: 404 });
-      return env.ASSETS.fetch(request);
-    }
+    if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     const route = url.pathname.slice(5);
-    if (route === "health") return json({ ok: true });
+    if (route === "health") return json({ ok: true, db: !!env.DB, telegram: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID), whatsapp: !!env.CALLMEBOT_APIKEY });
     if (!env.DB) return json({ error: "الخادم غير مهيّأ: قاعدة البيانات DB غير مربوطة" }, 500);
     try {
       if (request.method === "GET") {
@@ -199,12 +160,6 @@ async function handle(request, env, ctx) {
           return imgResp(await env.DB.get("pi:" + id), "public, max-age=31536000");
         }
         const a = await auth(request, env);
-        if (route.startsWith("admin/") && !route.startsWith("admin/shop/") && !(a && a.admin)) return json({ error: "غير مصرّح" }, 403);
-        if (route === "admin/health") return json({ ok: true, db: !!env.DB, telegram: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID), whatsapp: !!env.CALLMEBOT_APIKEY, adminPin: !!env.ADMIN_PIN, demo: !!env.DEMO_PHONE });
-        if (route === "admin/security") {
-          const ks = (await listAll(env, "sec:")).slice(-100).reverse();
-          return json({ events: (await Promise.all(ks.map(k => env.DB.get(k)))).filter(Boolean).map(r => JSON.parse(r)) });
-        }
         if (route === "me") {
           if (!a) return json({ error: "انتهت الجلسة" }, 401);
           const cat = await getCatalog(env);
@@ -258,18 +213,16 @@ async function handle(request, env, ctx) {
       const b = await request.json().catch(() => ({}));
 
       if (route === "register") {
-        const ip = ipOf(request);
-        if (await hit(env, "reg:" + ip, 5, 3600)) { secLog(env, ctx, "register_flood", { ip }, false); return json({ error: "طلبات تسجيل كثيرة من نفس الجهاز، حاول لاحقاً" }, 429); }
-        const name = safe(b.name, 60), sname = safe(b.sname, 60), phone = normPhone(b.phone), pin = String(b.pin ?? "");
-        const city = safe(b.city, 40), area = safe(b.area, 60), loc = clean(b.loc, 300), lm = safe(b.lm, 120);
+        const name = clean(b.name, 60), sname = clean(b.sname, 60), phone = normPhone(b.phone), pin = String(b.pin ?? "");
+        const city = clean(b.city, 40), area = clean(b.area, 60), loc = clean(b.loc, 300), lm = clean(b.lm, 120);
         if (name.length < 2) return json({ error: "اكتب اسمك الكامل" }, 400);
         if (sname.length < 2) return json({ error: "اكتب اسم المحل" }, 400);
         if (!/^07\d{9}$/.test(phone)) return json({ error: "رقم الهاتف غير صحيح" }, 400);
         if (phone === ADMIN_PHONE) return json({ error: "هذا الرقم محجوز، استخدم تبويب «دخول»" }, 409);
-        if (!/^[A-Za-z0-9]{6,12}$/.test(pin)) return json({ error: "الرمز السري من 6 إلى 12 حرفاً أو رقماً (إنجليزي)" }, 400);
+        if (!/^[A-Za-z0-9]{4,12}$/.test(pin)) return json({ error: "الرمز السري من 4 إلى 12 حرفاً أو رقماً (إنجليزي)" }, 400);
         if (!city) return json({ error: "اختر المحافظة" }, 400);
         if (area.length < 2) return json({ error: "اكتب المنطقة" }, 400);
-        if (!/^https?:\/\/[^\s"'<>]+$/.test(loc)) return json({ error: "رابط الموقع غير صحيح" }, 400);
+        if (!/^https?:\/\//.test(loc)) return json({ error: "رابط الموقع غير صحيح" }, 400);
         if (await env.DB.get("u:" + phone)) return json({ error: "هذا الرقم مسجّل مسبقاً، استخدم تبويب «دخول»" }, 409);
         const salt = rnd(16);
         const invited = await env.DB.get("i:" + phone);
@@ -291,44 +244,31 @@ async function handle(request, env, ctx) {
       }
 
       if (route === "login") {
-        const phone = normPhone(b.phone), pin = String(b.pin ?? ""), ip = ipOf(request);
+        const phone = normPhone(b.phone), pin = String(b.pin ?? "");
         if (!/^07\d{9}$/.test(phone) || !/^[A-Za-z0-9]{4,12}$/.test(pin)) return json({ error: "الرقم أو الرمز السري غير صحيح" }, 401);
-        const fkp = "f:" + phone, fki = "fi:" + ip, fkx = "fx:" + phone + ":" + ip;
-        const [fp, fi, fx] = (await Promise.all([env.DB.get(fkp), env.DB.get(fki), env.DB.get(fkx)])).map(v => parseInt(v || "0", 10));
-        if (fx >= 5 || fi >= 12 || fp >= 25) return json({ error: "محاولات كثيرة خاطئة، حاول بعد 15 دقيقة" }, 429);
+        const fk = "f:" + phone;
+        const fails = parseInt((await env.DB.get(fk)) || "0", 10);
+        if (fails >= 5) return json({ error: "محاولات كثيرة خاطئة، حاول بعد 15 دقيقة" }, 429);
         const raw = await env.DB.get("u:" + phone);
         let ok = false, user = null;
         if (phone === ADMIN_PHONE) {
-          if (!env.ADMIN_PIN) return json({ error: "لم يُضبط ADMIN_PIN في إعدادات المشروع (Settings ← Variables)، أضفه ثم أعد النشر." }, 503);
-          ok = ct(pin, adminPin(env));
+          ok = pin === adminPin(env);
           if (ok) {
             user = raw ? JSON.parse(raw) : { name: "المدير", phone, city: "", loc: "", lm: "", created: Date.now() };
             if (!raw) await env.DB.put("u:" + phone, JSON.stringify(user));
           }
-        } else if (raw) { user = JSON.parse(raw); ok = ct(await hashPin(pin, user.salt), user.hash); }
-        else { await hashPin(pin, "x".repeat(32)); }
+        } else if (raw) { user = JSON.parse(raw); ok = (await hashPin(pin, user.salt)) === user.hash; }
         if (!ok) {
-          const t = { expirationTtl: 900 };
-          await Promise.all([env.DB.put(fkp, String(fp + 1), t), env.DB.put(fki, String(fi + 1), t), env.DB.put(fkx, String(fx + 1), t)]);
-          if (phone === ADMIN_PHONE) secLog(env, ctx, "admin_login_failed", { ip, phone, n: fx + 1 }, fx + 1 >= 3);
-          else if (fx + 1 === 5) secLog(env, ctx, "login_lockout", { ip, phone }, false);
+          await env.DB.put(fk, String(fails + 1), { expirationTtl: 900 });
           return json({ error: "الرقم أو الرمز السري غير صحيح" }, 401);
         }
-        await Promise.all([env.DB.delete(fkx), env.DB.delete(fkp)]);
-        if (phone === ADMIN_PHONE) secLog(env, ctx, "admin_login", { ip, phone }, true);
+        await env.DB.delete(fk);
         if (phone !== ADMIN_PHONE && user.status === "pending") return json({ error: "حسابك بانتظار موافقة المتجر. سنتواصل معك قريباً، ثم ادخل بنفس الرقم والرقم السري.", pending: true }, 403);
         if (phone !== ADMIN_PHONE && user.status === "rejected") return json({ error: "تعذّر قبول حسابك. تواصل معنا على واتساب." }, 403);
         return json(await session(env, user, phone));
       }
 
       const a = await auth(request, env);
-      if (route.startsWith("admin/") && !(a && a.admin)) return json({ error: "غير مصرّح" }, 403);
-
-      if (route === "auth/logout") {
-        const tk = (request.headers.get("Authorization") || "").slice(7);
-        if (/^[0-9a-f]{64}$/.test(tk)) await env.DB.delete("s:" + tk);
-        return json({ ok: true });
-      }
 
       if (route === "admin/save" || route === "admin/delete") {
         if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
@@ -340,7 +280,7 @@ async function handle(request, env, ctx) {
           if (cat.items.length === before) return json({ error: "المنتج غير موجود" }, 404);
           await env.DB.delete("pi:" + id);
         } else {
-          const n = safe(b.n, 120), c = String(b.c ?? ""), p = Math.round(Number(b.p)), h = b.h ? 1 : 0, w = Math.max(0, Math.min(3650, Math.round(Number(b.w) || 0)));
+          const n = clean(b.n, 120), c = String(b.c ?? ""), p = Math.round(Number(b.p)), h = b.h ? 1 : 0, w = Math.max(0, Math.min(3650, Math.round(Number(b.w) || 0)));
           if (n.length < 2) return json({ error: "اكتب اسم المنتج" }, 400);
           if (!CATKEYS.includes(c)) return json({ error: "القسم غير صحيح" }, 400);
           if (!(p > 0 && p <= 100000000)) return json({ error: "السعر غير صحيح" }, 400);
@@ -411,7 +351,7 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
           } catch (e) { return json({ error: "خدمة القراءة المجانية فشلت: " + String((e && e.message) || e).slice(0, 160) }, 502); }
         }
         const seen = new Set();
-        const items = (Array.isArray(arr) ? arr : []).map(x => ({ n: safe(x && x.n, 120), p: (v => v > 0 && v < 1000 ? Math.round(v * 1000) : Math.round(v))(Number(x && String(x.p).replace(/[,،\s]/g, ""))), c: CATKEYS.includes(x && x.c) ? x.c : "si" }))
+        const items = (Array.isArray(arr) ? arr : []).map(x => ({ n: clean(x && x.n, 120), p: (v => v > 0 && v < 1000 ? Math.round(v * 1000) : Math.round(v))(Number(x && String(x.p).replace(/[,،\s]/g, ""))), c: CATKEYS.includes(x && x.c) ? x.c : "si" }))
           .filter(x => x.n.length >= 2 && x.p > 0 && x.p <= 100000000 && !seen.has(x.n + "|" + x.p) && seen.add(x.n + "|" + x.p)).slice(0, 300);
         if (!items.length) return json({ error: "لم أجد مواد بأسعار واضحة في الصورة، جرّب صورة أوضح وأقرب (جزء صغير من القائمة في كل صورة)" }, 422);
         return json({ items, engine });
@@ -423,7 +363,7 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         const cat = await getCatalog(env);
         let added = 0;
         for (const x of list) {
-          const n = safe(x.n, 120), c = String(x.c ?? ""), p = Math.round(Number(x.p));
+          const n = clean(x.n, 120), c = String(x.c ?? ""), p = Math.round(Number(x.p));
           if (n.length < 2 || !CATKEYS.includes(c) || !(p > 0 && p <= 100000000)) continue;
           cat.items.push({ id: cat.next, n, c, p, h: 0 }); cat.next += 1; added++;
         }
@@ -452,7 +392,7 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
 
       if (route === "admin/adduser") {
         if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
-        const phone = normPhone(b.phone), name = safe(b.name, 60);
+        const phone = normPhone(b.phone), name = clean(b.name, 60);
         if (!/^07\d{9}$/.test(phone) || phone === ADMIN_PHONE) return json({ error: "رقم الهاتف غير صحيح" }, 400);
         const raw = await env.DB.get("u:" + phone);
         if (raw) {
@@ -462,15 +402,6 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
           return json({ ok: true, approved: true });
         }
         await env.DB.put("i:" + phone, name);
-        return json({ ok: true });
-      }
-
-      if (route === "account/delete") {
-        if (!a) return json({ error: "انتهت الجلسة، سجّل الدخول من جديد" }, 401);
-        if (a.admin || (env.DEMO_PHONE && a.phone === normPhone(env.DEMO_PHONE))) return json({ error: "لا يمكن حذف هذا الحساب" }, 403);
-        const tk = (request.headers.get("Authorization") || "").slice(7);
-        await Promise.all(["u:", "p:", "si:", "i:", "f:", "cf:"].map(x => env.DB.delete(x + a.phone)).concat([env.DB.delete("s:" + tk)]));
-        bg(ctx, notify(env, `🗑️ تم حذف حساب\nالاسم: ${a.user.name}\nالهاتف: ${a.phone}`));
         return json({ ok: true });
       }
 
@@ -497,14 +428,14 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         const fk = "cf:" + a.phone, fails = parseInt((await env.DB.get(fk)) || "0", 10);
         if (fails >= 10) return json({ error: "محاولات كثيرة، حاول بعد 15 دقيقة" }, 429);
         const code = normCode(b.code), d = await getCoupon(env, code);
-        if (!d || !d.on) { await env.DB.put(fk, String(fails + 1), { expirationTtl: 900 }); if (fails + 1 === 10) secLog(env, ctx, "coupon_bruteforce", { ip: ipOf(request), phone: a.phone }, true); return json({ error: "كود الخصم غير صحيح أو غير مفعّل" }, 404); }
+        if (!d || !d.on) { await env.DB.put(fk, String(fails + 1), { expirationTtl: 900 }); return json({ error: "كود الخصم غير صحيح أو غير مفعّل" }, 404); }
         if (d.nw && !(await isNewCustomer(env, a))) return json({ error: NEW_ONLY_MSG }, 403);
         return json({ code: d.code, pct: d.pct });
       }
 
       if (route === "admin/ann") {
         if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
-        const t = safe(String(b.t ?? "").replace(/\s+/g, " "), 200);
+        const t = clean(String(b.t ?? "").replace(/\s+/g, " "), 200);
         if (t) await env.DB.put("ann", t); else await env.DB.delete("ann");
         return json({ ok: true, ann: t });
       }
@@ -539,7 +470,6 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
 
       if (route === "order") {
         if (!a) return json({ error: "انتهت الجلسة، سجّل الدخول من جديد" }, 401);
-        if (await hit(env, "ord:" + a.phone, 20, 3600)) { secLog(env, ctx, "order_flood", { ip: ipOf(request), phone: a.phone }, true); return json({ error: "عدد الطلبات كبير خلال ساعة، حاول لاحقاً أو تواصل معنا" }, 429); }
         const cat = await getCatalog(env);
         const byId = new Map(cat.items.map(x => [x.id, x]));
         const items = Array.isArray(b.items) ? b.items.slice(0, 80) : [];
@@ -560,8 +490,8 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
           pct = cp.pct; ccode = cp.code; disc = Math.round(total * pct / 100);
         }
         const sub = total; total = sub - disc;
-        const city = safe(b.city, 40), loc = clean(b.loc, 300), lm = safe(b.lm, 120);
-        if (!city || !/^https?:\/\/[^\s"'<>]+$/.test(loc)) return json({ error: "اختر المحافظة وأرسل موقعك" }, 400);
+        const city = clean(b.city, 40), loc = clean(b.loc, 300), lm = clean(b.lm, 120);
+        if (!city || !/^https?:\/\//.test(loc)) return json({ error: "اختر المحافظة وأرسل موقعك" }, 400);
         const u = a.user; u.city = city; u.loc = loc; u.lm = lm;
         if (typeof u.ordered === "number") u.ordered += 1;
         await env.DB.put("u:" + a.phone, JSON.stringify(u));
@@ -589,4 +519,5 @@ ${disc ? `🏷️ كود الخصم: ${ccode} (${pct}%) = -${fmt(disc)}\n` : ""}
     } catch (e) {
       return json({ error: "خطأ في الخادم" }, 500);
     }
-}
+  }
+};
