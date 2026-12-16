@@ -124,6 +124,28 @@ html,body{overflow-x:hidden}
 <div class="ov" id="ov"><div class="panel" id="panel"></div></div>
 <div class="ov" id="reg"></div>
 
+<style>
+#tabbar{position:fixed;left:0;right:0;bottom:0;z-index:15;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+#tabbar button{flex:1;background:none;border:0;color:var(--mute);font-size:11.5px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+#tabbar button b{font-size:21px;line-height:1.2;font-weight:400}
+#tabbar button.on{color:var(--brand)}
+#tabbar i{position:absolute;top:-2px;left:22%;background:var(--brand);color:#fff;border-radius:99px;min-width:18px;font-size:11px;font-style:normal;padding:0 4px}
+#tabbar i:empty{display:none}
+#ov{bottom:calc(56px + env(safe-area-inset-bottom))}
+#ov .pf{padding-bottom:14px}
+.stars{display:flex;justify-content:center;gap:4px;direction:ltr}.stars button{background:none;border:0;font-size:30px;color:#f5b301}
+.likes{display:flex;gap:8px;justify-content:center;margin:6px 0}.likes button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.msg{max-width:82%;padding:8px 12px;border-radius:14px;margin-bottom:8px;background:var(--bg);white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+.msg.me{background:var(--brand);color:#fff;margin-right:auto}
+</style>
+<nav id="tabbar">
+  <button data-nav="home" class="on"><b>🏠</b>الرئيسية</button>
+  <button data-nav="cats"><b>🗂️</b>الأقسام</button>
+  <button data-nav="cart"><b>🛒</b>السلة<i id="count2"></i></button>
+  <button data-nav="orders"><b>🛍️</b>طلباتي</button>
+  <button data-nav="acct"><b>👤</b>الحساب</button>
+</nav>
+
 <script>
 const ROWS=[
 ["بطارية آيفون XMAX", "bi"],
@@ -330,7 +352,7 @@ function setSession(d){
   if(d.token){tok=d.token;saveTok();}
   prof=d.profile;
   if(d.prices){PRICES_MAP=d.prices;P.forEach(x=>x.p=PRICES_MAP[x.id]??null);}
-  isAdmin=!!d.admin;pendingN=d.pending||0;ordersN=d.orders||0;$("#adm").style.display=isAdmin?"":"none";badge();if(isAdmin)startPoll();
+  isAdmin=!!d.admin;pendingN=d.pending||0;ordersN=d.orders||0;supportN=d.support||0;$("#adm").style.display=isAdmin?"":"none";badge();if(isAdmin)startPoll();
   grid();count();
 }
 let dip=null;
@@ -368,7 +390,7 @@ function grid(){
   const l=P.filter(x=>(cat==="all"||x.c===cat)&&(!q||x.n.toLowerCase().includes(q)));
   $("#grid").innerHTML=l.length?l.map(x=>`<div class="p">${x.m?`<div class="pic photo"><img src="/api/img/${x.id}?v=${x.m}" alt="" loading="lazy"></div>`:PHOTO[x.c]?`<div class="pic photo"><img src="${PHOTO[x.c]}" alt="${x.n}" loading="lazy"></div>`:`<div class="pic">${ART[x.c]}<img class="wm" src="logo.png" alt="NC_store"></div>`}<div class="brand">${CATS[x.c]}</div><div class="name">${x.n}</div>${prof&&x.p!=null?`<div class="price">${fmt(x.p)}</div><div class="stock">متوفر</div><button class="add" data-a="${x.id}">أضف للسلة</button>`:`<div class="price lock">🔒 السعر بعد تسجيل الدخول</div><div class="stock">متوفر</div><button class="add" data-needreg>سجّل الدخول لرؤية السعر</button>`}${isAdmin?`<button class="add" style="background:#334155;margin-top:6px" data-aedit2="${x.id}">✏️ تعديل المنتج</button>`:""}</div>`).join(""):`<div class="empty">لا توجد منتجات مطابقة 🔍</div>`;
 }
-function count(){ $("#count").textContent=Object.values(cart).reduce((a,b)=>a+b,0);}
+function count(){ const n=Object.values(cart).reduce((a,b)=>a+b,0);$("#count").textContent=n;$("#count2").textContent=n||"";}
 
 function cartView(){
   const ids=Object.keys(cart);
@@ -387,14 +409,99 @@ function checkout(){
   <div class="pf"><div class="tot"><span>المجموع</span><span>${fmt(total())}</span></div><button class="main" data-send>تأكيد الطلب</button></div>`;
   $("#ct").value=prof.ct||"";$("#lc").value=prof.loc||"";$("#lm").value=prof.lm||"";
 }
-function doneOk(no,wa){
-  $("#panel").innerHTML=`<div class="ph">تم استلام طلبك<button class="x" data-close>×</button></div><div class="done"><div class="big">✅</div><h3>رقم طلبك #${no}</h3><p>تم الطلب بنجاح، لا تحتاج لإرسال أي رسالة. سنتصل بك قريباً لتأكيد التوصيل. شكراً لك!</p>${wa?`<p>للتأكيد السريع أرسل طلبك أيضاً عبر واتساب:</p><a class="main wa" href="${wa}" target="_blank" rel="noopener">إرسال عبر واتساب</a>`:""}</div>`;
+function doneOk(no,wa,k){
+  $("#panel").innerHTML=`<div class="ph">تم استلام طلبك<button class="x" data-close>×</button></div><div class="done"><div class="big">✅</div><h3>رقم طلبك #${no}</h3><p>تم الطلب بنجاح، لا تحتاج لإرسال أي رسالة. سنتصل بك قريباً لتأكيد التوصيل. شكراً لك!</p>${k?`<button class="main" data-rate="${k}" data-new>⭐ قيّم طلبك (نجوم وملاحظة)</button>`:""}${wa?`<p>للتأكيد السريع أرسل طلبك أيضاً عبر واتساب:</p><a class="main wa" href="${wa}" target="_blank" rel="noopener">إرسال عبر واتساب</a>`:""}</div>`;
 }
 function acctView(){
-  $("#panel").innerHTML=`<div class="ph">حسابي<button class="x" data-close>×</button></div><div class="pb"><div class="cod" style="margin-top:0">👤 ${esc(prof.nm)}<br>📞 ${esc(prof.ph)}</div></div><div class="pf"><button class="main alt" data-logout style="margin:0">تسجيل الخروج</button><button class="main alt" data-install style="margin-top:8px">📲 تثبيت التطبيق على الشاشة الرئيسية</button><a href="/privacy.html" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:10px;font-size:13px;color:var(--mute)">سياسة الخصوصية وشروط الاستخدام</a><button class="main alt" data-delacc style="margin-top:10px;color:#dc2626;border-color:#dc2626">🗑️ حذف حسابي نهائياً</button></div>`;
+  $("#panel").innerHTML=`<div class="ph">حسابي<button class="x" data-close>×</button></div><div class="pb"><div class="cod" style="margin-top:0">👤 ${esc(prof.nm)}<br>📞 ${esc(prof.ph)}</div></div><div class="pf"><button class="main" data-support style="margin-bottom:10px">🎧 الدعم الفني</button><button class="main alt" data-logout style="margin:0">تسجيل الخروج</button><button class="main alt" data-install style="margin-top:8px">📲 تثبيت التطبيق على الشاشة الرئيسية</button><a href="/privacy.html" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:10px;font-size:13px;color:var(--mute)">سياسة الخصوصية وشروط الاستخدام</a><button class="main alt" data-delacc style="margin-top:10px;color:#dc2626;border-color:#dc2626">🗑️ حذف حسابي نهائياً</button></div>`;
 }
 const open=()=>{cartView();$("#ov").classList.add("show")};
-const close=()=>$("#ov").classList.remove("show");
+const close=()=>{$("#ov").classList.remove("show");clearInterval(chatT);navOn("home");};
+let chatT=null,myOrders=[],rating=null,tickets=[],curT="";
+const navOn=k=>document.querySelectorAll("#tabbar button").forEach(b=>b.classList.toggle("on",b.dataset.nav===k));
+const head=t=>`<div class="ph">${t}<button class="x" data-close>×</button></div>`;
+const show=html=>{$("#panel").innerHTML=html;$("#ov").classList.add("show");};
+function catsView(){
+  show(head("الأقسام")+`<div class="pb">${Object.entries(CATS).map(([k,v])=>`<button class="main alt" data-gocat="${k}" style="margin:0 0 8px">${ICON[k]||"🗂️"} ${v}</button>`).join("")}</div>`);
+}
+async function ordersView(){
+  show(head("طلباتي")+`<div class="pb"><div class="empty">جاري التحميل…</div></div>`);
+  const r=await api("myorders");
+  if(!r.ok){$("#panel .pb").innerHTML=`<div class="empty">${esc(r.error||"تعذّر التحميل")}</div>`;return;}
+  myOrders=r.orders;ordersList();
+}
+function ordersList(){
+  const st={done:["done","تم التسليم"],cancelled:["cx","ملغي"]};
+  $("#panel").innerHTML=head("طلباتي")+`<div class="pb">${myOrders.map(o=>{const s=st[o.st]||["new","قيد التجهيز"],rt=o.rate;return `<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(fmtD(o.at))} <span class="tag ${s[0]}">${s[1]}</span><br>${(o.items||[]).map(i=>"• "+esc(i.n)+" × "+i.q).join("<br>")}<br>💰 <b>${fmt(o.total)}</b>${rt?"<br>"+rateText(rt):""}${o.st!=="cancelled"?`<div class="btns"><button class="main alt" style="margin-top:0" data-rate="${esc(o.k)}">⭐ ${rt?"تعديل التقييم":"قيّم الطلب"}</button></div>`:""}</div>`}).join("")||'<div class="empty">لا توجد طلبات بعد</div>'}</div>`;
+}
+const rateText=r=>`<span style="color:#f5b301">${"★".repeat(r.stars)}</span>${r.like===1?" 👍":r.like===-1?" 👎":""}${r.note?"<br>📝 "+esc(r.note):""}`;
+function rateForm(k,back){
+  const old=(myOrders.find(o=>o.k===k)||{}).rate||{};
+  rating={k,back,stars:old.stars||0,like:old.like||0};
+  show(head("تقييم الطلب")+`<div class="pb"><div class="stars">${[1,2,3,4,5].map(i=>`<button data-star="${i}">☆</button>`).join("")}</div>
+  <div class="likes"><button class="qbtn" data-like="1">👍 لايك</button><button class="qbtn" data-like="-1">👎 ديس لايك</button></div>
+  <div class="f"><textarea id="rnote" rows="4" maxlength="500" placeholder="ملاحظاتك (اختياري)">${esc(old.note||"")}</textarea></div><div class="err" id="err"></div></div>
+  <div class="pf"><button class="main" data-ratesend>إرسال التقييم</button></div>`);
+  paintRate();
+}
+function paintRate(){
+  document.querySelectorAll("[data-star]").forEach(b=>b.textContent=+b.dataset.star<=rating.stars?"★":"☆");
+  document.querySelectorAll("[data-like]").forEach(b=>b.classList.toggle("on",+b.dataset.like===rating.like));
+}
+async function rateSend(t){
+  if(!rating.stars){$("#err").textContent="اختر عدد النجوم";return;}
+  t.disabled=true;
+  const r=await api("rate",{k:rating.k,stars:rating.stars,like:rating.like,note:$("#rnote").value});
+  if(!r.ok){t.disabled=false;$("#err").textContent=r.error||"تعذّر الإرسال";return;}
+  toast("✅ شكراً على تقييمك");
+  if(rating.back)ordersView();else close();
+}
+const bubbles=(msgs,mine)=>msgs.map(m=>`<div class="msg ${m.f===mine?"me":""}">${esc(m.t)}</div>`).join("");
+function supportView(){
+  show(head("الدعم الفني")+`<div class="pb" id="chat"><div class="empty">جاري التحميل…</div></div><div class="pf" id="chatf"></div>`);
+  clearInterval(chatT);chatLoad();chatT=setInterval(()=>{if(!document.hidden)chatLoad();},10000);
+}
+async function chatLoad(){
+  const r=await api("support");if(!$("#chat"))return clearInterval(chatT);
+  if(!r.ok){$("#chat").innerHTML=`<div class="empty">${esc(r.error||"تعذّر التحميل")}</div>`;return;}
+  chatDraw(r.ticket);
+}
+function chatDraw(t){
+  const open=!!(t&&t.open),box=$("#chat"),f=$("#chatf"),m=open?"open":"closed",html=open?bubbles(t.msgs,"c"):`<div class="empty">تحتاج مساعدة؟ افتح جلسة وسيرد عليك فريق المتجر.</div>`;
+  if(box.innerHTML!==html){box.innerHTML=html;box.scrollTop=1e9;}
+  if(f.dataset.m!==m){f.dataset.m=m;f.innerHTML=open?chatInput("data-chatsend")+`<button class="main alt" data-chatclose>إنهاء الجلسة</button>`:`<button class="main" data-chatopen>💬 فتح جلسة</button>`;}
+}
+const chatInput=attr=>`<div class="f" style="margin:0 0 8px"><textarea id="msg" rows="2" maxlength="500" placeholder="اكتب رسالتك"></textarea></div><div class="err" id="err"></div><button class="main" ${attr}>إرسال</button>`;
+async function chatSend(t){
+  const text=$("#msg").value.trim();if(!text)return;
+  t.disabled=true;const r=await api("support/send",{text});t.disabled=false;
+  if(!r.ok){$("#err").textContent=r.error||"تعذّر الإرسال";return;}
+  $("#msg").value="";$("#err").textContent="";chatDraw(r.ticket);$("#chat").scrollTop=1e9;
+}
+async function admSup(){
+  clearInterval(chatT);
+  show(head("الدعم الفني")+`<div class="pb"><div class="empty">جاري التحميل…</div></div>`);
+  const r=await api("admin/support");
+  if(!r.ok){$("#panel .pb").innerHTML=`<div class="empty">${esc(r.error||"تعذّر التحميل")}</div>`;return;}
+  tickets=r.list;supportN=tickets.filter(t=>t.unread).length;badge();
+  $("#panel .pb").innerHTML=tickets.map(t=>`<div class="ucard">${t.unread?'<span class="tag new">رسالة جديدة</span> ':""}${t.open?"":'<span class="tag cx">مغلقة</span> '}👤 <b>${esc(t.name)}</b>${t.sname?" · 🏪 "+esc(t.sname):""}<br>📞 ${esc(t.phone)} · ${esc(fmtD(t.at))}<div class="btns"><button class="main" data-tk="${esc(t.phone)}">فتح الجلسة</button></div></div>`).join("")||'<div class="empty">لا توجد جلسات</div>';
+  $("#panel").insertAdjacentHTML("beforeend",`<div class="pf"><button class="skip" data-ahome>رجوع للوحة التحكم</button></div>`);
+}
+function admChat(phone){
+  const t=tickets.find(x=>x.phone===phone);if(!t)return;curT=phone;
+  show(head(esc(t.name))+`<div class="pb" id="chat">${bubbles(t.msgs,"a")}</div><div class="pf">${t.open?chatInput("data-areply")+`<button class="main alt" data-atclose>إغلاق الجلسة</button>`:""}<button class="skip" data-asup>رجوع</button></div>`);
+  $("#chat").scrollTop=1e9;
+  if(t.unread){t.unread=false;supportN=Math.max(0,supportN-1);badge();api("admin/support/read",{phone});}
+  clearInterval(chatT);
+  chatT=setInterval(async()=>{if(document.hidden)return;const r=await api("admin/support");if(!r.ok||!$("#chat")||curT!==phone)return;const n=r.list.find(x=>x.phone===phone);if(n&&n.msgs.length!==t.msgs.length){t.msgs=n.msgs;$("#chat").innerHTML=bubbles(t.msgs,"a");$("#chat").scrollTop=1e9;}},10000);
+}
+async function admReply(t,path){
+  const body={phone:curT};
+  if(path==="reply"){body.text=$("#msg").value.trim();if(!body.text)return;}
+  t.disabled=true;const r=await api("admin/support/"+path,body);
+  if(!r.ok){t.disabled=false;$("#err").textContent=r.error||"فشل";return;}
+  Object.assign(tickets.find(x=>x.phone===curT),r.ticket);admChat(curT);
+}
 
 function authOpen(mode){
   const reg=mode==="reg";
@@ -433,7 +540,7 @@ async function doReg(t){
   if(r.pending){$("#reg").innerHTML=`<div class="modal"><h3>✅ تم إرسال طلب التسجيل</h3><p>حسابك بانتظار موافقة المتجر. بعد الموافقة ادخل برقم هاتفك والرقم السري الذي اخترته.</p><button class="main" data-tab="login">رجوع لصفحة الدخول</button></div>`;return;}
   setSession(r);$("#reg").classList.remove("show");
 }
-let adm={items:[],q:"",users:[],invites:[],orders:[],total:0,news:0,img:undefined},pendingN=0,ordersN=0;
+let supportN=0,adm={items:[],q:"",users:[],invites:[],orders:[],total:0,news:0,img:undefined},pendingN=0,ordersN=0;
 let pollT=null,toastT;
 function toast(msg){let d=$("#toast");if(!d){d=document.createElement("div");d.id="toast";d.style.cssText="position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#0d6b66;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;z-index:99;box-shadow:0 4px 16px #0004;cursor:pointer";d.onclick=()=>{d.style.display="none";};document.body.appendChild(d);}d.textContent=msg;d.style.display="block";clearTimeout(toastT);toastT=setTimeout(()=>d.style.display="none",8000);}
 let actx=null,ringT=null,ringEnd=0;
@@ -451,8 +558,8 @@ function ringStart(msg){
   const once=()=>{if(Date.now()>=ringEnd){ringStop(true);return;}tone(880,.25);setTimeout(()=>tone(1175,.25),300);try{navigator.vibrate&&navigator.vibrate([250,100,250]);}catch(e){}};
   once();ringT=setInterval(once,1000);
 }
-function startPoll(){if(pollT||!isAdmin)return;pollT=setInterval(async()=>{if(!tok||!isAdmin)return;const r=await api("me");if(!r.ok)return;const no=r.orders||0,pe=r.pending||0;if(no>ordersN)ringStart("🛒 وصلك طلب جديد!");else if(pe>pendingN)ringStart("👤 طلب تسجيل جديد بانتظار موافقتك");ordersN=no;pendingN=pe;badge();},10000);}
-function badge(){const n=pendingN+ordersN;$("#adm").textContent=n?"⚙️ "+n:"⚙️";}
+function startPoll(){if(pollT||!isAdmin)return;pollT=setInterval(async()=>{if(!tok||!isAdmin)return;const r=await api("me");if(!r.ok)return;const no=r.orders||0,pe=r.pending||0;if(no>ordersN)ringStart("🛒 وصلك طلب جديد!");else if(pe>pendingN)ringStart("👤 طلب تسجيل جديد بانتظار موافقتك");else if((r.support||0)>supportN)ringStart("🎧 رسالة دعم فني جديدة");supportN=r.support||0;ordersN=no;pendingN=pe;badge();},10000);}
+function badge(){const n=pendingN+ordersN+supportN;$("#adm").textContent=n?"⚙️ "+n:"⚙️";}
 let ANN="";
 function showAnn(){const b=$("#annbar");b.textContent=ANN;b.style.display=ANN?"block":"none";}
 async function loadCatalog(){const r=await api("catalog");if(r.ok){ANN=r.ann||"";showAnn();}if(r.ok&&Array.isArray(r.items)&&r.items.length){buildCatalog(r.items);grid();count();}}
@@ -482,6 +589,7 @@ function admHome(){
   <button class="main" data-asubs>👥 المشتركون${pn?" ("+pn+" بانتظارك)":""}</button>
   <button class="main alt" data-amap>🗺️ خريطة المشتركين</button>
   <button class="main alt" data-aord>🧾 الطلبات${adm.news?" ("+adm.news+" جديد)":""}</button>
+  <button class="main alt" data-asup>🎧 الدعم الفني${supportN?" ("+supportN+" جديد)":""}</button>
   <button class="main alt" data-aann>📢 شريط الإعلان</button>
   <button class="main alt" data-aprod>📦 المنتجات (${adm.items.length})</button>
   <button class="main alt" data-asrch>🔎 ماذا يبحث الزبائن</button></div>`;
@@ -537,7 +645,7 @@ async function admMap(){
 }
 function admOrders(){
   const done=adm.orders.filter(o=>o.st==="done"),sales=done.reduce((a,o)=>a+(o.total||0),0);
-  const cards=adm.orders.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(new Date(o.at).toLocaleString("ar"))} <span class="tag ${o.st==="done"?"done":o.st==="cancelled"?"cx":"new"}">${o.st==="done"?"تم التسليم":o.st==="cancelled"?"ملغي":"جديد"}</span><br>👤 ${esc(o.name)}${o.sname?" · 🏪 "+esc(o.sname):""} — 📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 ${esc(o.city)}${o.area?" - "+esc(o.area):""} ${o.loc?`<a href="${esc(o.loc)}" target="_blank" rel="noopener">🗺️ الموقع</a>`:""}${o.lm?"<br>🔖 "+esc(o.lm):""}<br>${(o.items||[]).map(i=>"• "+esc(i.n)+" × "+i.q).join("<br>")}<br>💰 <b>${fmt(o.total)}</b><div class="btns">${o.st==="new"||!o.st?`<button class="main" data-aost="${esc(o.k)}|done">✔️ تم التسليم</button><button class="main alt" style="margin-top:0;color:#dc2626;border-color:#dc2626" data-aost="${esc(o.k)}|cancelled">❌ إلغاء الطلب</button>`:`<button class="main alt" style="margin-top:0" data-aost="${esc(o.k)}|new">↩️ إرجاع لجديد</button>`}<button class="main alt" style="margin-top:0;flex:none;width:auto;padding:9px 14px;color:#dc2626;border-color:#dc2626" data-aodel="${esc(o.k)}">🗑️</button></div></div>`).join("");
+  const cards=adm.orders.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(new Date(o.at).toLocaleString("ar"))} <span class="tag ${o.st==="done"?"done":o.st==="cancelled"?"cx":"new"}">${o.st==="done"?"تم التسليم":o.st==="cancelled"?"ملغي":"جديد"}</span><br>👤 ${esc(o.name)}${o.sname?" · 🏪 "+esc(o.sname):""} — 📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 ${esc(o.city)}${o.area?" - "+esc(o.area):""} ${o.loc?`<a href="${esc(o.loc)}" target="_blank" rel="noopener">🗺️ الموقع</a>`:""}${o.lm?"<br>🔖 "+esc(o.lm):""}<br>${(o.items||[]).map(i=>"• "+esc(i.n)+" × "+i.q).join("<br>")}<br>💰 <b>${fmt(o.total)}</b>${o.rate?"<br>"+rateText(o.rate):""}<div class="btns">${o.st==="new"||!o.st?`<button class="main" data-aost="${esc(o.k)}|done">✔️ تم التسليم</button><button class="main alt" style="margin-top:0;color:#dc2626;border-color:#dc2626" data-aost="${esc(o.k)}|cancelled">❌ إلغاء الطلب</button>`:`<button class="main alt" style="margin-top:0" data-aost="${esc(o.k)}|new">↩️ إرجاع لجديد</button>`}<button class="main alt" style="margin-top:0;flex:none;width:auto;padding:9px 14px;color:#dc2626;border-color:#dc2626" data-aodel="${esc(o.k)}">🗑️</button></div></div>`).join("");
   $("#panel").innerHTML=`<div class="ph">الطلبات (${adm.total})<button class="x" data-close>×</button></div><div class="pb">
   <div class="stats"><div class="stat"><b>${adm.total}</b><span>إجمالي الطلبات</span></div><div class="stat"><b>${adm.news}</b><span>جديدة</span></div><div class="stat"><b>${done.length}</b><span>مسلّمة</span></div><div class="stat"><b style="font-size:15px">${fmt(sales)}</b><span>مبيعات المسلّم</span></div></div>
   ${adm.orders.some(o=>o.st==="done"||o.st==="cancelled")?`<button class="main alt" style="margin:0 0 10px;color:#dc2626;border-color:#dc2626" data-aoclr>🗑️ حذف الطلبات المسلّمة والملغية</button>`:""}${cards||'<div class="empty">لا توجد طلبات بعد</div>'}</div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
@@ -694,7 +802,7 @@ function sendOrder(t){
   t.disabled=true;t.textContent="جاري إرسال الطلب…";er.textContent="";
   api("order",{items:snap,city,loc,lm}).then(r=>{
     if(r.status===401){logout();authOpen("login");return;}
-    if(r.ok){prof={...prof,ct:city,loc,lm};cart={};save();count();doneOk(r.no,null);return;}
+    if(r.ok){prof={...prof,ct:city,loc,lm};cart={};save();count();doneOk(r.no,null,r.k);return;}
     if(r.status===0||r.status>=500){const no=Math.floor(10000+Math.random()*90000);cart={};save();count();doneOk(no,waUrl(no));return;}
     er.textContent=r.error||"تعذّر إرسال الطلب";t.disabled=false;t.textContent="تأكيد الطلب";
   });
@@ -717,7 +825,27 @@ document.addEventListener("click",e=>{
   else if(d.asclr!==undefined){if(!t.dataset.sure){t.dataset.sure="1";t.textContent="اضغط مرة أخرى لتأكيد المسح";return;}t.disabled=true;api("admin/searchdel",{all:1}).then(()=>admSrch());}
   else if(d.axl!==undefined)admScanXl();
   else if(d.asrm!==undefined){adm.scan=admScanRead();adm.scan.splice(+d.asrm,1);admScanReview();}
-  else if(d.ahome!==undefined)admHome();
+  else if(d.ahome!==undefined){clearInterval(chatT);admHome();}
+  else if(d.nav){
+    clearInterval(chatT);
+    if(d.nav==="home"){close();scrollTo({top:0,behavior:"smooth"});return;}
+    if(d.nav!=="cats"&&!prof){authOpen("login");return;}
+    navOn(d.nav);
+    if(d.nav==="cats")catsView();else if(d.nav==="cart")open();else if(d.nav==="orders")ordersView();else{acctView();$("#ov").classList.add("show");}
+  }
+  else if(d.gocat){cat=d.gocat;chips();grid();close();$("#cats").scrollIntoView({block:"center"});}
+  else if(d.rate)rateForm(d.rate,d.new===undefined);
+  else if(d.star){rating.stars=+d.star;paintRate();}
+  else if(d.like){rating.like=rating.like===+d.like?0:+d.like;paintRate();}
+  else if(d.ratesend!==undefined)rateSend(t);
+  else if(d.support!==undefined)supportView();
+  else if(d.chatopen!==undefined){$("#chatf").innerHTML=chatInput("data-chatsend");$("#msg").focus();}
+  else if(d.chatsend!==undefined)chatSend(t);
+  else if(d.chatclose!==undefined){t.disabled=true;api("support/close",{}).then(r=>{if(r.ok)chatLoad();else t.disabled=false;});}
+  else if(d.asup!==undefined)admSup();
+  else if(d.tk)admChat(d.tk);
+  else if(d.areply!==undefined)admReply(t,"reply");
+  else if(d.atclose!==undefined)admReply(t,"close");
   else if(d.aprod!==undefined)admList();
   else if(d.aann!==undefined)admAnn();
   else if(d.aannsave!==undefined)admAnnSave(t);
@@ -763,7 +891,7 @@ document.addEventListener("click",e=>{
   else if(d.delacc!==undefined){if(!t.dataset.sure){t.dataset.sure="1";t.textContent="⚠️ اضغط مرة أخرى لتأكيد الحذف النهائي لحسابك وطلباتك";return;}delAcc(t);}
   else if(d.close!==undefined)close();
   else if(t.classList.contains("ov")&&e.target===t)close();
-  else if(t.id==="openCart"){if(!prof){authOpen("login");return;}open();}
+  else if(t.id==="openCart"){if(!prof){authOpen("login");return;}navOn("cart");open();}
   else if(t.id==="adm")admOpen();
   else if(t.id==="acct"){if(!prof){authOpen("login");return;}acctView();$("#ov").classList.add("show");}
 });
@@ -782,5 +910,5 @@ chips();grid();count();
   if(!prof&&!sk)authOpen("login");
 })();
 </script>
-<div style="text-align:center;padding:14px 10px 90px;font-size:13px"><a href="/privacy.html" target="_blank" rel="noopener" style="color:var(--mute)">سياسة الخصوصية وشروط الاستخدام</a></div></body>
+<div style="text-align:center;padding:14px 10px 110px;font-size:13px"><a href="/privacy.html" target="_blank" rel="noopener" style="color:var(--mute)">سياسة الخصوصية وشروط الاستخدام</a></div></body>
 </html>
