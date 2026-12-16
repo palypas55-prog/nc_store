@@ -130,10 +130,15 @@ async function auth(request, env, tokOverride) {
 }
 const pendingCount = async env => (await env.DB.list({ prefix: "p:" })).keys.length;
 const newOrdersCount = async env => (await env.DB.list({ prefix: "n:" })).keys.length;
+const supportCount = async env => (await env.DB.list({ prefix: "tn:" })).keys.length;
+async function getTicket(env, phone) {
+  const r = await env.DB.get("t:" + phone);
+  return r ? JSON.parse(r) : null;
+}
 async function session(env, user, phone) {
   const cat = await getCatalog(env);
   const admin = phone === ADMIN_PHONE;
-  return { token: await newSession(env, phone), profile: profile(user), prices: pricesMap(cat.items, admin), admin, pending: admin ? await pendingCount(env) : 0, orders: admin ? await newOrdersCount(env) : 0 };
+  return { token: await newSession(env, phone), profile: profile(user), prices: pricesMap(cat.items, admin), admin, pending: admin ? await pendingCount(env) : 0, orders: admin ? await newOrdersCount(env) : 0, support: admin ? await supportCount(env) : 0 };
 }
 
 export default {
@@ -159,7 +164,27 @@ export default {
           if (!a) return json({ error: "انتهت الجلسة" }, 401);
           if (!a.admin) await touchSeen(env, a.phone);
           const cat = await getCatalog(env);
-          return json({ profile: profile(a.user), prices: pricesMap(cat.items, a.admin), admin: a.admin, pending: a.admin ? await pendingCount(env) : 0, orders: a.admin ? await newOrdersCount(env) : 0 });
+          return json({ profile: profile(a.user), prices: pricesMap(cat.items, a.admin), admin: a.admin, pending: a.admin ? await pendingCount(env) : 0, orders: a.admin ? await newOrdersCount(env) : 0, support: a.admin ? await supportCount(env) : 0 });
+        }
+        if (route === "myorders") {
+          if (!a) return json({ error: "انتهت الجلسة" }, 401);
+          const keys = (await listAll(env, "o:")).slice(-300).reverse();
+          const all = await Promise.all(keys.map(async k => { const r = await env.DB.get(k); return r ? { k, ...JSON.parse(r) } : null; }));
+          const orders = all.filter(o => o && o.phone === a.phone).slice(0, 30).map(o => ({ k: o.k, no: o.no, at: o.at, st: o.st, total: o.total, items: o.items, rate: o.rate || null }));
+          return json({ orders });
+        }
+        if (route === "support") {
+          if (!a) return json({ error: "انتهت الجلسة" }, 401);
+          return json({ ticket: await getTicket(env, a.phone) });
+        }
+        if (route === "admin/support") {
+          if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
+          const keys = await listAll(env, "t:");
+          const list = (await Promise.all(keys.map(k => getTicket(env, k.slice(2))))).filter(Boolean);
+          const unread = new Set((await listAll(env, "tn:")).map(k => k.slice(3)));
+          list.forEach(t => { t.unread = unread.has(t.phone); });
+          list.sort((x, y) => (y.unread - x.unread) || (y.at - x.at));
+          return json({ list });
         }
         if (route === "admin/list") {
           if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
@@ -289,6 +314,56 @@ export default {
         return json({ ok: true, deleted: keys.length });
       }
 
+      if (route === "rate") {
+        if (!a) return json({ error: "سجّل الدخول أولاً" }, 401);
+        const k = String(b.k || "");
+        if (!/^o:\d+-\d+$/.test(k)) return json({ error: "طلب غير صحيح" }, 400);
+        const raw = await env.DB.get(k);
+        const o = raw ? JSON.parse(raw) : null;
+        if (!o || o.phone !== a.phone) return json({ error: "الطلب غير موجود" }, 404);
+        const stars = Math.floor(Number(b.stars)), note = clean(b.note, 500), like = b.like === 1 || b.like === -1 ? b.like : 0;
+        if (!(stars >= 1 && stars <= 5)) return json({ error: "اختر عدد النجوم" }, 400);
+        o.rate = { stars, note, like, at: Date.now() };
+        await env.DB.put(k, JSON.stringify(o));
+        bg(ctx, notify(env, `⭐ تقييم للطلب #${o.no}\n👤 ${o.name} — ${a.phone}\n${"★".repeat(stars)}${like === 1 ? "  👍" : like === -1 ? "  👎" : ""}${note ? "\n📝 " + note : ""}`));
+        return json({ ok: true, rate: o.rate });
+      }
+
+      if (route === "support/send") {
+        if (!a || a.admin) return json({ error: "سجّل الدخول بحساب زبون" }, 401);
+        const text = clean(b.text, 500);
+        if (!text) return json({ error: "اكتب رسالتك" }, 400);
+        let t = await getTicket(env, a.phone);
+        const fresh = !t || !t.open;
+        if (fresh) t = { phone: a.phone, name: a.user.name, sname: a.user.sname || "", open: true, msgs: [] };
+        if (t.msgs.length >= 100) return json({ error: "الجلسة ممتلئة، أنهها وافتح جلسة جديدة" }, 400);
+        t.at = Date.now();
+        t.msgs.push({ f: "c", t: text, at: t.at });
+        await env.DB.put("t:" + a.phone, JSON.stringify(t));
+        await env.DB.put("tn:" + a.phone, "1");
+        if (fresh) bg(ctx, notify(env, `🎧 جلسة دعم فني جديدة\n👤 ${t.name} — ${a.phone}\n${text}`));
+        return json({ ok: true, ticket: t });
+      }
+
+      if (route === "support/close" || route === "admin/support/reply" || route === "admin/support/close" || route === "admin/support/read") {
+        const byAdmin = route.startsWith("admin/");
+        if (!a || (byAdmin && !a.admin)) return json({ error: "غير مصرّح" }, 403);
+        const phone = byAdmin ? normPhone(b.phone) : a.phone;
+        if (route === "admin/support/read") { await env.DB.delete("tn:" + phone); return json({ ok: true }); }
+        const t = await getTicket(env, phone);
+        if (!t) return json({ error: "لا توجد جلسة" }, 404);
+        if (route === "admin/support/reply") {
+          const text = clean(b.text, 500);
+          if (!text) return json({ error: "اكتب الرد" }, 400);
+          if (!t.open) return json({ error: "الجلسة مغلقة" }, 400);
+          t.at = Date.now();
+          t.msgs.push({ f: "a", t: text, at: t.at });
+        } else t.open = false;
+        await env.DB.put("t:" + phone, JSON.stringify(t));
+        await env.DB.delete("tn:" + phone);
+        return json({ ok: true, ticket: t });
+      }
+
       if (route === "account/delete") {
         if (!a) return json({ error: "سجّل الدخول أولاً" }, 401);
         if (a.admin) return json({ error: "لا يمكن حذف حساب المدير" }, 400);
@@ -296,7 +371,7 @@ export default {
         const okeys = await listAll(env, "o:");
         const recs = await Promise.all(okeys.map(async k => { const r = await env.DB.get(k); return [k, r ? JSON.parse(r) : null]; }));
         const mine = recs.filter(([, o]) => o && o.phone === ph).map(([k]) => k);
-        await Promise.all([...mine.flatMap(k => [env.DB.delete(k), env.DB.delete("n:" + k)]), env.DB.delete("u:" + ph), env.DB.delete("si:" + ph), env.DB.delete("p:" + ph), env.DB.delete("f:" + ph), env.DB.delete("i:" + ph)]);
+        await Promise.all([...mine.flatMap(k => [env.DB.delete(k), env.DB.delete("n:" + k)]), env.DB.delete("u:" + ph), env.DB.delete("si:" + ph), env.DB.delete("p:" + ph), env.DB.delete("f:" + ph), env.DB.delete("i:" + ph), env.DB.delete("t:" + ph), env.DB.delete("tn:" + ph)]);
         return json({ ok: true });
       }
 
@@ -512,7 +587,7 @@ ${lines.join("\n")}
 💰 المجموع: ${fmt(total)}
 💵 الدفع عند الاستلام`));
         const sent = true;
-        return json({ no, total, tg: sent });
+        return json({ no, total, tg: sent, k: okey });
       }
       return json({ error: "غير موجود" }, 404);
     } catch (e) {
