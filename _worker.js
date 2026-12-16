@@ -105,9 +105,17 @@ const pricesMap = (items, all) => { const m = {}; for (const x of items) if (all
 async function newSession(env, phone) {
   const token = rnd(32);
   await env.DB.put("s:" + token, phone, { expirationTtl: 60 * 60 * 24 * 30 });
+  if (phone !== ADMIN_PHONE) await touchSeen(env, phone, true);
   return token;
 }
 const profile = u => ({ nm: u.name, ph: u.phone, ct: u.city || "", ar: u.area || "", loc: u.loc || "", lm: u.lm || "" });
+const LS_GAP = 10 * 60 * 1000;
+async function touchSeen(env, phone, force) {
+  try {
+    const now = Date.now(), old = Number(await env.DB.get("ls:" + phone)) || 0;
+    if (force || now - old > LS_GAP) await env.DB.put("ls:" + phone, String(now));
+  } catch (e) {}
+}
 async function auth(request, env, tokOverride) {
   const h = request.headers.get("Authorization") || "";
   const tok = tokOverride || (h.startsWith("Bearer ") ? h.slice(7) : "");
@@ -149,6 +157,7 @@ export default {
         const a = await auth(request, env);
         if (route === "me") {
           if (!a) return json({ error: "انتهت الجلسة" }, 401);
+          if (!a.admin) await touchSeen(env, a.phone);
           const cat = await getCatalog(env);
           return json({ profile: profile(a.user), prices: pricesMap(cat.items, a.admin), admin: a.admin, pending: a.admin ? await pendingCount(env) : 0, orders: a.admin ? await newOrdersCount(env) : 0 });
         }
@@ -175,9 +184,11 @@ export default {
             }
           }
           const invites = await Promise.all((await listAll(env, "i:")).map(async k => ({ phone: k.slice(2), name: (await env.DB.get(k)) || "" })));
+          const lsv = await Promise.all(users.map(u => env.DB.get("ls:" + u.phone)));
+          users.forEach((u, i) => { u._ls = Number(lsv[i]) || 0; });
           users.sort((x, y) => (y.created || 0) - (x.created || 0));
           return json({
-            users: users.map(u => ({ phone: u.phone, name: u.name, sname: u.sname || "", city: u.city || "", area: u.area || "", loc: u.loc || "", lm: u.lm || "", lat: u.lat ?? null, lng: u.lng ?? null, created: u.created || 0, status: u.status || "approved", shop: !!u.shop })),
+            users: users.map(u => ({ ls: u._ls || 0, phone: u.phone, name: u.name, sname: u.sname || "", city: u.city || "", area: u.area || "", loc: u.loc || "", lm: u.lm || "", lat: u.lat ?? null, lng: u.lng ?? null, created: u.created || 0, status: u.status || "approved", shop: !!u.shop })),
             invites
           });
         }

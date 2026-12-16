@@ -334,6 +334,8 @@ function setSession(d){
   grid();count();
 }
 let dip=null;
+setInterval(()=>{if(tok&&!isAdmin&&!document.hidden)api("me");},5*60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&tok&&!isAdmin)api("me");});
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();dip=e;});
 if("serviceWorker"in navigator)addEventListener("load",()=>{try{navigator.serviceWorker.register("/sw.js").catch(()=>{});}catch(e){}});
 async function delAcc(t){
@@ -501,10 +503,12 @@ function uCard(u,mode){
   const img=u.shop?`<a href="${shopUrl(u.phone)}" target="_blank" rel="noopener"><img class="shopimg" style="width:56px;height:56px" src="${shopUrl(u.phone)}" alt=""></a>`:"";
   const btns=mode==="pending"?`<div class="btns"><button class="main" data-aok="${esc(u.phone)}">✅ موافقة</button><button class="main alt" style="margin-top:0;color:#dc2626;border-color:#dc2626" data-ano="${esc(u.phone)}">❌ رفض</button></div>`
    :`<div class="btns"><button class="main alt" style="margin-top:0;color:#dc2626;border-color:#dc2626" data-arem="${esc(u.phone)}">🗑️ إزالة المشترك</button></div>`;
-  return `<div class="ucard"><div class="urow">${img}<div style="flex:1;min-width:0">👤 <b>${esc(u.name)}</b>${u.sname?" · 🏪 "+esc(u.sname):""}${u.status==="rejected"?' <span class="tag new">مرفوض</span>':""}<br>📞 <a href="tel:${esc(u.phone)}">${esc(u.phone)}</a><br>📍 ${esc(u.city)}${u.area?" - "+esc(u.area):""}${u.lm?" — "+esc(u.lm):""}<br>${locOf(u)}</div></div>${btns}</div>`;
+  const on=u.ls&&Date.now()-u.ls<12*60000;
+  const seen=mode==="pending"?"":(on?'<br><span style="color:#16a34a;font-weight:700">🟢 متصل الآن</span>':`<br><span style="color:var(--mute)">⚪ ${u.ls?"آخر ظهور: "+fmtD(u.ls):"لم يدخل بعد"}</span>`);
+  return `<div class="ucard" ${on?'style="border-color:#16a34a;box-shadow:0 0 0 1px #16a34a33"':""}><div class="urow">${img}<div style="flex:1;min-width:0">${on?'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#16a34a;margin-left:5px"></span>':""}👤 <b>${esc(u.name)}</b>${u.sname?" · 🏪 "+esc(u.sname):""}${u.status==="rejected"?' <span class="tag new">مرفوض</span>':""}<br>📞 <a href="tel:${esc(u.phone)}">${esc(u.phone)}</a><br>📍 ${esc(u.city)}${u.area?" - "+esc(u.area):""}${u.lm?" — "+esc(u.lm):""}<br>${locOf(u)}${seen}</div></div>${btns}</div>`;
 }
 function admSubs(){
-  const ap=adm.users.filter(u=>u.status==="approved"),pe=adm.users.filter(u=>u.status==="pending"),rj=adm.users.filter(u=>u.status==="rejected");
+  const ap=adm.users.filter(u=>u.status==="approved").sort((a,b)=>{const n=Date.now()-12*60000,x=(a.ls>n)-(b.ls>n);return x?-x:(b.ls||0)-(a.ls||0);}),pe=adm.users.filter(u=>u.status==="pending"),rj=adm.users.filter(u=>u.status==="rejected");
   $("#panel").innerHTML=`<div class="ph">المشتركون (${ap.length})<button class="x" data-close>×</button></div><div class="pb">
   <div class="ucard"><b>➕ إضافة مشترك برقم الهاتف</b><div class="f" style="margin-top:6px"><input id="sp" type="tel" inputmode="tel" placeholder="رقم الهاتف"><input id="sn" placeholder="الاسم (اختياري)"></div><div class="err" id="aerr"></div><button class="main" data-aadd>إضافة</button><small style="color:var(--mute)">المشترك يسجّل بنفس الرقم فيُقبل مباشرة بدون انتظار.</small></div>
   ${pe.length?`<h4 style="margin:10px 0 6px">⏳ بانتظار موافقتك (${pe.length})</h4>`+pe.map(u=>uCard(u,"pending")).join(""):""}
