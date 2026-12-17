@@ -7,13 +7,33 @@ const CATKEYS = ["si","bi","fl","fs","ip","ss","sh","sn","so","bs","bc","ch","tl
 const SEED = NAMES.map((n, i) => ({ id: i, n, c: CATS[i], p: PRICES[i], h: 0 }));
 const SPLITS = {"شاشة سامسونج A025 / A037 / A035 / A042 / A04E": ["شاشة سامسونج A025", "شاشة سامسونج A037", "شاشة سامسونج A035", "شاشة سامسونج A042", "شاشة سامسونج A04E"], "شاشة سامسونج A04 / A04S": ["شاشة سامسونج A04", "شاشة سامسونج A04S"], "شاشة سامسونج A12 / A022 / A127 / M12 / A04S": ["شاشة سامسونج A12", "شاشة سامسونج A022", "شاشة سامسونج A127", "شاشة سامسونج M12"], "شاشة سامسونج A13 / A13S / A23 4G / M36 / M23": ["شاشة سامسونج A13", "شاشة سامسونج A13S", "شاشة سامسونج A23 4G", "شاشة سامسونج M36", "شاشة سامسونج M23"], "شاشة سامسونج A30 / A50 INC": ["شاشة سامسونج A30 INC", "شاشة سامسونج A50 INC"], "شاشة LCD سامسونج A325F / A32 4G W/F Z": ["شاشة LCD سامسونج A325F W/F Z", "شاشة LCD سامسونج A32 4G W/F Z"], "شاشة انفنكس SMART 10 / SMART 10 PLUS / SPARK": ["شاشة انفنكس SMART 10", "شاشة انفنكس SMART 10 PLUS", "شاشة انفنكس SPARK"], "شاشة انفنكس HOT 30 / NOTE 30 / SPARK 10 PRO": ["شاشة انفنكس HOT 30", "شاشة انفنكس NOTE 30", "شاشة انفنكس SPARK 10 PRO"], "شاشة انفنكس HOT 30 PLAY / ITEL P40 PLUS": ["شاشة انفنكس HOT 30 PLAY", "شاشة انفنكس ITEL P40 PLUS"], "شاشة انفنكس NOTE 30 PRO / CAMON 20": ["شاشة انفنكس NOTE 30 PRO", "شاشة انفنكس CAMON 20"], "شاشة انفنكس NOTE 40 PRO / NOTE 40 PRO PLUS (1)": ["شاشة انفنكس NOTE 40 PRO (1)", "شاشة انفنكس NOTE 40 PRO PLUS (1)"], "شاشة انفنكس NOTE 40 PRO / NOTE 40 PRO PLUS (2)": ["شاشة انفنكس NOTE 40 PRO (2)", "شاشة انفنكس NOTE 40 PRO PLUS (2)"], "شاشة انفنكس SMART 7 / SMART 7 PLUS": ["شاشة انفنكس SMART 7", "شاشة انفنكس SMART 7 PLUS"], "شاشة انفنكس SMART 8 / SMART 8 HD / SPARK": ["شاشة انفنكس SMART 8", "شاشة انفنكس SMART 8 HD", "شاشة انفنكس SPARK"], "شاشة انفنكس SMART 9 / SMART 9 HD / HOT 50": ["شاشة انفنكس SMART 9", "شاشة انفنكس SMART 9 HD", "شاشة انفنكس HOT 50"], "شاشة انفنكس HOT 30 PLAY / ITEL P40 PLUS (2)": ["شاشة انفنكس HOT 30 PLAY (2)", "شاشة انفنكس ITEL P40 PLUS (2)"], "شاشة انفنكس NOTE 10 / NOTE 11S / NOTE 11P": ["شاشة انفنكس NOTE 10", "شاشة انفنكس NOTE 11S", "شاشة انفنكس NOTE 11P"], "شاشة انفنكس HOT 50PRO / SPARK 30 PRO / IT": ["شاشة انفنكس HOT 50PRO", "شاشة انفنكس SPARK 30 PRO"], "شاشة انفنكس HOT 50PRO INC / SPARK 30 PRO": ["شاشة انفنكس HOT 50PRO INC", "شاشة انفنكس SPARK 30 PRO"], "شاشة انفنكس HOT 11S / CAMON 19 NEO / CA": ["شاشة انفنكس HOT 11S", "شاشة انفنكس CAMON 19 NEO"], "شاشة LCD انفنكس NOTE 7 / HOT 9 Z": ["شاشة LCD انفنكس NOTE 7 Z", "شاشة LCD انفنكس HOT 9 Z"], "شاشة LCD انفنكس HOT 10L / SPARK 7 Z": ["شاشة LCD انفنكس HOT 10L Z", "شاشة LCD انفنكس SPARK 7 Z"], "شاشة LCD انفنكس SMART 6 HD / HOT 12 Z": ["شاشة LCD انفنكس SMART 6 HD Z", "شاشة LCD انفنكس HOT 12 Z"], "شاشة LCD هواوي X8A / 90 LITE / X50I Z": ["شاشة LCD هواوي X8A Z", "شاشة LCD هواوي 90 LITE Z", "شاشة LCD هواوي X50I Z"], "شاشة LCD هواوي X6A / X5 PLUS Z": ["شاشة LCD هواوي X6A Z", "شاشة LCD هواوي X5 PLUS Z"], "شاشة LCD هواوي 8X / Y8S Z": ["شاشة LCD هواوي 8X Z", "شاشة LCD هواوي Y8S Z"], "شاشة هونر X5C / X5 PLUS وكالة": ["شاشة هونر X5C وكالة", "شاشة هونر X5 PLUS وكالة"], "شاشة LCD هواوي باد X9 / X8 PRO 11.5 Z": ["شاشة LCD هواوي باد X9 Z", "شاشة LCD هواوي باد X8 PRO 11.5 Z"]};
 const ADMIN_PHONE = "07822025579";
+const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
+const SEC = {
+  "Content-Security-Policy": CSP,
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), payment=(), geolocation=(self)"
+};
+const withSec = res => { const h = new Headers(res.headers); for (const k in SEC) h.set(k, SEC[k]); return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h }); };
+const BLOCKED = /^\/(?:readme|_worker|\.)|\.(?:bak|map|md|txt|zip|log|env|ya?ml)$/i;
 
 const enc = new TextEncoder();
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
 const rnd = n => hex(crypto.getRandomValues(new Uint8Array(n)));
 const fmt = n => Number(n || 0).toLocaleString("en-US") + " د.ع";
+const ct = (a, b) => { a = String(a); b = String(b); let r = a.length ^ b.length; const n = Math.max(a.length, b.length); for (let i = 0; i < n; i++) r |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0); return r === 0; };
 const clean = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, n);
+const safe = (v, n) => clean(v, n).replace(/[<>]/g, "");
+const ipOf = req => req.headers.get("CF-Connecting-IP") || "0";
+async function hit(env, key, limit, ttl) {
+  const k = "rl:" + key, n = parseInt((await env.DB.get(k)) || "0", 10);
+  if (n >= limit) return true;
+  await env.DB.put(k, String(n + 1), { expirationTtl: Math.max(60, ttl) });
+  return false;
+}
 const normPhone = x => { let n = String(x ?? "").replace(/\D/g, ""); if (n.startsWith("964")) n = "0" + n.slice(3); else if (n.length === 10 && n[0] === "7") n = "0" + n; return n; };
 function parseLL(u) {
   let s = String(u || ""); try { s = decodeURIComponent(s); } catch (e) {}
@@ -36,8 +56,12 @@ async function resolveLL(u) {
   } catch (e) {}
   return null;
 }
-const IMG_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
-const okImg = (s, max) => typeof s === "string" && s.length <= max && IMG_RE.test(s);
+const MAGIC = { jpeg: "/9j/", png: "iVBORw0KGgo", webp: "UklGR" };
+const okImg = (s, max) => {
+  if (typeof s !== "string" || s.length > max) return false;
+  const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(s);
+  return !!m && m[2].startsWith(MAGIC[m[1]]);
+};
 function imgResp(d, cache) {
   const m = String(d || "").match(/^data:(image\/[a-z]+);base64,(.*)$/);
   if (!m) return json({ error: "لا توجد صورة" }, 404);
@@ -53,7 +77,20 @@ async function listAll(env, prefix) {
   }
   return out;
 }
-const adminPin = env => String(env.ADMIN_PIN || "20033");
+const normCode = x => String(x ?? "").replace(/[^\p{L}\p{N}_-]/gu, "").toUpperCase().slice(0, 20);
+const getCoupon = async (env, code) => { if (code.length < 3) return null; const r = await env.DB.get("d:" + code); return r ? JSON.parse(r) : null; };
+const NEW_ONLY_MSG = "هذا الكود للزبائن الجدد فقط (أول طلب)";
+async function isNewCustomer(env, a) {
+  const u = a.user;
+  if (typeof u.ordered === "number") return u.ordered === 0;
+  let n = 0;
+  const keys = await listAll(env, "o:");
+  const recs = await Promise.all(keys.map(k => env.DB.get(k)));
+  for (const r of recs) { if (!r) continue; try { if (JSON.parse(r).phone === a.phone) n++; } catch (e) {} }
+  u.ordered = n; await env.DB.put("u:" + a.phone, JSON.stringify(u));
+  return n === 0;
+}
+const adminPin = env => String(env.ADMIN_PIN || "");
 
 async function hashPin(pin, salt) {
   const key = await crypto.subtle.importKey("raw", enc.encode(pin), "PBKDF2", false, ["deriveBits"]);
@@ -80,6 +117,12 @@ async function wa(env, text) {
 }
 const bg = (ctx, p) => { if (ctx && ctx.waitUntil) ctx.waitUntil(p); else p.catch(() => {}); };
 const notify = async (env, text) => { const r = await Promise.all([tg(env, text), wa(env, text)]); return r[0] || r[1]; };
+async function secLog(env, ctx, type, detail, alert) {
+  bg(ctx, (async () => {
+    await env.DB.put("sec:" + Date.now() + "-" + rnd(3), JSON.stringify({ t: Date.now(), type, ...detail }), { expirationTtl: 60 * 60 * 24 * 30 });
+    if (alert) await notify(env, "🚨 تنبيه أمني: " + type + "\nIP: " + (detail.ip || "-") + (detail.phone ? "\nالهاتف: " + detail.phone : ""));
+  })());
+}
 async function getCatalog(env) {
   const raw = await env.DB.get("catalog");
   if (raw) {
@@ -104,18 +147,10 @@ const saveCatalog = (env, c) => env.DB.put("catalog", JSON.stringify(c));
 const pricesMap = (items, all) => { const m = {}; for (const x of items) if (all || !x.h) m[x.id] = x.p; return m; };
 async function newSession(env, phone) {
   const token = rnd(32);
-  await env.DB.put("s:" + token, phone, { expirationTtl: 60 * 60 * 24 * 30 });
-  if (phone !== ADMIN_PHONE) await touchSeen(env, phone, true);
+  await env.DB.put("s:" + token, phone, { expirationTtl: phone === ADMIN_PHONE ? 60 * 60 * 24 * 7 : 60 * 60 * 24 * 30 });
   return token;
 }
 const profile = u => ({ nm: u.name, ph: u.phone, ct: u.city || "", ar: u.area || "", loc: u.loc || "", lm: u.lm || "" });
-const LS_GAP = 10 * 60 * 1000;
-async function touchSeen(env, phone, force) {
-  try {
-    const now = Date.now(), old = Number(await env.DB.get("ls:" + phone)) || 0;
-    if (force || now - old > LS_GAP) await env.DB.put("ls:" + phone, String(now));
-  } catch (e) {}
-}
 async function auth(request, env, tokOverride) {
   const h = request.headers.get("Authorization") || "";
   const tok = tokOverride || (h.startsWith("Bearer ") ? h.slice(7) : "");
@@ -130,31 +165,33 @@ async function auth(request, env, tokOverride) {
 }
 const pendingCount = async env => (await env.DB.list({ prefix: "p:" })).keys.length;
 const newOrdersCount = async env => (await env.DB.list({ prefix: "n:" })).keys.length;
-const getCoupons = async env => JSON.parse((await env.DB.get("coupons")) || "[]");
-const normCode = v => String(v ?? "").replace(/\s/g, "").toUpperCase().slice(0, 20);
-const supportCount = async env => (await env.DB.list({ prefix: "tn:" })).keys.length;
-async function getTicket(env, phone) {
-  const r = await env.DB.get("t:" + phone);
-  return r ? JSON.parse(r) : null;
-}
 async function session(env, user, phone) {
   const cat = await getCatalog(env);
   const admin = phone === ADMIN_PHONE;
-  return { token: await newSession(env, phone), profile: profile(user), prices: pricesMap(cat.items, admin), admin, pending: admin ? await pendingCount(env) : 0, orders: admin ? await newOrdersCount(env) : 0, support: admin ? await supportCount(env) : 0 };
+  return { token: await newSession(env, phone), profile: profile(user), prices: pricesMap(cat.items, admin), admin, pending: admin ? await pendingCount(env) : 0, orders: admin ? await newOrdersCount(env) : 0 };
 }
 
 export default {
   async fetch(request, env, ctx) {
+    return withSec(await handle(request, env, ctx));
+  }
+};
+
+async function handle(request, env, ctx) {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+    if (url.protocol === "http:") return Response.redirect("https://" + url.host + url.pathname + url.search, 301);
+    if (!url.pathname.startsWith("/api/")) {
+      if (BLOCKED.test(url.pathname)) return new Response("Not found", { status: 404 });
+      return env.ASSETS.fetch(request);
+    }
     const route = url.pathname.slice(5);
-    if (route === "health") return json({ ok: true, db: !!env.DB, telegram: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID), whatsapp: !!env.CALLMEBOT_APIKEY });
+    if (route === "health") return json({ ok: true });
     if (!env.DB) return json({ error: "الخادم غير مهيّأ: قاعدة البيانات DB غير مربوطة" }, 500);
     try {
       if (request.method === "GET") {
         if (route === "catalog") {
           const cat = await getCatalog(env);
-          return json({ items: cat.items.filter(x => !x.h).map(x => ({ id: x.id, n: x.n, c: x.c, m: x.m || 0 })), ann: (await env.DB.get("ann")) || "" });
+          return json({ items: cat.items.filter(x => !x.h).map(x => ({ id: x.id, n: x.n, c: x.c, m: x.m || 0, w: x.w || 0 })), ann: (await env.DB.get("ann")) || "" });
         }
         if (route.startsWith("img/")) {
           const id = parseInt(route.slice(4), 10);
@@ -162,35 +199,16 @@ export default {
           return imgResp(await env.DB.get("pi:" + id), "public, max-age=31536000");
         }
         const a = await auth(request, env);
+        if (route.startsWith("admin/") && !route.startsWith("admin/shop/") && !(a && a.admin)) return json({ error: "غير مصرّح" }, 403);
+        if (route === "admin/health") return json({ ok: true, db: !!env.DB, telegram: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID), whatsapp: !!env.CALLMEBOT_APIKEY, adminPin: !!env.ADMIN_PIN, demo: !!env.DEMO_PHONE });
+        if (route === "admin/security") {
+          const ks = (await listAll(env, "sec:")).slice(-100).reverse();
+          return json({ events: (await Promise.all(ks.map(k => env.DB.get(k)))).filter(Boolean).map(r => JSON.parse(r)) });
+        }
         if (route === "me") {
           if (!a) return json({ error: "انتهت الجلسة" }, 401);
-          if (!a.admin) await touchSeen(env, a.phone);
           const cat = await getCatalog(env);
-          return json({ profile: profile(a.user), prices: pricesMap(cat.items, a.admin), admin: a.admin, pending: a.admin ? await pendingCount(env) : 0, orders: a.admin ? await newOrdersCount(env) : 0, support: a.admin ? await supportCount(env) : 0 });
-        }
-        if (route === "myorders") {
-          if (!a) return json({ error: "انتهت الجلسة" }, 401);
-          const keys = (await listAll(env, "o:")).slice(-300).reverse();
-          const all = await Promise.all(keys.map(async k => { const r = await env.DB.get(k); return r ? { k, ...JSON.parse(r) } : null; }));
-          const orders = all.filter(o => o && o.phone === a.phone).slice(0, 30).map(o => ({ k: o.k, no: o.no, at: o.at, st: o.st, total: o.total, coupon: o.coupon, discount: o.discount, items: o.items, rate: o.rate || null }));
-          return json({ orders });
-        }
-        if (route === "support") {
-          if (!a) return json({ error: "انتهت الجلسة" }, 401);
-          return json({ ticket: await getTicket(env, a.phone) });
-        }
-        if (route === "admin/support") {
-          if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
-          const keys = await listAll(env, "t:");
-          const list = (await Promise.all(keys.map(k => getTicket(env, k.slice(2))))).filter(Boolean);
-          const unread = new Set((await listAll(env, "tn:")).map(k => k.slice(3)));
-          list.forEach(t => { t.unread = unread.has(t.phone); });
-          list.sort((x, y) => (y.unread - x.unread) || (y.at - x.at));
-          return json({ list });
-        }
-        if (route === "admin/coupons") {
-          if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
-          return json({ coupons: await getCoupons(env) });
+          return json({ profile: profile(a.user), prices: pricesMap(cat.items, a.admin), admin: a.admin, pending: a.admin ? await pendingCount(env) : 0, orders: a.admin ? await newOrdersCount(env) : 0 });
         }
         if (route === "admin/list") {
           if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
@@ -215,13 +233,17 @@ export default {
             }
           }
           const invites = await Promise.all((await listAll(env, "i:")).map(async k => ({ phone: k.slice(2), name: (await env.DB.get(k)) || "" })));
-          const lsv = await Promise.all(users.map(u => env.DB.get("ls:" + u.phone)));
-          users.forEach((u, i) => { u._ls = Number(lsv[i]) || 0; });
           users.sort((x, y) => (y.created || 0) - (x.created || 0));
           return json({
-            users: users.map(u => ({ ls: u._ls || 0, phone: u.phone, name: u.name, sname: u.sname || "", city: u.city || "", area: u.area || "", loc: u.loc || "", lm: u.lm || "", lat: u.lat ?? null, lng: u.lng ?? null, created: u.created || 0, status: u.status || "approved", shop: !!u.shop })),
+            users: users.map(u => ({ phone: u.phone, name: u.name, sname: u.sname || "", city: u.city || "", area: u.area || "", loc: u.loc || "", lm: u.lm || "", lat: u.lat ?? null, lng: u.lng ?? null, created: u.created || 0, status: u.status || "approved", shop: !!u.shop })),
             invites
           });
+        }
+        if (route === "admin/coupons") {
+          if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
+          const list = (await Promise.all((await listAll(env, "d:")).map(k => env.DB.get(k)))).filter(Boolean).map(r => JSON.parse(r));
+          list.sort((x, y) => (y.created || 0) - (x.created || 0));
+          return json({ coupons: list });
         }
         if (route === "admin/orders") {
           if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
@@ -230,28 +252,24 @@ export default {
           const orders = (await Promise.all(last.map(async k => { const r = await env.DB.get(k); return r ? { k, ...JSON.parse(r) } : null; }))).filter(Boolean);
           return json({ orders, total: keys.length, news: await newOrdersCount(env) });
         }
-        if (route === "admin/searches") {
-          if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
-          const keys = await listAll(env, "q:");
-          const list = (await Promise.all(keys.map(async k => { const r = await env.DB.get(k); try { return r ? { k, ...JSON.parse(r) } : null; } catch (e) { return null; } }))).filter(Boolean);
-          return json({ list });
-        }
         return json({ error: "غير موجود" }, 404);
       }
       if (request.method !== "POST") return json({ error: "غير مسموح" }, 405);
       const b = await request.json().catch(() => ({}));
 
       if (route === "register") {
-        const name = clean(b.name, 60), sname = clean(b.sname, 60), phone = normPhone(b.phone), pin = String(b.pin ?? "");
-        const city = clean(b.city, 40), area = clean(b.area, 60), loc = clean(b.loc, 300), lm = clean(b.lm, 120);
+        const ip = ipOf(request);
+        if (await hit(env, "reg:" + ip, 5, 3600)) { secLog(env, ctx, "register_flood", { ip }, false); return json({ error: "طلبات تسجيل كثيرة من نفس الجهاز، حاول لاحقاً" }, 429); }
+        const name = safe(b.name, 60), sname = safe(b.sname, 60), phone = normPhone(b.phone), pin = String(b.pin ?? "");
+        const city = safe(b.city, 40), area = safe(b.area, 60), loc = clean(b.loc, 300), lm = safe(b.lm, 120);
         if (name.length < 2) return json({ error: "اكتب اسمك الكامل" }, 400);
         if (sname.length < 2) return json({ error: "اكتب اسم المحل" }, 400);
         if (!/^07\d{9}$/.test(phone)) return json({ error: "رقم الهاتف غير صحيح" }, 400);
         if (phone === ADMIN_PHONE) return json({ error: "هذا الرقم محجوز، استخدم تبويب «دخول»" }, 409);
-        if (!/^[A-Za-z0-9]{4,12}$/.test(pin)) return json({ error: "الرمز السري من 4 إلى 12 حرفاً أو رقماً (إنجليزي)" }, 400);
+        if (!/^[A-Za-z0-9]{6,12}$/.test(pin)) return json({ error: "الرمز السري من 6 إلى 12 حرفاً أو رقماً (إنجليزي)" }, 400);
         if (!city) return json({ error: "اختر المحافظة" }, 400);
         if (area.length < 2) return json({ error: "اكتب المنطقة" }, 400);
-        if (!/^https?:\/\//.test(loc)) return json({ error: "رابط الموقع غير صحيح" }, 400);
+        if (!/^https?:\/\/[^\s"'<>]+$/.test(loc)) return json({ error: "رابط الموقع غير صحيح" }, 400);
         if (await env.DB.get("u:" + phone)) return json({ error: "هذا الرقم مسجّل مسبقاً، استخدم تبويب «دخول»" }, 409);
         const salt = rnd(16);
         const invited = await env.DB.get("i:" + phone);
@@ -273,131 +291,42 @@ export default {
       }
 
       if (route === "login") {
-        const phone = normPhone(b.phone), pin = String(b.pin ?? "");
+        const phone = normPhone(b.phone), pin = String(b.pin ?? ""), ip = ipOf(request);
         if (!/^07\d{9}$/.test(phone) || !/^[A-Za-z0-9]{4,12}$/.test(pin)) return json({ error: "الرقم أو الرمز السري غير صحيح" }, 401);
-        const fk = "f:" + phone;
-        const fails = parseInt((await env.DB.get(fk)) || "0", 10);
-        if (fails >= 5) return json({ error: "محاولات كثيرة خاطئة، حاول بعد 15 دقيقة" }, 429);
+        const fkp = "f:" + phone, fki = "fi:" + ip, fkx = "fx:" + phone + ":" + ip;
+        const [fp, fi, fx] = (await Promise.all([env.DB.get(fkp), env.DB.get(fki), env.DB.get(fkx)])).map(v => parseInt(v || "0", 10));
+        if (fx >= 5 || fi >= 12 || fp >= 25) return json({ error: "محاولات كثيرة خاطئة، حاول بعد 15 دقيقة" }, 429);
         const raw = await env.DB.get("u:" + phone);
         let ok = false, user = null;
         if (phone === ADMIN_PHONE) {
-          ok = pin === adminPin(env);
+          if (!env.ADMIN_PIN) return json({ error: "لم يُضبط ADMIN_PIN في إعدادات المشروع (Settings ← Variables)، أضفه ثم أعد النشر." }, 503);
+          ok = ct(pin, adminPin(env));
           if (ok) {
             user = raw ? JSON.parse(raw) : { name: "المدير", phone, city: "", loc: "", lm: "", created: Date.now() };
             if (!raw) await env.DB.put("u:" + phone, JSON.stringify(user));
           }
-        } else if (raw) { user = JSON.parse(raw); ok = (await hashPin(pin, user.salt)) === user.hash; }
+        } else if (raw) { user = JSON.parse(raw); ok = ct(await hashPin(pin, user.salt), user.hash); }
+        else { await hashPin(pin, "x".repeat(32)); }
         if (!ok) {
-          await env.DB.put(fk, String(fails + 1), { expirationTtl: 900 });
+          const t = { expirationTtl: 900 };
+          await Promise.all([env.DB.put(fkp, String(fp + 1), t), env.DB.put(fki, String(fi + 1), t), env.DB.put(fkx, String(fx + 1), t)]);
+          if (phone === ADMIN_PHONE) secLog(env, ctx, "admin_login_failed", { ip, phone, n: fx + 1 }, fx + 1 >= 3);
+          else if (fx + 1 === 5) secLog(env, ctx, "login_lockout", { ip, phone }, false);
           return json({ error: "الرقم أو الرمز السري غير صحيح" }, 401);
         }
-        await env.DB.delete(fk);
+        await Promise.all([env.DB.delete(fkx), env.DB.delete(fkp)]);
+        if (phone === ADMIN_PHONE) secLog(env, ctx, "admin_login", { ip, phone }, true);
         if (phone !== ADMIN_PHONE && user.status === "pending") return json({ error: "حسابك بانتظار موافقة المتجر. سنتواصل معك قريباً، ثم ادخل بنفس الرقم والرقم السري.", pending: true }, 403);
         if (phone !== ADMIN_PHONE && user.status === "rejected") return json({ error: "تعذّر قبول حسابك. تواصل معنا على واتساب." }, 403);
         return json(await session(env, user, phone));
       }
 
       const a = await auth(request, env);
+      if (route.startsWith("admin/") && !(a && a.admin)) return json({ error: "غير مصرّح" }, 403);
 
-      if (route === "q") {
-        if (!a || a.admin) return json({ ok: true });
-        const raw = String(b.q ?? "").replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/\s+/g, " ").trim().slice(0, 40);
-        if (raw.length < 2) return json({ ok: true });
-        const key = "q:" + raw.toLowerCase();
-        const old = await env.DB.get(key);
-        let r = null; try { r = old ? JSON.parse(old) : null; } catch (e) {}
-        if (!r) r = { q: raw, c: 0, nr: 0, t: 0, w: [] };
-        r.c += 1; if (Number(b.n) === 0) r.nr += 1; r.t = Date.now();
-        r.w = [{ ph: a.phone, nm: a.user.name, sn: a.user.sname || "" }, ...(r.w || []).filter(x => x.ph !== a.phone)].slice(0, 5);
-        await env.DB.put(key, JSON.stringify(r));
-        return json({ ok: true });
-      }
-
-      if (route === "admin/searchdel") {
-        if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
-        const keys = b.all ? await listAll(env, "q:") : (typeof b.k === "string" && b.k.startsWith("q:") ? [b.k] : []);
-        await Promise.all(keys.map(k => env.DB.delete(k)));
-        return json({ ok: true, deleted: keys.length });
-      }
-
-      if (route === "coupon") {
-        if (!a) return json({ error: "سجّل الدخول أولاً" }, 401);
-        const c = (await getCoupons(env)).find(x => x.code === normCode(b.code));
-        return c ? json({ code: c.code, pct: c.pct }) : json({ error: "كود الخصم غير صحيح أو منتهي" }, 404);
-      }
-
-      if (route === "admin/coupon") {
-        if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
-        const code = normCode(b.code);
-        let list = (await getCoupons(env)).filter(x => x.code !== code);
-        if (!b.del) {
-          const pct = Math.floor(Number(b.pct));
-          if (!/^[A-Z0-9]{3,20}$/.test(code)) return json({ error: "الكود أحرف إنجليزية وأرقام (3 إلى 20)" }, 400);
-          if (!(pct >= 1 && pct <= 90)) return json({ error: "نسبة الخصم من 1 إلى 90" }, 400);
-          list.unshift({ code, pct });
-        }
-        await env.DB.put("coupons", JSON.stringify(list.slice(0, 50)));
-        return json({ ok: true, coupons: list });
-      }
-
-      if (route === "rate") {
-        if (!a) return json({ error: "سجّل الدخول أولاً" }, 401);
-        const k = String(b.k || "");
-        if (!/^o:\d+-\d+$/.test(k)) return json({ error: "طلب غير صحيح" }, 400);
-        const raw = await env.DB.get(k);
-        const o = raw ? JSON.parse(raw) : null;
-        if (!o || o.phone !== a.phone) return json({ error: "الطلب غير موجود" }, 404);
-        const stars = Math.floor(Number(b.stars)), note = clean(b.note, 500), like = b.like === 1 || b.like === -1 ? b.like : 0;
-        if (!(stars >= 1 && stars <= 5)) return json({ error: "اختر عدد النجوم" }, 400);
-        o.rate = { stars, note, like, at: Date.now() };
-        await env.DB.put(k, JSON.stringify(o));
-        bg(ctx, notify(env, `⭐ تقييم للطلب #${o.no}\n👤 ${o.name} — ${a.phone}\n${"★".repeat(stars)}${like === 1 ? "  👍" : like === -1 ? "  👎" : ""}${note ? "\n📝 " + note : ""}`));
-        return json({ ok: true, rate: o.rate });
-      }
-
-      if (route === "support/send") {
-        if (!a || a.admin) return json({ error: "سجّل الدخول بحساب زبون" }, 401);
-        const text = clean(b.text, 500);
-        if (!text) return json({ error: "اكتب رسالتك" }, 400);
-        let t = await getTicket(env, a.phone);
-        const fresh = !t || !t.open;
-        if (fresh) t = { phone: a.phone, name: a.user.name, sname: a.user.sname || "", open: true, msgs: [] };
-        if (t.msgs.length >= 100) return json({ error: "الجلسة ممتلئة، أنهها وافتح جلسة جديدة" }, 400);
-        t.at = Date.now();
-        t.msgs.push({ f: "c", t: text, at: t.at });
-        await env.DB.put("t:" + a.phone, JSON.stringify(t));
-        await env.DB.put("tn:" + a.phone, "1");
-        if (fresh) bg(ctx, notify(env, `🎧 جلسة دعم فني جديدة\n👤 ${t.name} — ${a.phone}\n${text}`));
-        return json({ ok: true, ticket: t });
-      }
-
-      if (route === "support/close" || route === "admin/support/reply" || route === "admin/support/close" || route === "admin/support/read") {
-        const byAdmin = route.startsWith("admin/");
-        if (!a || (byAdmin && !a.admin)) return json({ error: "غير مصرّح" }, 403);
-        const phone = byAdmin ? normPhone(b.phone) : a.phone;
-        if (route === "admin/support/read") { await env.DB.delete("tn:" + phone); return json({ ok: true }); }
-        const t = await getTicket(env, phone);
-        if (!t) return json({ error: "لا توجد جلسة" }, 404);
-        if (route === "admin/support/reply") {
-          const text = clean(b.text, 500);
-          if (!text) return json({ error: "اكتب الرد" }, 400);
-          if (!t.open) return json({ error: "الجلسة مغلقة" }, 400);
-          t.at = Date.now();
-          t.msgs.push({ f: "a", t: text, at: t.at });
-        } else t.open = false;
-        await env.DB.put("t:" + phone, JSON.stringify(t));
-        await env.DB.delete("tn:" + phone);
-        return json({ ok: true, ticket: t });
-      }
-
-      if (route === "account/delete") {
-        if (!a) return json({ error: "سجّل الدخول أولاً" }, 401);
-        if (a.admin) return json({ error: "لا يمكن حذف حساب المدير" }, 400);
-        const ph = a.phone;
-        const okeys = await listAll(env, "o:");
-        const recs = await Promise.all(okeys.map(async k => { const r = await env.DB.get(k); return [k, r ? JSON.parse(r) : null]; }));
-        const mine = recs.filter(([, o]) => o && o.phone === ph).map(([k]) => k);
-        await Promise.all([...mine.flatMap(k => [env.DB.delete(k), env.DB.delete("n:" + k)]), env.DB.delete("u:" + ph), env.DB.delete("si:" + ph), env.DB.delete("p:" + ph), env.DB.delete("f:" + ph), env.DB.delete("i:" + ph), env.DB.delete("t:" + ph), env.DB.delete("tn:" + ph)]);
+      if (route === "auth/logout") {
+        const tk = (request.headers.get("Authorization") || "").slice(7);
+        if (/^[0-9a-f]{64}$/.test(tk)) await env.DB.delete("s:" + tk);
         return json({ ok: true });
       }
 
@@ -411,7 +340,7 @@ export default {
           if (cat.items.length === before) return json({ error: "المنتج غير موجود" }, 404);
           await env.DB.delete("pi:" + id);
         } else {
-          const n = clean(b.n, 120), c = String(b.c ?? ""), p = Math.round(Number(b.p)), h = b.h ? 1 : 0;
+          const n = safe(b.n, 120), c = String(b.c ?? ""), p = Math.round(Number(b.p)), h = b.h ? 1 : 0, w = Math.max(0, Math.min(3650, Math.round(Number(b.w) || 0)));
           if (n.length < 2) return json({ error: "اكتب اسم المنتج" }, 400);
           if (!CATKEYS.includes(c)) return json({ error: "القسم غير صحيح" }, 400);
           if (!(p > 0 && p <= 100000000)) return json({ error: "السعر غير صحيح" }, 400);
@@ -420,9 +349,9 @@ export default {
           if (b.id !== undefined && b.id !== null) {
             tgt = cat.items.find(x => x.id === Number(b.id));
             if (!tgt) return json({ error: "المنتج غير موجود" }, 404);
-            Object.assign(tgt, { n, c, p, h });
+            Object.assign(tgt, { n, c, p, h, w });
           } else {
-            tgt = { id: cat.next, n, c, p, h };
+            tgt = { id: cat.next, n, c, p, h, w };
             cat.items.push(tgt);
             cat.next += 1;
           }
@@ -468,28 +397,31 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
           arr = readJson(((j.content || []).find(x => x.type === "text") || {}).text);
         } else {
           if (!env.AI) return json({ error: "لم يُربط Workers AI بالمشروع: Settings ← Bindings ← Add ← Workers AI باسم AI ثم أعد النشر (راجع README)" }, 400);
-          const MODEL = "@cf/meta/llama-3.2-11b-vision-instruct", SCOUT = "@cf/meta/llama-4-scout-17b-16e-instruct";
-          const text = out => typeof out === "string" ? out : (out && (out.response || (out.result && out.result.response) || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || "";
-          const llama = async (img) => {
-            const msgs = [{ role: "user", content: PROMPT }];
-            try { return await env.AI.run(MODEL, { messages: msgs, image: img, max_tokens: 3000 }); }
-            catch (e) {
-              if (/agree|license|5016/i.test(String(e && e.message))) { try { await env.AI.run(MODEL, { prompt: "agree" }); } catch (e2) {} return await env.AI.run(MODEL, { messages: msgs, image: img, max_tokens: 3000 }); }
-              throw e;
-            }
-          };
-          const scout = img => env.AI.run(SCOUT, { messages: [{ role: "user", content: [{ type: "text", text: PROMPT }, { type: "image_url", image_url: { url: img } }] }], max_tokens: 3000 });
+          const MODELS = ["@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/meta/llama-3.2-11b-vision-instruct"];
+          const ask = (model, img) => model.includes("llama-4")
+            ? env.AI.run(model, { messages: [{ role: "user", content: [{ type: "text", text: PROMPT }, { type: "image_url", image_url: { url: img } }] }], max_tokens: 4096 })
+            : env.AI.run(model, { messages: [{ role: "user", content: PROMPT }], image: img, max_tokens: 4096 });
+          // النموذج الأول أسرع، وإذا فشل (مثل انتهاء المهلة) نجرب الثاني
           const run = async (img) => {
-            let err;
-            for (const f of [llama, llama, scout]) { try { return text(await f(img)); } catch (e) { err = e; } }
-            throw err;
+            let last;
+            for (const model of MODELS) {
+              try { return await ask(model, img); }
+              catch (e) {
+                last = e;
+                if (/agree|license|5016/i.test(String(e && e.message))) {
+                  try { await env.AI.run(model, { prompt: "agree" }); } catch (e2) {}
+                  try { return await ask(model, img); } catch (e3) { last = e3; }
+                }
+              }
+            }
+            throw last;
           };
           try {
-            for (const img of imgs) arr = arr.concat(readJson(await run(img)));
-          } catch (e) { return json({ error: "خدمة القراءة المجانية فشلت: " + String((e && e.message) || e).slice(0, 160) + " — جرّب صورة أصغر أو أقرب لجزء قصير من القائمة، أو أعد المحاولة بعد قليل" }, 502); }
+            for (const img of imgs) { const out = await run(img); const res = typeof out === "string" ? out : (out && (out.response || (out.result && out.result.response) || out.choices?.[0]?.message?.content)) || ""; const t = typeof res === "string" ? res : JSON.stringify(res); arr = arr.concat(readJson(t)); }
+          } catch (e) { return json({ error: "خدمة القراءة المجانية فشلت: " + String((e && e.message) || e).slice(0, 160) }, 502); }
         }
         const seen = new Set();
-        const items = (Array.isArray(arr) ? arr : []).map(x => ({ n: clean(x && x.n, 120), p: (v => v > 0 && v < 1000 ? Math.round(v * 1000) : Math.round(v))(Number(x && String(x.p).replace(/[,،\s]/g, ""))), c: CATKEYS.includes(x && x.c) ? x.c : "si" }))
+        const items = (Array.isArray(arr) ? arr : []).map(x => ({ n: safe(x && x.n, 120), p: (v => v > 0 && v < 1000 ? Math.round(v * 1000) : Math.round(v))(Number(x && String(x.p).replace(/[,،\s]/g, ""))), c: CATKEYS.includes(x && x.c) ? x.c : "si" }))
           .filter(x => x.n.length >= 2 && x.p > 0 && x.p <= 100000000 && !seen.has(x.n + "|" + x.p) && seen.add(x.n + "|" + x.p)).slice(0, 300);
         if (!items.length) return json({ error: "لم أجد مواد بأسعار واضحة في الصورة، جرّب صورة أوضح وأقرب (جزء صغير من القائمة في كل صورة)" }, 422);
         return json({ items, engine });
@@ -501,7 +433,7 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         const cat = await getCatalog(env);
         let added = 0;
         for (const x of list) {
-          const n = clean(x.n, 120), c = String(x.c ?? ""), p = Math.round(Number(x.p));
+          const n = safe(x.n, 120), c = String(x.c ?? ""), p = Math.round(Number(x.p));
           if (n.length < 2 || !CATKEYS.includes(c) || !(p > 0 && p <= 100000000)) continue;
           cat.items.push({ id: cat.next, n, c, p, h: 0 }); cat.next += 1; added++;
         }
@@ -530,7 +462,7 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
 
       if (route === "admin/adduser") {
         if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
-        const phone = normPhone(b.phone), name = clean(b.name, 60);
+        const phone = normPhone(b.phone), name = safe(b.name, 60);
         if (!/^07\d{9}$/.test(phone) || phone === ADMIN_PHONE) return json({ error: "رقم الهاتف غير صحيح" }, 400);
         const raw = await env.DB.get("u:" + phone);
         if (raw) {
@@ -543,9 +475,46 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         return json({ ok: true });
       }
 
+      if (route === "account/delete") {
+        if (!a) return json({ error: "انتهت الجلسة، سجّل الدخول من جديد" }, 401);
+        if (a.admin || (env.DEMO_PHONE && a.phone === normPhone(env.DEMO_PHONE))) return json({ error: "لا يمكن حذف هذا الحساب" }, 403);
+        const tk = (request.headers.get("Authorization") || "").slice(7);
+        await Promise.all(["u:", "p:", "si:", "i:", "f:", "cf:"].map(x => env.DB.delete(x + a.phone)).concat([env.DB.delete("s:" + tk)]));
+        bg(ctx, notify(env, `🗑️ تم حذف حساب\nالاسم: ${a.user.name}\nالهاتف: ${a.phone}`));
+        return json({ ok: true });
+      }
+
+      if (route === "admin/coupon") {
+        if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
+        const act = String(b.action || "add"), code = normCode(b.code);
+        if (code.length < 3) return json({ error: "الكود من 3 إلى 20 حرفاً أو رقماً" }, 400);
+        const cur = await getCoupon(env, code);
+        if (act === "delete") { await env.DB.delete("d:" + code); return json({ ok: true }); }
+        if (act === "toggle") {
+          if (!cur) return json({ error: "الكود غير موجود" }, 404);
+          cur.on = cur.on ? 0 : 1; await env.DB.put("d:" + code, JSON.stringify(cur));
+          return json({ ok: true });
+        }
+        const pct = Math.round(Number(b.pct));
+        if (!(pct >= 1 && pct <= 100)) return json({ error: "نسبة الخصم من 1 إلى 100" }, 400);
+        if (cur) return json({ error: "هذا الكود موجود مسبقاً" }, 409);
+        await env.DB.put("d:" + code, JSON.stringify({ code, pct, on: 1, nw: b.nw ? 1 : 0, used: 0, created: Date.now() }));
+        return json({ ok: true });
+      }
+
+      if (route === "coupon/check") {
+        if (!a) return json({ error: "انتهت الجلسة، سجّل الدخول من جديد" }, 401);
+        const fk = "cf:" + a.phone, fails = parseInt((await env.DB.get(fk)) || "0", 10);
+        if (fails >= 10) return json({ error: "محاولات كثيرة، حاول بعد 15 دقيقة" }, 429);
+        const code = normCode(b.code), d = await getCoupon(env, code);
+        if (!d || !d.on) { await env.DB.put(fk, String(fails + 1), { expirationTtl: 900 }); if (fails + 1 === 10) secLog(env, ctx, "coupon_bruteforce", { ip: ipOf(request), phone: a.phone }, true); return json({ error: "كود الخصم غير صحيح أو غير مفعّل" }, 404); }
+        if (d.nw && !(await isNewCustomer(env, a))) return json({ error: NEW_ONLY_MSG }, 403);
+        return json({ code: d.code, pct: d.pct });
+      }
+
       if (route === "admin/ann") {
         if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
-        const t = clean(String(b.t ?? "").replace(/\s+/g, " "), 200);
+        const t = safe(String(b.t ?? "").replace(/\s+/g, " "), 200);
         if (t) await env.DB.put("ann", t); else await env.DB.delete("ann");
         return json({ ok: true, ann: t });
       }
@@ -580,6 +549,7 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
 
       if (route === "order") {
         if (!a) return json({ error: "انتهت الجلسة، سجّل الدخول من جديد" }, 401);
+        if (await hit(env, "ord:" + a.phone, 20, 3600)) { secLog(env, ctx, "order_flood", { ip: ipOf(request), phone: a.phone }, true); return json({ error: "عدد الطلبات كبير خلال ساعة، حاول لاحقاً أو تواصل معنا" }, 429); }
         const cat = await getCatalog(env);
         const byId = new Map(cat.items.map(x => [x.id, x]));
         const items = Array.isArray(b.items) ? b.items.slice(0, 80) : [];
@@ -588,24 +558,28 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
           const id = Number(it.id), q = Math.floor(Number(it.q)), x = byId.get(id);
           if (!x || x.h || !(q >= 1 && q <= 99)) return json({ error: "بعض المنتجات لم تعد متوفرة، حدّث الصفحة وأعد المحاولة" }, 400);
           total += x.p * q;
-          lines.push(`• ${x.n} × ${q} = ${fmt(x.p * q)}`);
-          saved.push({ id, n: x.n, q, p: x.p });
+          lines.push(`• ${x.n} × ${q} = ${fmt(x.p * q)}${x.w ? " 🛡️ ضمان " + x.w + " يوم" : ""}`);
+          saved.push({ id, n: x.n, q, p: x.p, w: x.w || 0 });
         }
         if (!lines.length) return json({ error: "السلة فارغة" }, 400);
-        const city = clean(b.city, 40), loc = clean(b.loc, 300), lm = clean(b.lm, 120);
-        if (!city || !/^https?:\/\//.test(loc)) return json({ error: "اختر المحافظة وأرسل موقعك" }, 400);
-        let coupon = "", discount = 0;
-        if (b.coupon) {
-          const c = (await getCoupons(env)).find(x => x.code === normCode(b.coupon));
-          if (!c) return json({ error: "كود الخصم غير صحيح أو منتهي، احذفه أو جرّب كوداً آخر" }, 400);
-          coupon = c.code; discount = Math.round(total * c.pct / 100); total -= discount;
+        let disc = 0, pct = 0, ccode = "", cp = null;
+        if (b.code) {
+          cp = await getCoupon(env, normCode(b.code));
+          if (!cp || !cp.on) return json({ error: "كود الخصم غير صحيح أو غير مفعّل" }, 400);
+          if (cp.nw && !(await isNewCustomer(env, a))) return json({ error: NEW_ONLY_MSG }, 403);
+          pct = cp.pct; ccode = cp.code; disc = Math.round(total * pct / 100);
         }
+        const sub = total; total = sub - disc;
+        const city = safe(b.city, 40), loc = clean(b.loc, 300), lm = safe(b.lm, 120);
+        if (!city || !/^https?:\/\/[^\s"'<>]+$/.test(loc)) return json({ error: "اختر المحافظة وأرسل موقعك" }, 400);
         const u = a.user; u.city = city; u.loc = loc; u.lm = lm;
+        if (typeof u.ordered === "number") u.ordered += 1;
         await env.DB.put("u:" + a.phone, JSON.stringify(u));
         const no = String(10000 + Math.floor(Math.random() * 90000));
         const okey = "o:" + Date.now() + "-" + no;
-        await env.DB.put(okey, JSON.stringify({ no, phone: a.phone, name: u.name, sname: u.sname || "", city, area: u.area || "", loc, lm, items: saved, total, coupon, discount, at: new Date().toISOString(), st: "new" }));
+        await env.DB.put(okey, JSON.stringify({ no, phone: a.phone, name: u.name, sname: u.sname || "", city, area: u.area || "", loc, lm, items: saved, sub, disc, pct, code: ccode, total, at: new Date().toISOString(), st: "new" }));
         await env.DB.put("n:" + okey, "1");
+        if (cp) { cp.used = (cp.used || 0) + 1; await env.DB.put("d:" + cp.code, JSON.stringify(cp)); }
         bg(ctx, notify(env,
 `🛒 طلب جديد #${no}
 
@@ -616,14 +590,13 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
 
 ${lines.join("\n")}
 
-${coupon ? `🎟️ كود ${coupon}: خصم ${fmt(discount)}\n` : ""}💰 المجموع: ${fmt(total)}
+${disc ? `🏷️ كود الخصم: ${ccode} (${pct}%) = -${fmt(disc)}\n` : ""}💰 المجموع: ${fmt(total)}
 💵 الدفع عند الاستلام`));
         const sent = true;
-        return json({ no, total, tg: sent, k: okey });
+        return json({ no, total, tg: sent });
       }
       return json({ error: "غير موجود" }, 404);
     } catch (e) {
       return json({ error: "خطأ في الخادم" }, 500);
     }
-  }
-};
+}

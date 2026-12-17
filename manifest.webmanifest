@@ -1,20 +1,16 @@
 {
-  "id": "/",
-  "name": "قطع غيار NC_store",
-  "short_name": "NC_store",
-  "description": "متجر قطع غيار الهواتف: شاشات وبطاريات وفلات وأدوات صيانة، الدفع عند الاستلام.",
+  "name": "قطع غيار NC Store",
+  "short_name": "NC Store",
+  "description": "متجر قطع غيار الهواتف: شاشات وبطاريات وفلات شحن",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "/?source=app",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#112941",
-  "theme_color": "#112941",
-  "categories": ["shopping", "business"],
+  "background_color": "#102842",
+  "theme_color": "#102842",
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }
