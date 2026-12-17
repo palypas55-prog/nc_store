@@ -145,12 +145,30 @@ header{padding-top:calc(10px + env(safe-area-inset-top))}
 #toast{top:calc(12px + env(safe-area-inset-top))!important}
 #ringbar{padding-top:calc(14px + env(safe-area-inset-top))!important}
 </style>
+<style>
+#tabbar button svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#tabbar button{gap:4px}
+@media(max-width:600px){.ov .panel{width:100%}}
+.cgrid{display:flex;flex-direction:column;gap:10px}
+.ccard{width:100%;flex:none;display:flex;align-items:center;gap:14px;text-align:right;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:8px}
+.ccard.on{border:2px solid var(--brand)}
+.ccard .cimg{width:76px;height:76px;flex:none;border-radius:12px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;padding:4px;overflow:hidden}
+.ccard .cimg img{max-width:100%;max-height:66px;object-fit:contain}
+.ccard .cimg svg{width:64px;height:64px}
+.ccard b{flex:1;font-size:15px}
+.ccard small{color:var(--mute);font-size:12px;padding-left:6px}
+</style>
+<style>
+.cpn{display:flex;align-items:center;gap:10px;background:var(--card);border:1.5px dashed var(--brand);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.cpn div{flex:1;font-size:13px}.cpn div b{display:block;font-size:17px;direction:ltr;text-align:right;color:var(--brand-d)}
+.cprow{display:flex;gap:8px;margin-top:8px}.cprow input{flex:1;min-width:0;direction:ltr;text-align:center}
+</style>
 <nav id="tabbar">
-  <button data-nav="home" class="on"><b>🏠</b>الرئيسية</button>
-  <button data-nav="cats"><b>🗂️</b>الأقسام</button>
-  <button data-nav="cart"><b>🛒</b>السلة<i id="count2"></i></button>
-  <button data-nav="orders"><b>🛍️</b>طلباتي</button>
-  <button data-nav="acct"><b>👤</b>الحساب</button>
+  <button data-nav="home" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>الرئيسية</button>
+  <button data-nav="cats"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>الأقسام</button>
+  <button data-nav="cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3.5h3l2.3 11.5h10.700l2.5-8.500H6.200"/><circle cx="9.500" cy="20" r="1.500"/><circle cx="17" cy="20" r="1.500"/></svg>السلة<i id="count2"></i></button>
+  <button data-nav="orders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6z"/><path d="M8.500 10V7a3.500 3.500 0 017 0v3"/></svg>طلباتي</button>
+  <button data-nav="acct"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.500 3.500-7 8-7s8 2.500 8 7"/></svg>الحساب</button>
 </nav>
 
 <script>
@@ -412,9 +430,10 @@ function checkout(){
    <button class="locbtn" type="button" data-loc="lc">📍 إرسال موقعي الحالي</button>
    <input id="lc" placeholder="رابط موقعك على خرائط جوجل">
    <input id="lm" placeholder="أقرب نقطة دالة (اختياري)">
-  </div><div class="cod">💵 الدفع نقداً عند الاستلام. سيصلنا طلبك فوراً وسنتصل بك لتأكيده.</div><div class="err" id="err"></div></div>
-  <div class="pf"><div class="tot"><span>المجموع</span><span>${fmt(total())}</span></div><button class="main" data-send>تأكيد الطلب</button></div>`;
+  </div><div class="cprow f"><input id="cp" placeholder="كود الخصم" autocapitalize="characters" maxlength="20" value="${esc(wanted)}"><button class="locbtn" type="button" data-cpapply>تطبيق</button></div><div id="cpmsg" style="font-size:13px;color:var(--ok)"></div><div class="cod">💵 الدفع نقداً عند الاستلام. سيصلنا طلبك فوراً وسنتصل بك لتأكيده.</div><div class="err" id="err"></div></div>
+  <div class="pf"><div class="tot"><span>المجموع</span><span id="paytot">${fmt(total())}</span></div><button class="main" data-send>تأكيد الطلب</button></div>`;
   $("#ct").value=prof.ct||"";$("#lc").value=prof.loc||"";$("#lm").value=prof.lm||"";
+  applied=null;if(wanted)applyCode();
 }
 function doneOk(no,wa,k){
   $("#panel").innerHTML=`<div class="ph">تم استلام طلبك<button class="x" data-close>×</button></div><div class="done"><div class="big">✅</div><h3>رقم طلبك #${no}</h3><p>تم الطلب بنجاح، لا تحتاج لإرسال أي رسالة. سنتصل بك قريباً لتأكيد التوصيل. شكراً لك!</p>${k?`<button class="main" data-rate="${k}" data-new>⭐ قيّم طلبك (نجوم وملاحظة)</button>`:""}${wa?`<p>للتأكيد السريع أرسل طلبك أيضاً عبر واتساب:</p><a class="main wa" href="${wa}" target="_blank" rel="noopener">إرسال عبر واتساب</a>`:""}</div>`;
@@ -424,12 +443,46 @@ function acctView(){
 }
 const open=()=>{cartView();$("#ov").classList.add("show")};
 const close=()=>{$("#ov").classList.remove("show");clearInterval(chatT);navOn("home");};
-let chatT=null,myOrders=[],rating=null,tickets=[],curT="";
+let applied=null,wanted="",chatT=null,myOrders=[],rating=null,tickets=[],curT="";
 const navOn=k=>document.querySelectorAll("#tabbar button").forEach(b=>b.classList.toggle("on",b.dataset.nav===k));
 const head=t=>`<div class="ph">${t}<button class="x" data-close>×</button></div>`;
 const show=html=>{$("#panel").innerHTML=html;$("#ov").classList.add("show");};
+const CATPIC={bi:"cat-bi.jpg"}; // صورة خاصة لكل قسم: أضف هنا اسم القسم واسم الملف
+function payDraw(){
+  const d=applied?Math.round(total()*applied.pct/100):0;
+  $("#cpmsg").innerHTML=applied?`✅ خصم ${applied.pct}%: وفّرت ${fmt(d)}`:"";
+  $("#paytot").textContent=fmt(total()-d);
+}
+async function applyCode(){
+  const code=$("#cp").value.trim();applied=null;wanted=code.toUpperCase();$("#err").textContent="";payDraw();
+  if(!code)return;
+  const r=await api("coupon",{code});if(!$("#cp"))return;
+  if(!r.ok){$("#err").textContent=r.error||"تعذّر التحقق من الكود";return;}
+  applied={code:r.code,pct:r.pct};payDraw();
+}
+async function admCoupons(){
+  show(head("أكواد الخصم")+`<div class="pb"><div class="empty">جاري التحميل…</div></div>`);
+  const r=await api("admin/coupons");
+  if(!r.ok){$("#panel .pb").innerHTML=`<div class="empty">${esc(r.error||"تعذّر التحميل")}</div>`;return;}
+  admCouponsDraw(r.coupons);
+}
+function admCouponsDraw(l){
+  show(head("أكواد الخصم")+`<div class="pb"><div class="ucard"><b>➕ كود جديد</b><div class="f"><input id="nc" placeholder="الكود مثل NC10" autocapitalize="characters" maxlength="20"><input id="np" type="number" inputmode="numeric" placeholder="نسبة الخصم %"></div><div class="err" id="err"></div><button class="main" data-cpadd>حفظ</button></div>
+  ${l.map(c=>`<div class="row"><div class="i">${esc(c.code)} — ${c.pct}%</div><button class="qbtn" data-cpdel="${esc(c.code)}">🗑️</button></div>`).join("")||'<div class="empty">لا توجد أكواد</div>'}</div><div class="pf"><button class="skip" data-ahome>رجوع للوحة التحكم</button></div>`);
+}
+async function admCouponSave(t,body){
+  t.disabled=true;const r=await api("admin/coupon",body);
+  if(!r.ok){t.disabled=false;$("#err").textContent=r.error||"فشل الحفظ";return;}
+  admCouponsDraw(r.coupons);
+}
+function catCard([k,v]){
+  const l=k==="all"?P:P.filter(x=>x.c===k),own=l.find(x=>x.m);
+  if(!l.length)return "";
+  const pic=k==="all"?`<img src="logo.png" alt="">`:CATPIC[k]?`<img src="${CATPIC[k]}" alt="">`:PHOTO[k]?`<img src="${PHOTO[k]}" alt="">`:own?`<img src="/api/img/${own.id}?v=${own.m}" alt="">`:ART[k];
+  return `<button class="ccard ${k===cat?"on":""}" data-gocat="${k}"><span class="cimg" ${k==="all"?'style="background:#112941"':""}>${pic}</span><b>${k==="all"?"كل المنتجات":v}</b><small>${l.length} منتج</small></button>`;
+}
 function catsView(){
-  show(head("الأقسام")+`<div class="pb">${Object.entries(CATS).map(([k,v])=>`<button class="main alt" data-gocat="${k}" style="margin:0 0 8px">${ICON[k]||"🗂️"} ${v}</button>`).join("")}</div>`);
+  show(head("الأقسام")+`<div class="pb"><div class="cgrid">${Object.entries(CATS).map(catCard).join("")}</div></div>`);
 }
 async function ordersView(){
   show(head("طلباتي")+`<div class="pb"><div class="empty">جاري التحميل…</div></div>`);
@@ -439,7 +492,7 @@ async function ordersView(){
 }
 function ordersList(){
   const st={done:["done","تم التسليم"],cancelled:["cx","ملغي"]};
-  $("#panel").innerHTML=head("طلباتي")+`<div class="pb">${myOrders.map(o=>{const s=st[o.st]||["new","قيد التجهيز"],rt=o.rate;return `<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(fmtD(o.at))} <span class="tag ${s[0]}">${s[1]}</span><br>${(o.items||[]).map(i=>"• "+esc(i.n)+" × "+i.q).join("<br>")}<br>💰 <b>${fmt(o.total)}</b>${rt?"<br>"+rateText(rt):""}${o.st!=="cancelled"?`<div class="btns"><button class="main alt" style="margin-top:0" data-rate="${esc(o.k)}">⭐ ${rt?"تعديل التقييم":"قيّم الطلب"}</button></div>`:""}</div>`}).join("")||'<div class="empty">لا توجد طلبات بعد</div>'}</div>`;
+  $("#panel").innerHTML=head("طلباتي")+`<div class="pb">${myOrders.map(o=>{const s=st[o.st]||["new","قيد التجهيز"],rt=o.rate;return `<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(fmtD(o.at))} <span class="tag ${s[0]}">${s[1]}</span><br>${(o.items||[]).map(i=>"• "+esc(i.n)+" × "+i.q).join("<br>")}<br>${o.coupon?"🎟️ "+esc(o.coupon)+": خصم "+fmt(o.discount)+"<br>":""}💰 <b>${fmt(o.total)}</b>${rt?"<br>"+rateText(rt):""}${o.st!=="cancelled"?`<div class="btns"><button class="main alt" style="margin-top:0" data-rate="${esc(o.k)}">⭐ ${rt?"تعديل التقييم":"قيّم الطلب"}</button></div>`:""}</div>`}).join("")||'<div class="empty">لا توجد طلبات بعد</div>'}</div>`;
 }
 const rateText=r=>`<span style="color:#f5b301">${"★".repeat(r.stars)}</span>${r.like===1?" 👍":r.like===-1?" 👎":""}${r.note?"<br>📝 "+esc(r.note):""}`;
 function rateForm(k,back){
@@ -597,6 +650,7 @@ function admHome(){
   <button class="main alt" data-amap>🗺️ خريطة المشتركين</button>
   <button class="main alt" data-aord>🧾 الطلبات${adm.news?" ("+adm.news+" جديد)":""}</button>
   <button class="main alt" data-asup>🎧 الدعم الفني${supportN?" ("+supportN+" جديد)":""}</button>
+  <button class="main alt" data-acp>🎟️ أكواد الخصم</button>
   <button class="main alt" data-aann>📢 شريط الإعلان</button>
   <button class="main alt" data-aprod>📦 المنتجات (${adm.items.length})</button>
   <button class="main alt" data-asrch>🔎 ماذا يبحث الزبائن</button></div>`;
@@ -652,7 +706,7 @@ async function admMap(){
 }
 function admOrders(){
   const done=adm.orders.filter(o=>o.st==="done"),sales=done.reduce((a,o)=>a+(o.total||0),0);
-  const cards=adm.orders.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(new Date(o.at).toLocaleString("ar"))} <span class="tag ${o.st==="done"?"done":o.st==="cancelled"?"cx":"new"}">${o.st==="done"?"تم التسليم":o.st==="cancelled"?"ملغي":"جديد"}</span><br>👤 ${esc(o.name)}${o.sname?" · 🏪 "+esc(o.sname):""} — 📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 ${esc(o.city)}${o.area?" - "+esc(o.area):""} ${o.loc?`<a href="${esc(o.loc)}" target="_blank" rel="noopener">🗺️ الموقع</a>`:""}${o.lm?"<br>🔖 "+esc(o.lm):""}<br>${(o.items||[]).map(i=>"• "+esc(i.n)+" × "+i.q).join("<br>")}<br>💰 <b>${fmt(o.total)}</b>${o.rate?"<br>"+rateText(o.rate):""}<div class="btns">${o.st==="new"||!o.st?`<button class="main" data-aost="${esc(o.k)}|done">✔️ تم التسليم</button><button class="main alt" style="margin-top:0;color:#dc2626;border-color:#dc2626" data-aost="${esc(o.k)}|cancelled">❌ إلغاء الطلب</button>`:`<button class="main alt" style="margin-top:0" data-aost="${esc(o.k)}|new">↩️ إرجاع لجديد</button>`}<button class="main alt" style="margin-top:0;flex:none;width:auto;padding:9px 14px;color:#dc2626;border-color:#dc2626" data-aodel="${esc(o.k)}">🗑️</button></div></div>`).join("");
+  const cards=adm.orders.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(new Date(o.at).toLocaleString("ar"))} <span class="tag ${o.st==="done"?"done":o.st==="cancelled"?"cx":"new"}">${o.st==="done"?"تم التسليم":o.st==="cancelled"?"ملغي":"جديد"}</span><br>👤 ${esc(o.name)}${o.sname?" · 🏪 "+esc(o.sname):""} — 📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 ${esc(o.city)}${o.area?" - "+esc(o.area):""} ${o.loc?`<a href="${esc(o.loc)}" target="_blank" rel="noopener">🗺️ الموقع</a>`:""}${o.lm?"<br>🔖 "+esc(o.lm):""}<br>${(o.items||[]).map(i=>"• "+esc(i.n)+" × "+i.q).join("<br>")}<br>${o.coupon?"🎟️ "+esc(o.coupon)+": خصم "+fmt(o.discount)+"<br>":""}💰 <b>${fmt(o.total)}</b>${o.rate?"<br>"+rateText(o.rate):""}<div class="btns">${o.st==="new"||!o.st?`<button class="main" data-aost="${esc(o.k)}|done">✔️ تم التسليم</button><button class="main alt" style="margin-top:0;color:#dc2626;border-color:#dc2626" data-aost="${esc(o.k)}|cancelled">❌ إلغاء الطلب</button>`:`<button class="main alt" style="margin-top:0" data-aost="${esc(o.k)}|new">↩️ إرجاع لجديد</button>`}<button class="main alt" style="margin-top:0;flex:none;width:auto;padding:9px 14px;color:#dc2626;border-color:#dc2626" data-aodel="${esc(o.k)}">🗑️</button></div></div>`).join("");
   $("#panel").innerHTML=`<div class="ph">الطلبات (${adm.total})<button class="x" data-close>×</button></div><div class="pb">
   <div class="stats"><div class="stat"><b>${adm.total}</b><span>إجمالي الطلبات</span></div><div class="stat"><b>${adm.news}</b><span>جديدة</span></div><div class="stat"><b>${done.length}</b><span>مسلّمة</span></div><div class="stat"><b style="font-size:15px">${fmt(sales)}</b><span>مبيعات المسلّم</span></div></div>
   ${adm.orders.some(o=>o.st==="done"||o.st==="cancelled")?`<button class="main alt" style="margin:0 0 10px;color:#dc2626;border-color:#dc2626" data-aoclr>🗑️ حذف الطلبات المسلّمة والملغية</button>`:""}${cards||'<div class="empty">لا توجد طلبات بعد</div>'}</div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
@@ -805,11 +859,11 @@ function sendOrder(t){
   if(!city||!/^https?:\/\//.test(loc)){er.textContent="اختر المحافظة وأرسل موقعك";return;}
   const snap=Object.entries(cart).map(([id,n])=>({id:+id,q:n}));
   const lines=snap.map(i=>`- ${PM[i.id].n} × ${i.q} = ${fmt(PM[i.id].p*i.q)}`).join("\n"),tot=total();
-  const waUrl=no=>"https://wa.me/"+WA+"?text="+encodeURIComponent(`طلب جديد #${no}\n\nالاسم: ${prof.nm}\nالهاتف: ${prof.ph}\nالمحافظة: ${city}\nالموقع: ${loc}${lm?"\nأقرب نقطة: "+lm:""}\n\nالمنتجات:\n${lines}\n\nالمجموع: ${fmt(tot)}\nالدفع: عند الاستلام`);
+  const waUrl=no=>"https://wa.me/"+WA+"?text="+encodeURIComponent(`طلب جديد #${no}\n\nالاسم: ${prof.nm}\nالهاتف: ${prof.ph}\nالمحافظة: ${city}\nالموقع: ${loc}${lm?"\nأقرب نقطة: "+lm:""}\n\nالمنتجات:\n${lines}${v("cp")?"\nكود الخصم: "+v("cp"):""}\n\nالمجموع: ${fmt(tot)}\nالدفع: عند الاستلام`);
   t.disabled=true;t.textContent="جاري إرسال الطلب…";er.textContent="";
-  api("order",{items:snap,city,loc,lm}).then(r=>{
+  api("order",{items:snap,city,loc,lm,coupon:v("cp")}).then(r=>{
     if(r.status===401){logout();authOpen("login");return;}
-    if(r.ok){prof={...prof,ct:city,loc,lm};cart={};save();count();doneOk(r.no,null,r.k);return;}
+    if(r.ok){prof={...prof,ct:city,loc,lm};cart={};wanted="";applied=null;save();count();doneOk(r.no,null,r.k);return;}
     if(r.status===0||r.status>=500){const no=Math.floor(10000+Math.random()*90000);cart={};save();count();doneOk(no,waUrl(no));return;}
     er.textContent=r.error||"تعذّر إرسال الطلب";t.disabled=false;t.textContent="تأكيد الطلب";
   });
@@ -846,6 +900,10 @@ document.addEventListener("click",e=>{
   else if(d.like){rating.like=rating.like===+d.like?0:+d.like;paintRate();}
   else if(d.ratesend!==undefined)rateSend(t);
   else if(d.support!==undefined)supportView();
+  else if(d.cpapply!==undefined)applyCode();
+  else if(d.acp!==undefined)admCoupons();
+  else if(d.cpadd!==undefined)admCouponSave(t,{code:$("#nc").value,pct:$("#np").value});
+  else if(d.cpdel)admCouponSave(t,{code:d.cpdel,del:1});
   else if(d.chatopen!==undefined){$("#chatf").innerHTML=chatInput("data-chatsend");$("#msg").focus();}
   else if(d.chatsend!==undefined)chatSend(t);
   else if(d.chatclose!==undefined){t.disabled=true;api("support/close",{}).then(r=>{if(r.ok)chatLoad();else t.disabled=false;});}

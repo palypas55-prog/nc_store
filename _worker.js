@@ -130,6 +130,8 @@ async function auth(request, env, tokOverride) {
 }
 const pendingCount = async env => (await env.DB.list({ prefix: "p:" })).keys.length;
 const newOrdersCount = async env => (await env.DB.list({ prefix: "n:" })).keys.length;
+const getCoupons = async env => JSON.parse((await env.DB.get("coupons")) || "[]");
+const normCode = v => String(v ?? "").replace(/\s/g, "").toUpperCase().slice(0, 20);
 const supportCount = async env => (await env.DB.list({ prefix: "tn:" })).keys.length;
 async function getTicket(env, phone) {
   const r = await env.DB.get("t:" + phone);
@@ -170,7 +172,7 @@ export default {
           if (!a) return json({ error: "انتهت الجلسة" }, 401);
           const keys = (await listAll(env, "o:")).slice(-300).reverse();
           const all = await Promise.all(keys.map(async k => { const r = await env.DB.get(k); return r ? { k, ...JSON.parse(r) } : null; }));
-          const orders = all.filter(o => o && o.phone === a.phone).slice(0, 30).map(o => ({ k: o.k, no: o.no, at: o.at, st: o.st, total: o.total, items: o.items, rate: o.rate || null }));
+          const orders = all.filter(o => o && o.phone === a.phone).slice(0, 30).map(o => ({ k: o.k, no: o.no, at: o.at, st: o.st, total: o.total, coupon: o.coupon, discount: o.discount, items: o.items, rate: o.rate || null }));
           return json({ orders });
         }
         if (route === "support") {
@@ -185,6 +187,10 @@ export default {
           list.forEach(t => { t.unread = unread.has(t.phone); });
           list.sort((x, y) => (y.unread - x.unread) || (y.at - x.at));
           return json({ list });
+        }
+        if (route === "admin/coupons") {
+          if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
+          return json({ coupons: await getCoupons(env) });
         }
         if (route === "admin/list") {
           if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
@@ -312,6 +318,26 @@ export default {
         const keys = b.all ? await listAll(env, "q:") : (typeof b.k === "string" && b.k.startsWith("q:") ? [b.k] : []);
         await Promise.all(keys.map(k => env.DB.delete(k)));
         return json({ ok: true, deleted: keys.length });
+      }
+
+      if (route === "coupon") {
+        if (!a) return json({ error: "سجّل الدخول أولاً" }, 401);
+        const c = (await getCoupons(env)).find(x => x.code === normCode(b.code));
+        return c ? json({ code: c.code, pct: c.pct }) : json({ error: "كود الخصم غير صحيح أو منتهي" }, 404);
+      }
+
+      if (route === "admin/coupon") {
+        if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
+        const code = normCode(b.code);
+        let list = (await getCoupons(env)).filter(x => x.code !== code);
+        if (!b.del) {
+          const pct = Math.floor(Number(b.pct));
+          if (!/^[A-Z0-9]{3,20}$/.test(code)) return json({ error: "الكود أحرف إنجليزية وأرقام (3 إلى 20)" }, 400);
+          if (!(pct >= 1 && pct <= 90)) return json({ error: "نسبة الخصم من 1 إلى 90" }, 400);
+          list.unshift({ code, pct });
+        }
+        await env.DB.put("coupons", JSON.stringify(list.slice(0, 50)));
+        return json({ ok: true, coupons: list });
       }
 
       if (route === "rate") {
@@ -568,11 +594,17 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         if (!lines.length) return json({ error: "السلة فارغة" }, 400);
         const city = clean(b.city, 40), loc = clean(b.loc, 300), lm = clean(b.lm, 120);
         if (!city || !/^https?:\/\//.test(loc)) return json({ error: "اختر المحافظة وأرسل موقعك" }, 400);
+        let coupon = "", discount = 0;
+        if (b.coupon) {
+          const c = (await getCoupons(env)).find(x => x.code === normCode(b.coupon));
+          if (!c) return json({ error: "كود الخصم غير صحيح أو منتهي، احذفه أو جرّب كوداً آخر" }, 400);
+          coupon = c.code; discount = Math.round(total * c.pct / 100); total -= discount;
+        }
         const u = a.user; u.city = city; u.loc = loc; u.lm = lm;
         await env.DB.put("u:" + a.phone, JSON.stringify(u));
         const no = String(10000 + Math.floor(Math.random() * 90000));
         const okey = "o:" + Date.now() + "-" + no;
-        await env.DB.put(okey, JSON.stringify({ no, phone: a.phone, name: u.name, sname: u.sname || "", city, area: u.area || "", loc, lm, items: saved, total, at: new Date().toISOString(), st: "new" }));
+        await env.DB.put(okey, JSON.stringify({ no, phone: a.phone, name: u.name, sname: u.sname || "", city, area: u.area || "", loc, lm, items: saved, total, coupon, discount, at: new Date().toISOString(), st: "new" }));
         await env.DB.put("n:" + okey, "1");
         bg(ctx, notify(env,
 `🛒 طلب جديد #${no}
@@ -584,7 +616,7 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
 
 ${lines.join("\n")}
 
-💰 المجموع: ${fmt(total)}
+${coupon ? `🎟️ كود ${coupon}: خصم ${fmt(discount)}\n` : ""}💰 المجموع: ${fmt(total)}
 💵 الدفع عند الاستلام`));
         const sent = true;
         return json({ no, total, tg: sent, k: okey });
