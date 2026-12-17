@@ -830,6 +830,28 @@ chips();grid();count();
   let sk=false;try{sk=!!localStorage.getItem("skipreg")}catch(e){}
   if(!prof&&!sk)authOpen("login");
 })();
+
+function navGo(k){
+  document.querySelectorAll("#bnav button").forEach(b=>b.classList.toggle("on",b.dataset.nav===k));
+  if(k==="home"){window.scrollTo({top:0,behavior:"smooth"});}
+  else if(k==="cart"){if(!prof){authOpen("login");return;}open();}
+  else if(k==="orders"){if(!prof){authOpen("login");return;}$("#panel").innerHTML='<div class="ph">طلباتي<button class="x" data-close>×</button></div><div class="pb"><div class="cod" style="margin-top:0;text-align:center">سجل طلباتك قريباً. طلباتك الحالية نتواصل وياك عليها مباشرة.</div></div>';$("#ov").classList.add("show");}
+  else if(k==="acct"){if(!prof){authOpen("login");return;}acctView();$("#ov").classList.add("show");}
+}
+document.querySelectorAll("#bnav button").forEach(b=>b.addEventListener("click",()=>navGo(b.dataset.nav)));
+(function(){const o=count;count=function(){o();const n=$("#count").textContent,e=$("#navcount");if(e){e.textContent=n;e.classList.toggle("z",n==="0");}};count();})();
 </script>
+<style>
+#bnav{position:fixed;left:0;right:0;bottom:0;z-index:15;display:flex;background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 20px #10284014;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+#bnav button{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;color:#8a94a6;font:600 11.5px Cairo,sans-serif;padding:4px 0}
+#bnav svg{width:26px;height:26px;padding:4px;box-sizing:content-box;border-radius:14px;transition:background .2s,color .2s}
+#bnav button.on{color:var(--dark)}
+#bnav button.on svg{background:var(--dark);color:#fff}
+#bnav em{position:absolute;top:0;right:calc(50% - 26px);min-width:18px;height:18px;border-radius:99px;background:var(--brand);color:#fff;font:800 11px/18px Cairo,sans-serif;font-style:normal;text-align:center;padding:0 4px}
+#bnav em:empty,#bnav em.z{display:none}
+body{padding-bottom:78px}
+@media(min-width:700px){#bnav{display:none}body{padding-bottom:0}}
+</style>
+<nav id="bnav" aria-label="التنقل"><button data-nav="home" aria-label="الرئيسية" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>الرئيسية</span></button><button data-nav="cart" aria-label="السلة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12h11l2.3-8H6"/></svg><em id="navcount">0</em><span>السلة</span></button><button data-nav="orders" aria-label="طلباتي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg><span>طلباتي</span></button><button data-nav="acct" aria-label="الحساب"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span>الحساب</span></button></nav><script>count();</script>
 </body>
 </html>
