@@ -447,10 +447,10 @@ function setSession(d){
   if(d.token){tok=d.token;saveTok();}
   prof=d.profile;
   if(d.prices){PRICES_MAP=d.prices;P.forEach(x=>x.p=PRICES_MAP[x.id]??null);}
-  isAdmin=!!d.admin;pendingN=d.pending||0;ordersN=d.orders||0;$("#adm").style.display=isAdmin?"":"none";badge();if(isAdmin)startPoll();
-  grid();count();
+  isAdmin=!!d.admin;pendingN=d.pending||0;ordersN=d.orders||0;supN=d.sup||0;$("#adm").style.display=isAdmin?"":"none";badge();if(isAdmin)startPoll();
+  grid();count();startPing();
 }
-function logout(){if(tok)api("auth/logout",{});clearInterval(pollT);pollT=null;ringStop();tok="";saveTok();prof=null;PRICES_MAP=null;isAdmin=false;$("#adm").style.display="none";P.forEach(x=>x.p=null);coupon=null;cart={};save();count();grid();close();}
+function logout(){if(tok)api("auth/logout",{});clearInterval(pingT);pingT=null;clearInterval(pollT);pollT=null;ringStop();tok="";saveTok();prof=null;PRICES_MAP=null;isAdmin=false;$("#adm").style.display="none";P.forEach(x=>x.p=null);coupon=null;cart={};save();count();grid();close();}
 
 const PHOTO={si:"screen-iphone.jpg",bi:"battery-iphone.jpg",fl:"flex-iphone.jpg",fs:"earpiece-iphone.jpg",ss:"screen-samsung.jpg",sh:"screen-huawei.jpg",sn:"screen-infinix.jpg"};
 const ART=(()=>{
@@ -560,8 +560,8 @@ function ringStart(msg){
   const once=()=>{if(Date.now()>=ringEnd){ringStop(true);return;}tone(880,.25);setTimeout(()=>tone(1175,.25),300);try{navigator.vibrate&&navigator.vibrate([250,100,250]);}catch(e){}};
   once();ringT=setInterval(once,1000);
 }
-function startPoll(){if(pollT||!isAdmin)return;pollT=setInterval(async()=>{if(!tok||!isAdmin)return;const r=await api("me");if(!r.ok)return;const no=r.orders||0,pe=r.pending||0;if(no>ordersN)ringStart("🛒 وصلك طلب جديد!");else if(pe>pendingN)ringStart("👤 طلب تسجيل جديد بانتظار موافقتك");ordersN=no;pendingN=pe;badge();},10000);}
-function badge(){const n=pendingN+ordersN;$("#adm").textContent=n?"⚙️ "+n:"⚙️";}
+function startPoll(){if(pollT||!isAdmin)return;pollT=setInterval(async()=>{if(!tok||!isAdmin)return;const r=await api("me");if(!r.ok)return;const no=r.orders||0,pe=r.pending||0;if(no>ordersN)ringStart("🛒 وصلك طلب جديد!");else if(pe>pendingN)ringStart("👤 طلب تسجيل جديد بانتظار موافقتك");const su=r.sup||0;if(su>supN&&no<=ordersN&&pe<=pendingN)ringStart("💬 رسالة دعم فني جديدة");supN=su;ordersN=no;pendingN=pe;badge();},10000);}
+var supN=0;function badge(){const n=pendingN+ordersN+supN;$("#adm").textContent=n?"⚙️ "+n:"⚙️";}
 let ANN="";
 function showAnn(){const b=$("#annbar");b.textContent=ANN;b.style.display=ANN?"block":"none";}
 async function loadCatalog(){const r=await api("catalog");if(r.ok){ANN=r.ann||"";showAnn();}if(r.ok&&Array.isArray(r.items)&&r.items.length){buildCatalog(r.items);grid();count();}}
@@ -601,6 +601,8 @@ function admHome(){
   <button class="main alt" data-aord>🧾 الطلبات${adm.news?" ("+adm.news+" جديد)":""}</button>
   <button class="main alt" data-acp>🏷️ أكواد الخصم</button>
   <button class="main alt" data-aann>📢 شريط الإعلان</button>
+  <button class="main alt" data-ncsrch>🔎 سجل البحث</button>
+  <button class="main alt" data-ncasup>💬 الدعم الفني${supN?" ("+supN+" جديد)":""}</button>
   <button class="main alt" data-aprod>📦 المنتجات (${adm.items.length})</button></div>`;
 }
 async function admLoad(){
@@ -620,11 +622,11 @@ function uCard(u,mode){
   const img=u.shop?`<a href="${shopUrl(u.phone)}" target="_blank" rel="noopener"><img class="shopimg" style="width:56px;height:56px" src="${shopUrl(u.phone)}" alt=""></a>`:"";
   const btns=mode==="pending"?`<div class="btns"><button class="main" data-aok="${esc(u.phone)}">✅ موافقة</button><button class="main alt" style="margin-top:0;color:#dc2626;border-color:#dc2626" data-ano="${esc(u.phone)}">❌ رفض</button></div>`
    :`<div class="btns"><button class="main alt" style="margin-top:0;color:#dc2626;border-color:#dc2626" data-arem="${esc(u.phone)}">🗑️ إزالة المشترك</button></div>`;
-  return `<div class="ucard"><div class="urow">${img}<div style="flex:1;min-width:0">👤 <b>${esc(u.name)}</b>${u.sname?" · 🏪 "+esc(u.sname):""}${u.status==="rejected"?' <span class="tag new">مرفوض</span>':""}<br>📞 <a href="tel:${esc(u.phone)}">${esc(u.phone)}</a><br>📍 ${esc(u.city)}${u.area?" - "+esc(u.area):""}${u.lm?" — "+esc(u.lm):""}<br>${locOf(u)}</div></div>${btns}</div>`;
+  return `<div class="ucard"><div class="urow">${img}<div style="flex:1;min-width:0"><span class="nc-dot ${online(u.seen)?"on":""}"></span>👤 <b>${esc(u.name)}</b>${u.sname?" · 🏪 "+esc(u.sname):""}${u.status==="rejected"?' <span class="tag new">مرفوض</span>':""}<br><small style="color:var(--mute)">${seenTxt(u.seen)}</small><br>📞 <a href="tel:${esc(u.phone)}">${esc(u.phone)}</a><br>📍 ${esc(u.city)}${u.area?" - "+esc(u.area):""}${u.lm?" — "+esc(u.lm):""}<br>${locOf(u)}</div></div>${btns}</div>`;
 }
 function admSubs(){
   const ap=adm.users.filter(u=>u.status==="approved"),pe=adm.users.filter(u=>u.status==="pending"),rj=adm.users.filter(u=>u.status==="rejected");
-  $("#panel").innerHTML=`<div class="ph">المشتركون (${ap.length})<button class="x" data-close>×</button></div><div class="pb">
+  $("#panel").innerHTML=`<div class="ph">المشتركون (${ap.length})<button class="x" data-close>×</button></div><div class="pb"><button class="main alt" data-ncrefsubs style="margin:0 0 8px">🔄 تحديث حالة الاتصال</button>
   <div class="ucard"><b>➕ إضافة مشترك برقم الهاتف</b><div class="f" style="margin-top:6px"><input id="sp" type="tel" inputmode="tel" placeholder="رقم الهاتف"><input id="sn" placeholder="الاسم (اختياري)"></div><div class="err" id="aerr"></div><button class="main" data-aadd>إضافة</button><small style="color:var(--mute)">المشترك يسجّل بنفس الرقم فيُقبل مباشرة بدون انتظار.</small></div>
   ${pe.length?`<h4 style="margin:10px 0 6px">⏳ بانتظار موافقتك (${pe.length})</h4>`+pe.map(u=>uCard(u,"pending")).join(""):""}
   ${adm.invites.length?`<h4 style="margin:10px 0 6px">📨 مضافون لم يسجّلوا بعد (${adm.invites.length})</h4>`+adm.invites.map(i=>`<div class="row"><div class="i">📞 ${esc(i.phone)}<small>${esc(i.name)}</small></div><button class="qbtn" data-aun="${esc(i.phone)}">🗑️</button></div>`).join(""):""}
@@ -652,7 +654,7 @@ async function admMap(){
 }
 function admOrders(){
   const done=adm.orders.filter(o=>o.st==="done"),sales=done.reduce((a,o)=>a+(o.total||0),0);
-  const cards=adm.orders.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(new Date(o.at).toLocaleString("ar"))} <span class="tag ${o.st==="done"?"done":o.st==="cancelled"?"cx":"new"}">${o.st==="done"?"تم التسليم":o.st==="cancelled"?"ملغي":"جديد"}</span><br>👤 ${esc(o.name)}${o.sname?" · 🏪 "+esc(o.sname):""} — 📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 ${esc(o.city)}${o.area?" - "+esc(o.area):""} ${o.loc?`<a href="${esc(o.loc)}" target="_blank" rel="noopener">🗺️ الموقع</a>`:""}${o.lm?"<br>🔖 "+esc(o.lm):""}<br>${(o.items||[]).map(i=>"• "+esc(i.n)+" × "+i.q+(i.w?" 🛡️ "+fmtW(i.w):"")).join("<br>")}${o.disc?`<br>🏷️ كود ${esc(o.code)} (${o.pct}%) = -${fmt(o.disc)}`:""}<br>💰 <b>${fmt(o.total)}</b><div class="btns">${o.st==="new"||!o.st?`<button class="main" data-aost="${esc(o.k)}|done">✔️ تم التسليم</button><button class="main alt" style="margin-top:0;color:#dc2626;border-color:#dc2626" data-aost="${esc(o.k)}|cancelled">❌ إلغاء الطلب</button>`:`<button class="main alt" style="margin-top:0" data-aost="${esc(o.k)}|new">↩️ إرجاع لجديد</button>`}<button class="main alt" style="margin-top:0;flex:none;width:auto;padding:9px 14px;color:#dc2626;border-color:#dc2626" data-aodel="${esc(o.k)}">🗑️</button></div></div>`).join("");
+  const cards=adm.orders.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(new Date(o.at).toLocaleString("ar"))} <span class="tag ${o.st==="done"?"done":o.st==="cancelled"?"cx":"new"}">${o.st==="done"?"تم التسليم":o.st==="cancelled"?"ملغي":"جديد"}</span><br>👤 ${esc(o.name)}${o.sname?" · 🏪 "+esc(o.sname):""} — 📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 ${esc(o.city)}${o.area?" - "+esc(o.area):""} ${o.loc?`<a href="${esc(o.loc)}" target="_blank" rel="noopener">🗺️ الموقع</a>`:""}${o.lm?"<br>🔖 "+esc(o.lm):""}<br>${(o.items||[]).map(i=>"• "+esc(i.n)+" × "+i.q+(i.w?" 🛡️ "+fmtW(i.w):"")).join("<br>")}${o.disc?`<br>🏷️ كود ${esc(o.code)} (${o.pct}%) = -${fmt(o.disc)}`:""}<br>💰 <b>${fmt(o.total)}</b>${admRate(o)}<div class="btns">${o.st==="new"||!o.st?`<button class="main" data-aost="${esc(o.k)}|done">✔️ تم التسليم</button><button class="main alt" style="margin-top:0;color:#dc2626;border-color:#dc2626" data-aost="${esc(o.k)}|cancelled">❌ إلغاء الطلب</button>`:`<button class="main alt" style="margin-top:0" data-aost="${esc(o.k)}|new">↩️ إرجاع لجديد</button>`}<button class="main alt" style="margin-top:0;flex:none;width:auto;padding:9px 14px;color:#dc2626;border-color:#dc2626" data-aodel="${esc(o.k)}">🗑️</button></div></div>`).join("");
   $("#panel").innerHTML=`<div class="ph">الطلبات (${adm.total})<button class="x" data-close>×</button></div><div class="pb">
   <div class="stats"><div class="stat"><b>${adm.total}</b><span>إجمالي الطلبات</span></div><div class="stat"><b>${adm.news}</b><span>جديدة</span></div><div class="stat"><b>${done.length}</b><span>مسلّمة</span></div><div class="stat"><b style="font-size:15px">${fmt(sales)}</b><span>مبيعات المسلّم</span></div></div>
   ${adm.orders.some(o=>o.st==="done"||o.st==="cancelled")?`<button class="main alt" style="margin:0 0 10px;color:#dc2626;border-color:#dc2626" data-aoclr>🗑️ حذف الطلبات المسلّمة والملغية</button>`:""}${cards||'<div class="empty">لا توجد طلبات بعد</div>'}</div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
@@ -831,15 +833,98 @@ chips();grid();count();
   if(!prof&&!sk)authOpen("login");
 })();
 
-function navGo(k){
-  document.querySelectorAll("#bnav button").forEach(b=>b.classList.toggle("on",b.dataset.nav===k));
-  if(k==="home"){window.scrollTo({top:0,behavior:"smooth"});}
-  else if(k==="cart"){if(!prof){authOpen("login");return;}open();}
-  else if(k==="orders"){if(!prof){authOpen("login");return;}$("#panel").innerHTML='<div class="ph">طلباتي<button class="x" data-close>×</button></div><div class="pb"><div class="cod" style="margin-top:0;text-align:center">سجل طلباتك قريباً. طلباتك الحالية نتواصل وياك عليها مباشرة.</div></div>';$("#ov").classList.add("show");}
-  else if(k==="acct"){if(!prof){authOpen("login");return;}acctView();$("#ov").classList.add("show");}
+
+var pingT=null;
+const online=t=>t&&Date.now()-t<240000;
+function seenTxt(t){if(!t)return "لم يفتح الموقع بعد";const d=Date.now()-t;if(d<240000)return "🟢 متصل الآن";const m=Math.round(d/60000),h=Math.round(m/60),dy=Math.floor(h/24);let ago;if(m<60)ago=m+" دقيقة";else if(h<24)ago=h+" ساعة";else if(dy<7)ago=dy+(dy<=10?" أيام":" يوم");else if(dy<30){const w=Math.floor(dy/7);ago=w===1?"أسبوع":w===2?"أسبوعين":w+" أسابيع";}else{const mo=Math.floor(dy/30);ago=mo===1?"شهر":mo===2?"شهرين":mo<=10?mo+" أشهر":mo+" شهر";}const dt=new Date(t);return "آخر ظهور: قبل "+ago+" ("+dt.toLocaleDateString("ar")+" "+dt.toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"})+")";}
+const hhmm=t=>{try{return new Date(t).toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"})}catch(e){return ""}};
+function supDot(n){const d=$("#navdot");if(d)d.classList.toggle("on",!!n);}
+async function ping(){if(!tok||isAdmin||document.hidden)return;const r=await api("ping",{});if(r.ok)supDot(r.sup);}
+function startPing(){if(pingT||!tok)return;ping();pingT=setInterval(ping,120000);}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)ping();});
+
+/* ---- chat ---- */
+let chatT=null,chatN=-1;
+function chatDraw(msgs,mine){const b=$("#supbox");if(!b)return;chatN=msgs.length;b.innerHTML=msgs.map(m=>`<div class="nc-m ${m.f===mine?"me":"ot"}">${esc(m.t)}<small>${hhmm(m.at)}</small></div>`).join("")||'<div class="empty">اكتب رسالتك وراح نرد عليك بأقرب وقت</div>';b.scrollTop=b.scrollHeight;}
+function chatPoll(path,mine){clearInterval(chatT);chatT=setInterval(async()=>{if(!$("#supbox")){clearInterval(chatT);chatT=null;return;}const r=await api(path);if(r.ok&&r.msgs.length!==chatN)chatDraw(r.msgs,mine);},5000);}
+function chatShell(title,back){return `<div class="ph">${title}<button class="x" data-close>×</button></div><div class="pb" style="display:flex;flex-direction:column;padding:10px"><div id="supbox" style="flex:1;overflow:auto;display:flex;flex-direction:column"></div></div><div class="pf" style="display:flex;gap:8px;align-items:flex-end"><textarea id="supin" class="nc-ta" style="min-height:44px;height:44px" placeholder="اكتب رسالتك…" maxlength="600"></textarea><button class="main" data-ncsend="${back||""}" style="margin:0;width:auto;flex:none;padding:12px 18px">إرسال</button></div>`;}
+async function supOpen(){
+  $("#panel").innerHTML=chatShell("💬 الدعم الفني","");$("#ov").classList.add("show");
+  const r=await api("support");
+  if(!r.ok){$("#supbox").innerHTML=`<div class="empty">${esc(r.error||"تعذّر التحميل")}</div>`;return;}
+  chatDraw(r.msgs,"u");supDot(0);chatPoll("support","u");
 }
-document.querySelectorAll("#bnav button").forEach(b=>b.addEventListener("click",()=>navGo(b.dataset.nav)));
+async function admSupList(){
+  clearInterval(chatT);chatT=null;
+  $("#panel").innerHTML=`<div class="ph">💬 الدعم الفني<button class="x" data-close>×</button></div><div class="pb"><div class="empty">جاري التحميل…</div></div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
+  const r=await api("admin/support");
+  if(!r.ok){$("#panel .pb").innerHTML=`<div class="empty">${esc(r.error||"تعذّر التحميل")}</div>`;return;}
+  supN=r.threads.filter(t=>t.unread).length;badge();
+  $("#panel .pb").innerHTML=r.threads.map(t=>`<button class="ucard" data-ncth="${esc(t.phone)}" style="width:100%;text-align:right;font:inherit;cursor:pointer"><b>${t.unread?"🔴 ":""}${esc(t.name||t.phone)}</b> · <small>${esc(t.phone)}</small><br><small style="color:var(--mute)">${t.from==="a"?"أنت: ":""}${esc(t.last.slice(0,80))} · ${hhmm(t.at)}</small></button>`).join("")||'<div class="empty">ما أكو محادثات بعد</div>';
+}
+async function admThread(ph){
+  $("#panel").innerHTML=chatShell("💬 "+esc(ph),ph).replace('data-close>×</button>','data-close>×</button>');
+  $("#panel .ph").insertAdjacentHTML("afterbegin",'<button class="x" data-ncasup style="margin-left:8px">‹</button>');
+  $("#ov").classList.add("show");
+  const r=await api("admin/support/"+encodeURIComponent(ph));
+  if(!r.ok){$("#supbox").innerHTML=`<div class="empty">${esc(r.error||"تعذّر")}</div>`;return;}
+  chatDraw(r.msgs,"a");chatPoll("admin/support/"+encodeURIComponent(ph),"a");
+}
+async function chatSend(t){
+  const ta=$("#supin"),v=ta.value.trim();if(!v)return;t.disabled=true;
+  const ph=t.dataset.ncsend;
+  const r=ph?await api("admin/support/reply",{phone:ph,t:v}):await api("support/send",{t:v});
+  t.disabled=false;
+  if(!r.ok){alert(r.error||"تعذّر الإرسال");return;}
+  ta.value="";chatDraw(r.msgs,ph?"a":"u");
+}
+
+/* ---- my orders + rating ---- */
+let myOrd=[],rtd={};
+async function ordersView(){
+  $("#panel").innerHTML=`<div class="ph">طلباتي<button class="x" data-close>×</button></div><div class="pb"><div class="empty">جاري التحميل…</div></div>`;$("#ov").classList.add("show");
+  const r=await api("myorders");
+  if(!r.ok){$("#panel .pb").innerHTML=`<div class="empty">${esc(r.error||"تعذّر التحميل")}</div>`;return;}
+  myOrd=r.orders;rtd={};myOrd.forEach(o=>{rtd[o.k]={r:{...o.rt},note:o.note||""};});
+  $("#panel .pb").innerHTML=myOrd.map(o=>{
+    const done=o.st==="done",tag=done?'<span class="tag done">تم التسليم</span>':o.st==="cancelled"?'<span class="tag cx">ملغي</span>':'<span class="tag new">قيد التجهيز</span>';
+    const rows=o.items.map(i=>{const v=rtd[o.k].r[i.id]||0;return `<div class="row" style="padding:6px 0"><div class="i">${esc(i.n)} × ${i.q}</div>${done?`<button class="qbtn ${v===1?"nc-on":""}" data-ncrt="${esc(o.k)}|${i.id}|1" aria-label="أعجبني">👍</button><button class="qbtn ${v===-1?"nc-on":""}" data-ncrt="${esc(o.k)}|${i.id}|-1" aria-label="لم يعجبني">👎</button>`:""}</div>`;}).join("");
+    return `<div class="ucard" data-nco="${esc(o.k)}"><b>#${esc(o.no)}</b> · <small>${esc(new Date(o.at).toLocaleDateString("ar"))}</small> ${tag}<br>${rows}<div style="margin-top:4px">💰 <b>${fmt(o.total)}</b></div>${done?`<textarea class="nc-ta" data-ncnote="${esc(o.k)}" maxlength="300" placeholder="اكتب ملاحظتك عن الطلب (اختياري)" style="margin-top:8px">${esc(o.note||"")}</textarea><button class="main" data-ncrs="${esc(o.k)}" style="margin-top:8px">إرسال التقييم</button>`:""}</div>`;
+  }).join("")||'<div class="empty">ما عندك طلبات بعد. الطلبات الجديدة تظهر هنا، وتگدر تقيّمها بعد التسليم.</div>';
+}
+function admRate(o){const e=Object.entries(o.rt||{});if(!e.length&&!o.note)return "";const nm=id=>((o.items||[]).find(i=>String(i.id)===String(id))||{}).n||id;return `<div style="margin-top:6px;padding:6px 8px;background:#f1f5f9;border-radius:10px;font-size:13px">⭐ تقييم الزبون:${e.map(([id,v])=>"<br>"+(v===1?"👍 ":"👎 ")+esc(nm(id))).join("")}${o.note?"<br>📝 "+esc(o.note):""}</div>`;}
+
+document.addEventListener("input",e=>{const k=e.target.dataset&&e.target.dataset.ncnote;if(k&&rtd[k])rtd[k].note=e.target.value;});
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("button");if(!t)return;const d=t.dataset;
+  if(d.ncnav){
+    const k=d.ncnav;
+    if(k==="home"){window.scrollTo({top:0,behavior:"smooth"});return;}
+    if(!prof){authOpen("login");return;}
+    if(k==="cart")open();
+    else if(k==="orders")ordersView();
+    else if(k==="sup"){if(isAdmin)admOpen();else supOpen();}
+    else if(k==="acct"){acctView();$("#ov").classList.add("show");}
+  }
+  else if(d.ncrt){const [k,id,v]=d.ncrt.split("|");const cur=rtd[k].r[id];if(cur===+v)delete rtd[k].r[id];else rtd[k].r[id]=+v;const row=t.parentElement;row.querySelectorAll("[data-ncrt]").forEach(b=>b.classList.toggle("nc-on",b.dataset.ncrt.split("|")[2]==String(rtd[k].r[id]||0)));}
+  else if(d.ncrs){t.disabled=true;const k=d.ncrs,r=await api("rate",{k,r:rtd[k].r,note:rtd[k].note});t.disabled=false;t.textContent=r.ok?"تم الإرسال ✓ شكراً لك":(r.error||"تعذّر الإرسال");setTimeout(()=>{t.textContent="إرسال التقييم"},2500);}
+  else if(d.ncsend!==undefined)chatSend(t);
+  else if(d.ncasup!==undefined)admSupList();
+  else if(d.ncth)admThread(d.ncth);
+  else if(d.ncrefsubs!==undefined){t.disabled=true;const l=await admLoad();if(l.ok)admSubs();}
+});
+
+let srT=null;
+document.addEventListener("input",e=>{if(e.target.id!=="q")return;clearTimeout(srT);const v=e.target.value.trim();if(v.length<2||!tok||!prof||isAdmin)return;srT=setTimeout(()=>api("searchlog",{q:v}),2000);});
+async function admSearches(){
+  $("#panel").innerHTML=`<div class="ph">🔎 سجل البحث<button class="x" data-close>×</button></div><div class="pb"><div class="empty">جاري التحميل…</div></div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
+  const r=await api("admin/searches");
+  if(!r.ok){$("#panel .pb").innerHTML=`<div class="empty">${esc(r.error||"تعذّر التحميل")}</div>`;return;}
+  $("#panel .pb").innerHTML=(r.top.length?`<div class="ucard"><b>🔥 الأكثر بحثاً</b><br>${r.top.map(t=>`<span class="tag new" style="display:inline-block;margin:3px">${esc(t.q)} ×${t.n}</span>`).join("")}</div>`:"")+r.list.map(x=>`<div class="row"><div class="i">${esc(x.q)}<small>${esc(x.name||x.phone)} · ${new Date(x.at).toLocaleString("ar")}</small></div></div>`).join("")||'<div class="empty">ما أكو عمليات بحث مسجلة بعد</div>';
+}
+document.addEventListener("click",e=>{const t=e.target.closest("button");if(t&&t.dataset.ncsrch!==undefined)admSearches();});
 (function(){const o=count;count=function(){o();const n=$("#count").textContent,e=$("#navcount");if(e){e.textContent=n;e.classList.toggle("z",n==="0");}};count();})();
+
 </script>
 <style>
 #bnav{position:fixed;left:0;right:0;bottom:0;z-index:15;display:flex;background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 20px #10284014;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
@@ -851,7 +936,17 @@ document.querySelectorAll("#bnav button").forEach(b=>b.addEventListener("click",
 #bnav em:empty,#bnav em.z{display:none}
 body{padding-bottom:78px}
 @media(min-width:700px){#bnav{display:none}body{padding-bottom:0}}
+#bnav i{position:absolute;top:2px;right:calc(50% - 20px);width:10px;height:10px;border-radius:50%;background:#dc2626;border:2px solid #fff;display:none}
+#bnav i.on{display:block}
+.nc-on{background:var(--brand)!important;border-color:var(--brand)!important;color:#fff!important}
+.nc-m{max-width:82%;padding:8px 12px;border-radius:14px;margin:3px 0;font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.nc-m small{display:block;font-size:10.5px;opacity:.65;margin-top:2px}
+.nc-m.me{background:var(--dark);color:#fff;align-self:flex-start}
+.nc-m.ot{background:#eef2f6;color:var(--ink);align-self:flex-end}
+.nc-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#cbd5e1;vertical-align:middle;margin-left:4px}
+.nc-dot.on{background:#22c55e;box-shadow:0 0 0 3px #22c55e33}
+.nc-ta{width:100%;border:1px solid #d5dbe5;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;min-height:64px;resize:vertical}
 </style>
-<nav id="bnav" aria-label="التنقل"><button data-nav="home" aria-label="الرئيسية" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>الرئيسية</span></button><button data-nav="cart" aria-label="السلة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12h11l2.3-8H6"/></svg><em id="navcount">0</em><span>السلة</span></button><button data-nav="orders" aria-label="طلباتي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg><span>طلباتي</span></button><button data-nav="acct" aria-label="الحساب"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span>الحساب</span></button></nav><script>count();</script>
+<nav id="bnav" aria-label="التنقل"><button data-ncnav="home" aria-label="الرئيسية" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>الرئيسية</span></button><button data-ncnav="cart" aria-label="السلة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12h11l2.3-8H6"/></svg><em id="navcount">0</em><span>السلة</span></button><button data-ncnav="orders" aria-label="طلباتي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg><span>طلباتي</span></button><button data-ncnav="sup" aria-label="الدعم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v-1a8 8 0 0116 0v1"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2-5 2"/></svg><i id="navdot"></i><span>الدعم</span></button><button data-ncnav="acct" aria-label="الحساب"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span>الحساب</span></button></nav><script>count();</script>
 </body>
 </html>
