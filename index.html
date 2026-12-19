@@ -845,7 +845,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)ping();});
 
 /* ---- chat ---- */
 let chatT=null,chatN=-1;
-function chatDraw(msgs,mine){const b=$("#supbox");if(!b)return;chatN=msgs.length;b.innerHTML=msgs.map(m=>`<div class="nc-m ${m.f===mine?"me":"ot"}">${esc(m.t)}<small>${hhmm(m.at)}</small></div>`).join("")||'<div class="empty">اكتب رسالتك وراح نرد عليك بأقرب وقت</div>';b.scrollTop=b.scrollHeight;}
+function chatDraw(msgs,mine){const b=$("#supbox");if(!b)return;chatN=msgs.length;b.innerHTML=msgs.map(m=>`<div class="nc-m ${m.f===mine?"me":"ot"}">${m.f==="b"?"<small>🤖 مساعد آلي</small>":""}${esc(m.t)}<small>${hhmm(m.at)}</small></div>`).join("")||'<div class="empty">اكتب رسالتك وراح نرد عليك بأقرب وقت</div>';b.scrollTop=b.scrollHeight;}
 function chatPoll(path,mine){clearInterval(chatT);chatT=setInterval(async()=>{if(!$("#supbox")){clearInterval(chatT);chatT=null;return;}const r=await api(path);if(r.ok&&r.msgs.length!==chatN)chatDraw(r.msgs,mine);},5000);}
 function chatShell(title,back){return `<div class="ph">${title}<button class="x" data-close>×</button></div><div class="pb" style="display:flex;flex-direction:column;padding:10px"><div id="supbox" style="flex:1;overflow:auto;display:flex;flex-direction:column"></div></div><div class="pf" style="display:flex;gap:8px;align-items:flex-end"><textarea id="supin" class="nc-ta" style="min-height:44px;height:44px" placeholder="اكتب رسالتك…" maxlength="600"></textarea><button class="main" data-ncsend="${back||""}" style="margin:0;width:auto;flex:none;padding:12px 18px">إرسال</button></div>`;}
 async function supOpen(){

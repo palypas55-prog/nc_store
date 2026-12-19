@@ -115,6 +115,27 @@ async function wa(env, text) {
     return r.ok;
   } catch (e) { return false; }
 }
+async function aiReply(env, th, a) {
+  try {
+    if (!env.ANTHROPIC_KEY && !env.AI) return "";
+    const last = [...th.msgs].reverse().find(m => m.f === "a");
+    if (last && Date.now() - last.at < 30 * 60 * 1000) return "";
+    const cat = await getCatalog(env);
+    const list = cat.items.filter(x => !x.h).slice(0, 120).map(x => x.n + (x.p ? " - " + x.p + " د.ع" : "")).join("\n");
+    const sys = "أنت مساعد الدعم الفني لمتجر NC Store في العراق، متجر قطع غيار وصيانة الآيفون (بطاريات، شاشات، فلات شحن، أدوات صيانة). التوصيل سريع، والضمان على مواد مختارة فقط. تكلم باللهجة العراقية البسيطة وباختصار (جملتين إلى أربع). اعتمد فقط على قائمة المنتجات والأسعار أدناه، ولا تخترع سعراً أو توفراً أو مدة توصيل أو ضماناً غير مذكور. إذا السؤال عن مشكلة بطلب أو شكوى أو شي ما تعرفه، قل إن مدير المتجر راح يرد عليه قريباً. لا تطلب بيانات حساسة. اسم الزبون: " + (th.name || "") + "\nالمنتجات:\n" + list;
+    const hist = [];
+    for (const m of th.msgs.slice(-10)) { const role = m.f === "u" ? "user" : "assistant"; if (hist.length && hist[hist.length - 1].role === role) hist[hist.length - 1].content += "\n" + m.t; else hist.push({ role, content: m.t }); }
+    while (hist.length && hist[0].role !== "user") hist.shift();
+    if (!hist.length || hist[hist.length - 1].role !== "user") return "";
+    if (env.ANTHROPIC_KEY) {
+      const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": env.ANTHROPIC_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ model: env.AI_MODEL || "claude-haiku-5-5", max_tokens: 400, system: sys, messages: hist }), signal: AbortSignal.timeout(20000) });
+      const j = await r.json();
+      return safe(((j.content || [])[0] || {}).text || "", 700);
+    }
+    const r = await env.AI.run(env.AI_MODEL || "@cf/meta/llama-3.1-8b-instruct", { messages: [{ role: "system", content: sys }, ...hist], max_tokens: 400 });
+    return safe(r.response || "", 700);
+  } catch (e) { return ""; }
+}
 const bg = (ctx, p) => { if (ctx && ctx.waitUntil) ctx.waitUntil(p); else p.catch(() => {}); };
 const notify = async (env, text) => { const r = await Promise.all([tg(env, text), wa(env, text)]); return r[0] || r[1]; };
 async function secLog(env, ctx, type, detail, alert) {
@@ -612,8 +633,10 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         const t = safe(b.t, 600); if (!t) return json({ error: "اكتب رسالتك" }, 400);
         const th = JSON.parse((await env.DB.get("sc:" + a.phone)) || "null") || { msgs: [] };
         th.name = a.user.name; th.msgs.push({ f: "u", t, at: Date.now() }); th.msgs = th.msgs.slice(-200);
-        await Promise.all([env.DB.put("sc:" + a.phone, JSON.stringify(th)), env.DB.put("sa:" + a.phone, "1")]);
         bg(ctx, notify(env, "💬 رسالة دعم فني من " + a.user.name + " (" + a.phone + "):\n" + t));
+        const bt = await aiReply(env, th, a);
+        if (bt) th.msgs.push({ f: "b", t: bt, at: Date.now() });
+        await Promise.all([env.DB.put("sc:" + a.phone, JSON.stringify(th)), env.DB.put("sa:" + a.phone, "1")]);
         return json({ ok: true, msgs: th.msgs.slice(-100) });
       }
       if (route === "admin/support/reply") {
