@@ -130,11 +130,12 @@ async function aiReply(env, th, a) {
     if (env.ANTHROPIC_KEY) {
       const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": env.ANTHROPIC_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ model: env.AI_MODEL || "claude-haiku-5-5", max_tokens: 400, system: sys, messages: hist }), signal: AbortSignal.timeout(20000) });
       const j = await r.json();
+      if (!r.ok) console.error("anthropic", r.status, JSON.stringify(j).slice(0, 200));
       return safe(((j.content || [])[0] || {}).text || "", 700);
     }
     const r = await env.AI.run(env.AI_MODEL || "@cf/meta/llama-3.1-8b-instruct", { messages: [{ role: "system", content: sys }, ...hist], max_tokens: 400 });
     return safe(r.response || "", 700);
-  } catch (e) { return ""; }
+  } catch (e) { console.error("aiReply", String(e)); return ""; }
 }
 const bg = (ctx, p) => { if (ctx && ctx.waitUntil) ctx.waitUntil(p); else p.catch(() => {}); };
 const notify = async (env, text) => { const r = await Promise.all([tg(env, text), wa(env, text)]); return r[0] || r[1]; };
@@ -206,7 +207,7 @@ async function handle(request, env, ctx) {
       return env.ASSETS.fetch(request);
     }
     const route = url.pathname.slice(5);
-    if (route === "health") return json({ ok: true });
+    if (route === "health") return json({ ok: true, ai: env.ANTHROPIC_KEY ? "anthropic" : env.AI ? "workers-ai" : "none" });
     if (!env.DB) return json({ error: "الخادم غير مهيّأ: قاعدة البيانات DB غير مربوطة" }, 500);
     try {
       if (request.method === "GET") {
