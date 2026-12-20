@@ -53,11 +53,15 @@ header{position:sticky;top:0;z-index:10;background:var(--dark);color:#fff;paddin
 .cartbtn span{position:absolute;top:-6px;left:-6px;background:#fff;color:var(--brand-d);border-radius:99px;min-width:20px;height:20px;font-size:12px;display:grid;place-items:center;padding:0 4px}
 </style>
 <header>
-  <div class="logo"><img src="logo.png" alt="قطع غيار NC_store"></div>
+  <div class="hrow">
+    <div class="logo"><img src="logo.png" alt="قطع غيار NC_store"></div>
+    <div class="hbtns">
+      <button class="acctbtn" id="adm" style="display:none" aria-label="لوحة التحكم">⚙️</button>
+      <button class="acctbtn" id="acct" aria-label="حسابي">👤</button>
+      <button class="cartbtn" id="openCart">🛒 السلة<span id="count">0</span></button>
+    </div>
+  </div>
   <div class="search"><input id="q" type="search" placeholder="ابحث: شاشة آيفون 13، بطارية سامسونج…"></div>
-  <button class="acctbtn" id="adm" style="display:none">⚙️</button>
-  <button class="acctbtn" id="acct">👤</button>
-  <button class="cartbtn" id="openCart">🛒 السلة<span id="count">0</span></button>
 </header>
 <div id="annbar"></div>
 
@@ -946,6 +950,15 @@ body{padding-bottom:78px}
 .nc-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#cbd5e1;vertical-align:middle;margin-left:4px}
 .nc-dot.on{background:#22c55e;box-shadow:0 0 0 3px #22c55e33}
 .nc-ta{width:100%;border:1px solid #d5dbe5;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;min-height:64px;resize:vertical}
+header{flex-direction:column;align-items:stretch;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 12px}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hbtns{display:flex;align-items:center;gap:8px}
+.hbtns .acctbtn,.hbtns .cartbtn{height:44px;display:flex;align-items:center;justify-content:center}
+.hbtns .acctbtn{width:44px;padding:0;font-size:18px}
+.hbtns .cartbtn{padding:0 16px;gap:6px}
+header .logo img{height:50px;margin:0}
+.search input{height:46px;padding:0 16px;font-size:15px}
+.hero{padding:26px 18px 30px}
 </style>
 <nav id="bnav" aria-label="التنقل"><button data-ncnav="home" aria-label="الرئيسية" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>الرئيسية</span></button><button data-ncnav="cart" aria-label="السلة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12h11l2.3-8H6"/></svg><em id="navcount">0</em><span>السلة</span></button><button data-ncnav="orders" aria-label="طلباتي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg><span>طلباتي</span></button><button data-ncnav="sup" aria-label="الدعم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v-1a8 8 0 0116 0v1"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2-5 2"/></svg><i id="navdot"></i><span>الدعم</span></button><button data-ncnav="acct" aria-label="الحساب"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span>الحساب</span></button></nav><script>count();</script>
 </body>
