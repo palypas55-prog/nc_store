@@ -511,11 +511,11 @@ const close=()=>$("#ov").classList.remove("show");
 
 function authOpen(mode){
   const reg=mode==="reg";
-  $("#reg").innerHTML=`<div class="modal"><h3>أهلاً بك في NC_store 👋</h3><p>سجّل الدخول لتشاهد الأسعار وتطلب.</p>
+  $("#reg").innerHTML=`<div class="modal"><div class="mh"><img src="logo.png" alt="NC Store"><h3>أهلاً بك في NC Store</h3><p>سجّل الدخول لتشاهد الأسعار وتطلب</p></div><div class="mb">
   <div class="tabs"><button data-tab="login" class="${reg?"":"on"}">دخول</button><button data-tab="reg" class="${reg?"on":""}">تسجيل جديد</button></div>
-  ${reg?`<div class="f"><input id="rn" placeholder="الاسم الكامل"><input id="rsn" placeholder="اسم المحل"><input id="rp" type="tel" inputmode="tel" placeholder="رقم الهاتف"><input id="rw" type="password" maxlength="12" autocapitalize="off" autocomplete="off" placeholder="اختر رمزاً سرياً (أحرف إنجليزية وأرقام، 6 إلى 12)"><select id="rc"><option value="">المحافظة</option>${provOpts()}</select><input id="ra" placeholder="المنطقة / الحي"><div class="shopbox"><label>📷 صورة المتجر (اختياري)</label><input id="rs" type="file" accept="image/*"></div><button class="locbtn" type="button" data-loc="rl">📍 إرسال موقعي الحالي</button><input id="rl" placeholder="رابط موقعك على خرائط جوجل"><input id="rm" placeholder="أقرب نقطة دالة (اختياري)"></div><div class="err" id="aerr"></div><button class="main" data-doreg>إنشاء حساب</button>`
+  ${reg?`<div class="f"><input id="rn" placeholder="الاسم الكامل"><input id="rsn" placeholder="اسم المحل"><input id="rp" type="tel" inputmode="tel" placeholder="رقم الهاتف"><input id="rw" type="password" maxlength="12" autocapitalize="off" autocomplete="off" placeholder="رمز سري (6-12 حرف أو رقم إنجليزي)"><select id="rc"><option value="">المحافظة</option>${provOpts()}</select><input id="ra" placeholder="المنطقة / الحي"><div class="shopbox"><label>📷 صورة المتجر (اختياري)</label><input id="rs" type="file" accept="image/*"></div><button class="locbtn" type="button" data-loc="rl">📍 إرسال موقعي الحالي</button><input id="rl" placeholder="رابط موقعك على خرائط جوجل"><input id="rm" placeholder="أقرب نقطة دالة (اختياري)"></div><div class="err" id="aerr"></div><button class="main" data-doreg>إنشاء حساب</button>`
   :`<div class="f"><input id="lp" type="tel" inputmode="tel" placeholder="رقم الهاتف"><input id="lw" type="password" maxlength="12" autocapitalize="off" autocomplete="off" placeholder="الرمز السري"></div><div class="err" id="aerr"></div><button class="main" data-dologin>دخول</button>`}
-  <button class="skip" data-skip>تخطي الآن</button><a class="skip" style="text-align:center" href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a></div>`;
+  <button class="skip" data-skip>تخطي الآن</button><a class="skip" style="text-align:center" href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a></div></div>`;
   $("#reg").classList.add("show");
 }
 async function doLogin(t){
@@ -959,6 +959,23 @@ header{flex-direction:column;align-items:stretch;gap:10px;padding:calc(env(safe-
 header .logo img{height:50px;margin:0}
 .search input{height:46px;padding:0 16px;font-size:15px}
 .hero{padding:26px 18px 30px}
+#reg .modal{padding:0;border-radius:24px;overflow:auto;box-shadow:0 30px 80px #0a1a2e88;animation:mup .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes mup{from{opacity:0;transform:translate(-50%,-46%) scale(.97)}}
+@media(prefers-reduced-motion:reduce){#reg .modal{animation:none}}
+#reg .mh{position:relative;text-align:center;padding:24px 18px 20px;color:#fff;border-bottom:3px solid var(--brand);background:radial-gradient(circle at 12% 0,#479a9380,transparent 55%),radial-gradient(circle at 100% 100%,#e8c46a40,transparent 55%),#14304a}
+#reg .mh img{height:62px;width:auto;display:block;margin:0 auto 6px;mix-blend-mode:lighten}
+#reg .mh h3{font-size:19px;font-weight:800;color:#fff;margin:0}
+#reg .mh p{margin:4px 0 0;font-size:13.5px;color:#c9d3e3}
+#reg .mb{padding:18px 20px 16px}
+#reg .tabs{background:#eef2f6;border-radius:14px;padding:4px;gap:4px;margin-bottom:14px}
+#reg .tabs button{border:0;background:transparent;border-radius:11px;padding:10px;color:#5b6678;font-size:14px}
+#reg .tabs .on{background:var(--dark);color:#fff;box-shadow:0 4px 12px #10284033}
+#reg .f input,#reg .f select{height:50px;background:#f5f7fa;border:1.5px solid #e3e8ef;border-radius:14px;padding:0 16px;font-size:15px;color:var(--ink);transition:border-color .2s,box-shadow .2s,background .2s}
+#reg .f input:focus,#reg .f select:focus{background:#fff;border-color:var(--brand);box-shadow:0 0 0 4px #0f9d9426;outline:none}
+#reg .main{height:52px;margin-top:6px;border-radius:14px;font-size:16px;background:linear-gradient(135deg,#14304a,#0f9d94);box-shadow:0 8px 20px #0f9d9440}
+#reg .f input[type=file]{height:auto;padding:12px 14px;font-size:13px}
+#reg .main:active{transform:scale(.98)}
+#reg .skip{margin-top:10px;font-size:13px;color:#7a8597}
 </style>
 <nav id="bnav" aria-label="التنقل"><button data-ncnav="home" aria-label="الرئيسية" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>الرئيسية</span></button><button data-ncnav="cart" aria-label="السلة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12h11l2.3-8H6"/></svg><em id="navcount">0</em><span>السلة</span></button><button data-ncnav="orders" aria-label="طلباتي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg><span>طلباتي</span></button><button data-ncnav="sup" aria-label="الدعم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v-1a8 8 0 0116 0v1"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2-5 2"/></svg><i id="navdot"></i><span>الدعم</span></button><button data-ncnav="acct" aria-label="الحساب"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span>الحساب</span></button></nav><script>count();</script>
 </body>
