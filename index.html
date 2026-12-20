@@ -425,9 +425,9 @@ const provOpts=()=>PROV.map(c=>`<option>${c}</option>`).join("");
 let cat="all",q="",cart={},tok="",prof=null;
 try{cart=JSON.parse(localStorage.getItem("cart")||"{}");tok=localStorage.getItem("tok")||""}catch(e){}
 function buildCatalog(items){
-  P=items.map(a=>({id:a.id,n:a.n,c:a.c,m:a.m||0,w:a.w||0,p:null}));PM={};
+  P=items.map(a=>({id:a.id,n:a.n,c:a.c,m:a.m||0,w:a.w||0,s:(typeof a.s==="number"?a.s:null),p:null}));PM={};
   P.forEach(x=>{PM[x.id]=x;if(PRICES_MAP&&PRICES_MAP[x.id]!=null)x.p=PRICES_MAP[x.id];});
-  for(const k of Object.keys(cart))if(!PM[k])delete cart[k];
+  for(const k of Object.keys(cart)){if(!PM[k]||PM[k].s===0)delete cart[k];else if(PM[k].s!=null&&cart[k]>PM[k].s)cart[k]=PM[k].s;}
 }
 buildCatalog(ROWS.map((a,i)=>({id:i,n:a[0],c:a[1]})));
 const save=()=>{try{localStorage.setItem("cart",JSON.stringify(cart))}catch(e){}};
@@ -473,7 +473,7 @@ return {si:phone("si","#1fb5ad","#2b5fa8",true),ss:phone("ss","#4f8cff","#1c3fa8
 function chips(){ $("#cats").innerHTML=Object.entries(CATS).map(([k,v])=>`<button class="chip ${k===cat?"on":""}" data-c="${k}">${v}</button>`).join("");}
 function grid(){
   const l=P.filter(x=>(cat==="all"||x.c===cat)&&(!q||x.n.toLowerCase().includes(q)));
-  $("#grid").innerHTML=l.length?l.map(x=>`<div class="p">${x.m?`<div class="pic photo">${warBadge(x)}<img src="/api/img/${x.id}?v=${x.m}" alt="" loading="lazy"></div>`:PHOTO[x.c]?`<div class="pic photo">${warBadge(x)}<img src="${PHOTO[x.c]}" alt="${esc(x.n)}" loading="lazy"></div>`:`<div class="pic">${warBadge(x)}${ART[x.c]}<img class="wm" src="logo.png" alt="NC_store"></div>`}<div class="brand">${CATS[x.c]}</div><div class="name">${esc(x.n)}</div>${prof&&x.p!=null?`<div class="price">${fmt(x.p)}</div><div class="stock">متوفر</div><button class="add" data-a="${x.id}">أضف للسلة</button>`:`<div class="price lock">🔒 السعر بعد تسجيل الدخول</div><div class="stock">متوفر</div><button class="add" data-needreg>سجّل الدخول لرؤية السعر</button>`}${isAdmin?`<button class="add" style="background:#334155;margin-top:6px" data-aedit2="${x.id}">✏️ تعديل المنتج</button>`:""}</div>`).join(""):`<div class="empty">لا توجد منتجات مطابقة 🔍</div>`;
+  $("#grid").innerHTML=l.length?l.map(x=>`<div class="p">${x.m?`<div class="pic photo">${warBadge(x)}<img src="/api/img/${x.id}?v=${x.m}" alt="" loading="lazy"></div>`:PHOTO[x.c]?`<div class="pic photo">${warBadge(x)}<img src="${PHOTO[x.c]}" alt="${esc(x.n)}" loading="lazy"></div>`:`<div class="pic">${warBadge(x)}${ART[x.c]}<img class="wm" src="logo.png" alt="NC_store"></div>`}<div class="brand">${CATS[x.c]}</div><div class="name">${esc(x.n)}</div>${prof&&x.p!=null?`<div class="price">${fmt(x.p)}</div>${x.s===0?`<div class="stock" style="color:#dc2626">غير متوفر</div><button class="add" disabled style="background:#cbd5e1;color:#64748b;cursor:not-allowed">غير متوفر</button>`:`<div class="stock">${isAdmin&&x.s!=null?"متوفر · العدد: "+x.s:"متوفر"}</div><button class="add" data-a="${x.id}">أضف للسلة</button>`}`:`<div class="price lock">🔒 السعر بعد تسجيل الدخول</div><div class="stock"${x.s===0?' style="color:#dc2626"':""}>${x.s===0?"غير متوفر":"متوفر"}</div><button class="add" data-needreg>سجّل الدخول لرؤية السعر</button>`}${isAdmin?`<button class="add" style="background:#334155;margin-top:6px" data-aedit2="${x.id}">✏️ تعديل المنتج</button>`:""}</div>`).join(""):`<div class="empty">لا توجد منتجات مطابقة 🔍</div>`;
 }
 function count(){ $("#count").textContent=Object.values(cart).reduce((a,b)=>a+b,0);}
 
@@ -576,7 +576,7 @@ const locOf=u=>u.loc?`<a href="${esc(u.loc)}" target="_blank" rel="noopener">�
 function admRows(){
   const q=adm.q.toLowerCase();
   const l=adm.items.filter(x=>!q||x.n.toLowerCase().includes(q));
-  return l.map(x=>`<div class="row">${x.m?`<img class="shopimg" src="/api/img/${x.id}?v=${x.m}" alt="">`:""}<div class="i">${esc(x.n)}${x.h?" 🚫":""}${x.w?" 🛡️":""}<small>${esc(CATS[x.c]||x.c)} — ${fmt(x.p)}</small></div><button class="qbtn" data-aedit="${x.id}">✏️</button></div>`).join("")||'<div class="empty">لا نتائج</div>';
+  return l.map(x=>`<div class="row">${x.m?`<img class="shopimg" src="/api/img/${x.id}?v=${x.m}" alt="">`:""}<div class="i">${esc(x.n)}${x.h?" 🚫":""}${x.w?" 🛡️":""}<small>${esc(CATS[x.c]||x.c)} — ${fmt(x.p)}${x.s!=null?" — العدد: "+(x.s===0?"نفد ❌":x.s):""}</small></div><button class="qbtn" data-aedit="${x.id}">✏️</button></div>`).join("")||'<div class="empty">لا نتائج</div>';
 }
 function admAnn(){
   $("#panel").innerHTML=`<div class="ph">شريط الإعلان<button class="x" data-close>×</button></div><div class="pb"><p style="font-size:13px;color:var(--mute);margin-bottom:8px">يظهر هذا النص أعلى المتجر لكل الزبائن. اتركه فارغاً لإخفاء الشريط.</p><textarea id="at" rows="3" maxlength="200" placeholder="مثال: 🎉 عروض الأسبوع على شاشات سامسونج!" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;background:var(--bg);color:var(--ink)">${esc(ANN)}</textarea><div class="err" id="aer"></div></div><div class="pf"><button class="main" data-aannsave>حفظ</button><button class="skip" data-ahome>رجوع</button></div>`;
@@ -592,7 +592,7 @@ async function admCoupons(msg){
 }
 function admList(){
   $("#panel").innerHTML=`<div class="ph">المنتجات (${adm.items.length})<button class="x" data-close>×</button></div>
-  <div class="pb"><button class="main" data-anew style="margin-bottom:8px">➕ إضافة منتج</button><button class="main alt" data-ascan style="margin-top:0;margin-bottom:8px">📷 إضافة من صورة قائمة</button><div class="f" style="margin-bottom:6px"><input id="aq" placeholder="ابحث في المنتجات" value="${esc(adm.q)}"></div><div id="alist">${admRows()}</div></div>
+  <div class="pb"><button class="main" data-anew style="margin-bottom:8px">➕ إضافة منتج</button><button class="main alt" data-ascan style="margin-top:0;margin-bottom:8px">📷 إضافة من صورة قائمة</button><button class="main alt" data-astockall style="margin-top:0;margin-bottom:8px">📦 ضبط عدد كل المنتجات</button><div class="f" style="margin-bottom:6px"><input id="aq" placeholder="ابحث في المنتجات" value="${esc(adm.q)}"></div><div id="alist">${admRows()}</div></div>
   <div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
 }
 function admHome(){
@@ -669,11 +669,12 @@ async function admEditGrid(id){
   const x=adm.items.find(i=>i.id==id);if(x)admForm(x);
 }
 function admForm(x){
-  const isNew=!x;x=x||{n:"",c:"si",p:"",h:0,m:0,w:0};adm.img=undefined;
+  const isNew=!x;x=x||{n:"",c:"si",p:"",h:0,m:0,w:0,s:null};adm.img=undefined;
   $("#panel").innerHTML=`<div class="ph">${isNew?"إضافة منتج":"تعديل منتج"}<button class="x" data-close>×</button></div><div class="pb"><div class="f">
   <input id="an" placeholder="اسم المنتج" value="${esc(x.n)}">
   <select id="ac">${Object.entries(CATS).filter(([k])=>k!=="all").map(([k,v])=>`<option value="${k}" ${k===x.c?"selected":""}>${v}</option>`).join("")}</select>
   <input id="ap" type="number" inputmode="numeric" placeholder="السعر بالدينار" value="${x.p}">
+  <input id="as" type="number" inputmode="numeric" min="0" placeholder="العدد المتوفر (اتركه فارغ = غير محدود)" value="${x.s==null?"":x.s}">
   <label style="font-size:14px"><input id="ah" type="checkbox" ${x.h?"checked":""}> إخفاء المنتج (غير متوفر)</label>
   <label style="font-size:14px"><input id="aw" type="checkbox" ${x.w?"checked":""}> 🛡️ إضافة ضمان على هذا المنتج</label>
   <input id="awd" type="number" inputmode="numeric" min="1" max="3650" placeholder="مدة الضمان بالأيام (مثال: 30)" value="${x.w||30}" style="display:${x.w?"block":"none"}"></div>
@@ -690,6 +691,15 @@ function admScanForm(msg){
   <div class="err" id="aer">${esc(msg||"")}</div></div>
   <div class="pf"><button class="main" data-ascango>🔍 قراءة القائمة</button><button class="skip" data-aprod>رجوع</button></div>`;
 }
+async function admStockAll(t){
+  const v=prompt("اكتب العدد اللي تريد تضبطه لكل المنتجات (مثال: 2)","2");
+  if(v===null)return;const n=Math.floor(Number(toLatin(v).trim()));
+  if(!(n>=0)){alert("العدد غير صحيح");return;}
+  if(!confirm("راح يصير عدد كل المنتجات = "+n+". متأكد؟"))return;
+  t.disabled=true;const r=await api("admin/stockall",{s:n});t.disabled=false;
+  if(!r.ok){alert(r.error||"فشل");return;}
+  adm.items=r.items;refreshStore();admList();
+}
 async function admScanGo(t){
   const er=$("#aer"),fl=[...($("#asf").files||[])].slice(0,4);
   if(!fl.length){er.textContent="اختر صورة القائمة أولاً";return;}
@@ -701,12 +711,12 @@ async function admScanGo(t){
 }
 function admScanReview(){
   const cats=Object.entries(CATS).filter(([k])=>k!=="all");
-  const rows=adm.scan.map((x,i)=>`<div class="ucard" data-sr="${i}"><input class="sn" value="${esc(x.n)}" style="width:100%;margin-bottom:4px"><div style="display:flex;gap:6px"><select class="sc" style="flex:1">${cats.map(([k,v])=>`<option value="${k}" ${k===x.c?"selected":""}>${esc(v)}</option>`).join("")}</select><input class="sp" type="number" inputmode="numeric" value="${x.p}" style="width:96px"><button class="qbtn" data-asrm="${i}">🗑️</button></div></div>`).join("");
+  const rows=adm.scan.map((x,i)=>`<div class="ucard" data-sr="${i}"><input class="sn" value="${esc(x.n)}" style="width:100%;margin-bottom:4px"><div style="display:flex;gap:6px"><select class="sc" style="flex:1">${cats.map(([k,v])=>`<option value="${k}" ${k===x.c?"selected":""}>${esc(v)}</option>`).join("")}</select><input class="sp" type="number" inputmode="numeric" value="${x.p}" style="width:96px"><input class="sq" type="number" inputmode="numeric" min="0" placeholder="العدد" value="${x.s==null?"":x.s}" style="width:70px"><button class="qbtn" data-asrm="${i}">🗑️</button></div></div>`).join("");
   $("#panel").innerHTML=`<div class="ph">راجع المواد (${adm.scan.length})<button class="x" data-close>×</button></div><div class="pb"><div class="cod" style="margin-top:0">عدّل أي اسم أو سعر أو قسم خاطئ، واحذف ما لا تريده، ثم اضغط «إضافة الكل».</div>${rows}<div class="err" id="aer"></div></div>
   <div class="pf"><button class="main" data-asadd>✅ إضافة الكل</button><button class="skip" data-ascan>رجوع</button></div>`;
 }
 function admScanRead(){
-  return [...document.querySelectorAll("#panel [data-sr]")].map(e=>({n:e.querySelector(".sn").value.trim(),c:e.querySelector(".sc").value,p:Math.round(Number(toLatin(e.querySelector(".sp").value)))}));
+  return [...document.querySelectorAll("#panel [data-sr]")].map(e=>({n:e.querySelector(".sn").value.trim(),c:e.querySelector(".sc").value,p:Math.round(Number(toLatin(e.querySelector(".sp").value))),s:(v=>v===""?null:Math.floor(Number(v)))(toLatin(e.querySelector(".sq").value).trim())}));
 }
 async function admScanAdd(t){
   const items=admScanRead().filter(x=>x.n.length>=2&&x.p>0);
@@ -721,7 +731,8 @@ async function admSave(t,id){
   if(!(p>0)){er.textContent="اكتب السعر";return;}
   if(wOn&&!(w>=1&&w<=3650)){er.textContent="اكتب مدة الضمان بالأيام (من 1 إلى 3650)";return;}
   t.disabled=true;er.textContent="";
-  const body={id:id===""?undefined:+id,n,c,p,h,w};
+  const sv=toLatin($("#as").value).trim();if(sv!==""&&!(Number(sv)>=0)){er.textContent="العدد غير صحيح";t.disabled=false;return;}
+  const body={id:id===""?undefined:+id,n,c,p,h,w,s:sv===""?null:Math.floor(Number(sv))};
   if(adm.img)body.img=adm.img;else if($("#aird").checked)body.img="";
   const r=await api("admin/save",body);t.disabled=false;
   if(!r.ok){er.textContent=r.error||"فشل الحفظ";return;}
@@ -757,6 +768,7 @@ document.addEventListener("click",e=>{
   else if(d.aedit!==undefined)admForm(adm.items.find(x=>x.id==d.aedit));
   else if(d.asave!==undefined)admSave(t,d.asave);
   else if(d.adel!==undefined)admDel(t,d.adel);
+  else if(d.astockall!==undefined)admStockAll(t);
   else if(d.ascan!==undefined)admScanForm();
   else if(d.ascango!==undefined)admScanGo(t);
   else if(d.asadd!==undefined)admScanAdd(t);
@@ -813,8 +825,8 @@ document.addEventListener("click",e=>{
   else if(d.needreg!==undefined)authOpen("login");
   else if(d.skip!==undefined){try{localStorage.setItem("skipreg","1")}catch(e){}$("#reg").classList.remove("show");}
   else if(d.c){cat=d.c;chips();grid();}
-  else if(d.a!==undefined){if(!prof){authOpen("login");return;}cart[d.a]=Math.min((cart[d.a]||0)+1,99);save();count();t.textContent="تمت الإضافة ✓";setTimeout(()=>t.textContent="أضف للسلة",900);}
-  else if(d.p!==undefined){cart[d.p]=Math.min(cart[d.p]+1,99);save();count();cartView();}
+  else if(d.a!==undefined){if(!prof){authOpen("login");return;}{const pm=PM[d.a],mx=pm&&pm.s!=null?pm.s:99;if(mx<=0){t.textContent="غير متوفر";return;}if((cart[d.a]||0)>=mx){t.textContent="وصلت للحد المتوفر";setTimeout(()=>t.textContent="أضف للسلة",1200);return;}cart[d.a]=Math.min((cart[d.a]||0)+1,mx);}save();count();t.textContent="تمت الإضافة ✓";setTimeout(()=>t.textContent="أضف للسلة",900);}
+  else if(d.p!==undefined){{const pm=PM[d.p],mx=pm&&pm.s!=null?pm.s:99;cart[d.p]=Math.min(cart[d.p]+1,mx,99);}save();count();cartView();}
   else if(d.m!==undefined){if(--cart[d.m]<=0)delete cart[d.m];save();count();cartView();}
   else if(d.go!==undefined)checkout();
   else if(d.send!==undefined)sendOrder(t);

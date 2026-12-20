@@ -213,7 +213,9 @@ async function handle(request, env, ctx) {
       if (request.method === "GET") {
         if (route === "catalog") {
           const cat = await getCatalog(env);
-          return json({ items: cat.items.filter(x => !x.h).map(x => ({ id: x.id, n: x.n, c: x.c, m: x.m || 0, w: x.w || 0 })), ann: (await env.DB.get("ann")) || "" });
+          const adm0 = request.headers.get("Authorization") ? await auth(request, env) : null;
+          const isAdm = !!(adm0 && adm0.admin);
+          return json({ items: cat.items.filter(x => !x.h).map(x => ({ id: x.id, n: x.n, c: x.c, m: x.m || 0, w: x.w || 0, s: typeof x.s === "number" ? (isAdm ? x.s : (x.s <= 0 ? 0 : null)) : null })), ann: (await env.DB.get("ann")) || "" });
         }
         if (route.startsWith("img/")) {
           const id = parseInt(route.slice(4), 10);
@@ -406,13 +408,15 @@ async function handle(request, env, ctx) {
           if (!CATKEYS.includes(c)) return json({ error: "القسم غير صحيح" }, 400);
           if (!(p > 0 && p <= 100000000)) return json({ error: "السعر غير صحيح" }, 400);
           if (b.img && !okImg(b.img, 400000)) return json({ error: "الصورة غير صالحة أو كبيرة" }, 400);
+          const stk = (b.s === null || b.s === undefined || b.s === "") ? null : Math.max(0, Math.min(1000000, Math.floor(Number(b.s))));
+          if (stk !== null && !Number.isFinite(stk)) return json({ error: "العدد غير صحيح" }, 400);
           let tgt;
           if (b.id !== undefined && b.id !== null) {
             tgt = cat.items.find(x => x.id === Number(b.id));
             if (!tgt) return json({ error: "المنتج غير موجود" }, 404);
-            Object.assign(tgt, { n, c, p, h, w });
+            Object.assign(tgt, { n, c, p, h, w }); if (stk === null) delete tgt.s; else tgt.s = stk;
           } else {
-            tgt = { id: cat.next, n, c, p, h, w };
+            tgt = { id: cat.next, n, c, p, h, w }; if (stk !== null) tgt.s = stk;
             cat.items.push(tgt);
             cat.next += 1;
           }
@@ -430,11 +434,12 @@ async function handle(request, env, ctx) {
         const engine = b.engine === "claude" ? "claude" : "free";
         const PROMPT =
 `This image is a price list for a mobile phone spare-parts shop (Arabic and/or English text). Extract every product that has a clear price.
-Reply with ONLY a JSON array, no other text. Each element: {"n":"product name exactly as written","p":price as a number in Iraqi dinar,"c":"category code"}.
+Reply with ONLY a JSON array, no other text. Each element: {"n":"product name exactly as written","p":price as a number in Iraqi dinar,"c":"category code","s":quantity in stock as an integer, or null if no quantity is shown}.
 Rules:
 - If the price is written in thousands (like 13 or 13.5 or 13,000) convert to full dinar (13000 or 13500).
 - If one line lists several models separated by "/", output each model as its own element with the same price and the same prefix (example: "شاشة سامسونج A04" then "شاشة سامسونج A04S").
 - Start the name with the item type if missing (شاشة / بطارية / فلات شحن ...).
+- If the list has a quantity/count column (العدد / الكمية / Qty), put it in "s"; otherwise "s" is null. Never invent quantities.
 - Skip lines without a clear price. Never guess unreadable numbers.
 Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex, fs earpiece flex, ip iPad/tablet, ss Samsung screens, sh Huawei/Honor screens, sn Infinix/Tecno screens, so Oppo/Realme screens, bs Samsung batteries, bc back covers, ch chassis, tl repair tools.`;
         const readJson = txt => {
@@ -482,10 +487,20 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
           } catch (e) { return json({ error: "خدمة القراءة المجانية فشلت: " + String((e && e.message) || e).slice(0, 160) }, 502); }
         }
         const seen = new Set();
-        const items = (Array.isArray(arr) ? arr : []).map(x => ({ n: safe(x && x.n, 120), p: (v => v > 0 && v < 1000 ? Math.round(v * 1000) : Math.round(v))(Number(x && String(x.p).replace(/[,،\s]/g, ""))), c: CATKEYS.includes(x && x.c) ? x.c : "si" }))
+        const items = (Array.isArray(arr) ? arr : []).map(x => ({ n: safe(x && x.n, 120), p: (v => v > 0 && v < 1000 ? Math.round(v * 1000) : Math.round(v))(Number(x && String(x.p).replace(/[,،\s]/g, ""))), c: CATKEYS.includes(x && x.c) ? x.c : "si", s: (x && x.s !== null && x.s !== undefined && x.s !== "" && Number(x.s) >= 0 && Number(x.s) <= 1000000) ? Math.floor(Number(x.s)) : null }))
           .filter(x => x.n.length >= 2 && x.p > 0 && x.p <= 100000000 && !seen.has(x.n + "|" + x.p) && seen.add(x.n + "|" + x.p)).slice(0, 300);
         if (!items.length) return json({ error: "لم أجد مواد بأسعار واضحة في الصورة، جرّب صورة أوضح وأقرب (جزء صغير من القائمة في كل صورة)" }, 422);
         return json({ items, engine });
+      }
+
+      if (route === "admin/stockall") {
+        if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
+        const v = Math.floor(Number(b.s));
+        if (!(v >= 0 && v <= 1000000)) return json({ error: "العدد غير صحيح" }, 400);
+        const cat = await getCatalog(env);
+        cat.items.forEach(x => { x.s = v; });
+        await saveCatalog(env, cat);
+        return json({ items: cat.items, n: cat.items.length });
       }
 
       if (route === "admin/bulkadd") {
@@ -496,7 +511,7 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         for (const x of list) {
           const n = safe(x.n, 120), c = String(x.c ?? ""), p = Math.round(Number(x.p));
           if (n.length < 2 || !CATKEYS.includes(c) || !(p > 0 && p <= 100000000)) continue;
-          cat.items.push({ id: cat.next, n, c, p, h: 0 }); cat.next += 1; added++;
+          const it2 = { id: cat.next, n, c, p, h: 0 }; if (x.s !== null && x.s !== undefined && x.s !== "" && Number(x.s) >= 0) it2.s = Math.min(1000000, Math.floor(Number(x.s))); cat.items.push(it2); cat.next += 1; added++;
         }
         if (!added) return json({ error: "لا توجد مواد صالحة للإضافة" }, 400);
         await saveCatalog(env, cat);
@@ -671,6 +686,12 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         const byId = new Map(cat.items.map(x => [x.id, x]));
         const items = Array.isArray(b.items) ? b.items.slice(0, 80) : [];
         const lines = []; let total = 0; const saved = [];
+        const want = new Map();
+        for (const it of items) { const i2 = Number(it.id), q2 = Math.floor(Number(it.q)); if (q2 >= 1) want.set(i2, (want.get(i2) || 0) + q2); }
+        for (const [i2, q2] of want) {
+          const x2 = byId.get(i2);
+          if (x2 && !x2.h && typeof x2.s === "number" && q2 > x2.s) return json({ error: x2.s <= 0 ? `«${x2.n}» غير متوفر حالياً، احذفه من السلة` : `«${x2.n}» المتوفر منه ${x2.s} فقط، عدّل الكمية` }, 400);
+        }
         for (const it of items) {
           const id = Number(it.id), q = Math.floor(Number(it.q)), x = byId.get(id);
           if (!x || x.h || !(q >= 1 && q <= 99)) return json({ error: "بعض المنتجات لم تعد متوفرة، حدّث الصفحة وأعد المحاولة" }, 400);
@@ -695,6 +716,9 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         const no = String(10000 + Math.floor(Math.random() * 90000));
         const okey = "o:" + Date.now() + "-" + no;
         await env.DB.put(okey, JSON.stringify({ no, phone: a.phone, name: u.name, sname: u.sname || "", city, area: u.area || "", loc, lm, items: saved, sub, disc, pct, code: ccode, total, at: new Date().toISOString(), st: "new" }));
+        let lowMsg = "";
+        for (const [i2, q2] of want) { const x2 = byId.get(i2); if (x2 && typeof x2.s === "number") { x2.s = Math.max(0, x2.s - q2); if (x2.s === 0) lowMsg += `\n⚠️ نفد: ${x2.n}`; } }
+        if (want.size) await saveCatalog(env, cat);
         await env.DB.put("n:" + okey, "1");
         await env.DB.put("uo:" + a.phone + ":" + okey, "1");
         if (cp) { cp.used = (cp.used || 0) + 1; await env.DB.put("d:" + cp.code, JSON.stringify(cp)); }
@@ -709,7 +733,7 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
 ${lines.join("\n")}
 
 ${disc ? `🏷️ كود الخصم: ${ccode} (${pct}%) = -${fmt(disc)}\n` : ""}💰 المجموع: ${fmt(total)}
-💵 الدفع عند الاستلام`));
+💵 الدفع عند الاستلام${lowMsg}`));
         const sent = true;
         return json({ no, total, tg: sent });
       }
