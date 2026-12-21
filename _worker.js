@@ -551,15 +551,6 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         return json({ ok: true });
       }
 
-      if (route === "account/delete") {
-        if (!a) return json({ error: "انتهت الجلسة، سجّل الدخول من جديد" }, 401);
-        if (a.admin || (env.DEMO_PHONE && a.phone === normPhone(env.DEMO_PHONE))) return json({ error: "لا يمكن حذف هذا الحساب" }, 403);
-        const tk = (request.headers.get("Authorization") || "").slice(7);
-        await Promise.all(["u:", "p:", "si:", "i:", "f:", "cf:", "ls:", "sc:", "su:", "sa:", "sl:"].map(x => env.DB.delete(x + a.phone)).concat([env.DB.delete("s:" + tk)]));
-        bg(ctx, notify(env, `🗑️ تم حذف حساب\nالاسم: ${a.user.name}\nالهاتف: ${a.phone}`));
-        return json({ ok: true });
-      }
-
       if (route === "admin/coupon") {
         if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
         const act = String(b.action || "add"), code = normCode(b.code);

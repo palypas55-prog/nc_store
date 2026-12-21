@@ -498,13 +498,7 @@ function doneOk(no,wa){
   $("#panel").innerHTML=`<div class="ph">تم استلام طلبك<button class="x" data-close>×</button></div><div class="done"><div class="big">✅</div><h3>رقم طلبك #${esc(no)}</h3><p>تم الطلب بنجاح، لا تحتاج لإرسال أي رسالة. سنتصل بك قريباً لتأكيد التوصيل. شكراً لك!</p>${wa?`<p>للتأكيد السريع أرسل طلبك أيضاً عبر واتساب:</p><a class="main wa" href="${wa}" target="_blank" rel="noopener">إرسال عبر واتساب</a>`:""}</div>`;
 }
 function acctView(){
-  $("#panel").innerHTML=`<div class="ph">حسابي<button class="x" data-close>×</button></div><div class="pb"><div class="cod" style="margin-top:0">👤 ${esc(prof.nm)}<br>📞 ${esc(prof.ph)}</div><a class="main alt" style="display:block;text-align:center;text-decoration:none" href="privacy.html" target="_blank" rel="noopener">🔒 سياسة الخصوصية</a>${isAdmin?"":`<button class="main alt" data-delacct style="color:#dc2626;border-color:#dc2626">🗑️ حذف حسابي</button><div class="err" id="derr"></div>`}</div><div class="pf"><button class="main alt" data-logout style="margin:0">تسجيل الخروج</button></div>`;
-}
-async function delAcct(t){
-  if(!t.dataset.sure){t.dataset.sure="1";t.textContent="⚠️ سيُحذف حسابك نهائياً. اضغط مرة أخرى للتأكيد";return;}
-  t.disabled=true;const r=await api("account/delete",{});
-  if(r.ok){logout();alert("تم حذف حسابك وبياناتك.");}
-  else{t.disabled=false;$("#derr").textContent=r.error||"تعذّر حذف الحساب";}
+  $("#panel").innerHTML=`<div class="ph">حسابي<button class="x" data-close>×</button></div><div class="pb"><div class="cod" style="margin-top:0">👤 ${esc(prof.nm)}<br>📞 ${esc(prof.ph)}</div><a class="main alt" style="display:block;text-align:center;text-decoration:none" href="privacy.html" target="_blank" rel="noopener">🔒 سياسة الخصوصية</a></div><div class="pf"><button class="main alt" data-logout style="margin:0">تسجيل الخروج</button></div>`;
 }
 const open=()=>{cartView();$("#ov").classList.add("show")};
 const close=()=>$("#ov").classList.remove("show");
@@ -830,7 +824,6 @@ document.addEventListener("click",e=>{
   else if(d.m!==undefined){if(--cart[d.m]<=0)delete cart[d.m];save();count();cartView();}
   else if(d.go!==undefined)checkout();
   else if(d.send!==undefined)sendOrder(t);
-  else if(d.delacct!==undefined)delAcct(t);
   else if(d.logout!==undefined)logout();
   else if(d.close!==undefined)close();
   else if(t.classList.contains("ov")&&e.target===t)close();
