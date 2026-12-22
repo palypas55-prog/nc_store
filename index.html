@@ -54,11 +54,11 @@ header{position:sticky;top:0;z-index:10;background:var(--dark);color:#fff;paddin
 </style>
 <header>
   <div class="hrow">
-    <div class="logo"><img src="logo.png" alt="قطع غيار NC_store"></div>
+    <div class="logo"><img src="logo-light.png" alt="قطع غيار NC_store"></div>
     <div class="hbtns">
       <button class="acctbtn" id="adm" style="display:none" aria-label="لوحة التحكم">⚙️</button>
       <button class="acctbtn" id="acct" aria-label="حسابي">👤</button>
-      <button class="cartbtn" id="openCart">🛒 السلة<span id="count">0</span></button>
+      <button class="cartbtn" id="openCart" aria-label="السلة">🛒<span id="count">0</span></button>
     </div>
   </div>
   <div class="search"><input id="q" type="search" placeholder="ابحث: شاشة آيفون 13، بطارية سامسونج…"></div>
@@ -1009,6 +1009,54 @@ header .logo img{height:50px;margin:0}
 #bnav.ncd button:not(.ncpre) svg{background:transparent;color:inherit}
 #bnav.ncd button.on:not(.ncpre){color:#8a94a6}
 #bnav.ncd button.on:not(.ncpre) svg{background:transparent;color:#8a94a6}
+</style>
+<style id="NCSKIN">
+/*NCSKIN*/
+:root{--bg:#f7fafa;--teal:#0f7f7a;--teal2:#14a39b;--navy:#10284a}
+body{background:#f7fafa}
+header{background:rgba(255,255,255,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--ink);border-bottom:0;box-shadow:none;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 8px) 16px 10px}
+.hrow{position:relative;display:flex;align-items:center;justify-content:center;min-height:62px}
+header .logo{display:flex;justify-content:center}
+header .logo img{height:58px}
+.hbtns{position:absolute;left:0;top:50%;transform:translateY(-50%);display:flex;gap:10px}
+.hbtns .acctbtn,.hbtns .cartbtn{width:48px;height:48px;padding:0;border-radius:16px;background:#fff;color:var(--navy);border:1px solid #e9eef1;box-shadow:0 3px 12px #10284014;font-size:19px;display:flex;align-items:center;justify-content:center}
+.hbtns .cartbtn span{background:var(--teal2);color:#fff;top:-5px;left:-5px}
+@media(max-width:699px){.hbtns .cartbtn{display:none}}
+.search input{height:52px;border-radius:26px;background:#fff url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%238a94a6%27 stroke-width=%272%27 stroke-linecap=%27round%27%3E%3Ccircle cx=%2711%27 cy=%2711%27 r=%277%27/%3E%3Cpath d=%27M21 21l-4.3-4.3%27/%3E%3C/svg%3E") no-repeat right 18px center/22px;border:1px solid #edf1f3;box-shadow:0 4px 18px #1028420f;padding:0 52px 0 18px;font-size:15px;color:var(--ink)}
+.search input::-webkit-search-cancel-button{margin-left:4px}
+.hero{margin:6px 14px 0;border-radius:26px;border-bottom:0;padding:26px 20px 24px;color:var(--navy);min-height:218px;background:linear-gradient(120deg,#cfe9e6 0%,#e4f3f1 45%,#f2f9f8 100%);box-shadow:0 8px 26px #0f7f7a1f;overflow:hidden;position:relative}
+.hero::before{content:"";position:absolute;left:0;top:0;bottom:0;width:38%;background:url(hero-phone.jpg) left center/cover no-repeat;-webkit-mask-image:linear-gradient(90deg,#000 55%,transparent);mask-image:linear-gradient(90deg,#000 55%,transparent);z-index:0}
+.hero::after{content:"";position:absolute;right:-30px;bottom:-40px;width:200px;height:90px;border-top:2px solid #d9b95f66;border-radius:50%;transform:rotate(-8deg);z-index:0}
+.hero>*{position:relative;z-index:1}
+.hero h1{color:var(--navy);font-size:22px;line-height:1.55;text-align:right;max-width:70%}
+.hero h1 b{color:var(--teal)}
+.hero p{color:#4d6270;font-size:13.5px;text-align:right;max-width:66%}
+.perks{justify-content:flex-start;margin-top:14px;gap:8px}
+.perks span{background:#fff;color:var(--navy);border:0;box-shadow:0 4px 14px #10284016;padding:7px 11px;font-size:12px;gap:6px;white-space:nowrap}
+.perks svg{width:18px;height:18px}
+.perks svg{color:#c9a227}
+.wrap{padding-top:12px}
+.chips{gap:10px;padding:4px 2px 10px}
+.chip{background:#fff;border:0;box-shadow:0 3px 12px #1028420f;color:var(--navy);padding:11px 22px;font-size:14.5px;font-weight:700}
+.chip.on{background:linear-gradient(135deg,#0d4e57,#0f6b6e);color:#fff;box-shadow:0 6px 16px #0d4e5740}
+.grid{gap:14px}
+.p{border:0;border-radius:24px;padding:14px;box-shadow:0 6px 22px #10284014}
+.pic,.pic.photo{background:#fff;border:0;border-radius:16px}
+.brand{color:var(--teal);font-size:12.5px;margin-top:10px}
+.name{font-size:14.5px;color:var(--navy)}
+.price{font-size:17px;color:var(--navy);margin:8px 0 4px}
+.stock{font-size:12.5px;display:flex;align-items:center;gap:6px}
+.add{height:50px;margin-top:12px;border-radius:25px;background:linear-gradient(135deg,#0f7f7a,#14a39b);box-shadow:0 8px 18px #0f7f7a40;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.add::after{content:"";width:20px;height:20px;background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M3 4h2l2.4 11h10.2L20 7H6.2%27/%3E%3Ccircle cx=%279%27 cy=%2719.5%27 r=%271.4%27/%3E%3Ccircle cx=%2717%27 cy=%2719.5%27 r=%271.4%27/%3E%3C/svg%3E") center/contain no-repeat}
+.add[disabled]{box-shadow:none}
+.add[disabled]::after{display:none}
+#bnav{background:#fff;border-top:0;border-radius:26px 26px 0 0;box-shadow:0 -8px 30px #10284022;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+#bnav button{font-size:12px;font-weight:700;color:#707b8c;gap:4px}
+#bnav button.on{color:var(--teal)}
+#bnav button.on svg{background:#e1f3f0;color:var(--teal)}
+#bnav svg{width:28px;height:28px;border-radius:16px}
+#bnav.ncd button.ncpre{color:var(--teal)}
+#bnav.ncd button.ncpre svg{background:#e1f3f0;color:var(--teal)}
 </style>
 <nav id="bnav" aria-label="التنقل"><button data-ncnav="home" aria-label="الرئيسية" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>الرئيسية</span></button><button data-ncnav="cart" aria-label="السلة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12h11l2.3-8H6"/></svg><em id="navcount">0</em><span>السلة</span></button><button data-ncnav="orders" aria-label="طلباتي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg><span>طلباتي</span></button><button data-ncnav="sup" aria-label="الدعم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v-1a8 8 0 0116 0v1"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2-5 2"/></svg><i id="navdot"></i><span>الدعم</span></button><button data-ncnav="acct" aria-label="الحساب"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span>الحساب</span></button></nav>
 <script>
