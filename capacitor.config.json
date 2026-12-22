@@ -1,0 +1,10 @@
+{
+  "appId": "iq.ncstore.app",
+  "appName": "NC STORE",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "automatic",
+    "backgroundColor": "#102842",
+    "preferredContentMode": "mobile"
+  }
+}
