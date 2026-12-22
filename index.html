@@ -876,7 +876,8 @@ async function admSupList(){
   const r=await api("admin/support");
   if(!r.ok){$("#panel .pb").innerHTML=`<div class="empty">${esc(r.error||"تعذّر التحميل")}</div>`;return;}
   supN=r.threads.filter(t=>t.unread).length;badge();
-  $("#panel .pb").innerHTML=r.threads.map(t=>`<button class="ucard" data-ncth="${esc(t.phone)}" style="width:100%;text-align:right;font:inherit;cursor:pointer"><b>${t.unread?"🔴 ":""}${esc(t.name||t.phone)}</b> · <small>${esc(t.phone)}</small><br><small style="color:var(--mute)">${t.from==="a"?"أنت: ":""}${esc(t.last.slice(0,80))} · ${hhmm(t.at)}</small></button>`).join("")||'<div class="empty">ما أكو محادثات بعد</div>';
+  const aiBox=`<div class="cod" style="margin:0 0 8px">🤖 الذكاء الاصطناعي: <b>${r.ai==="none"?"غير مفعّل ❌":r.ai==="anthropic"?"Claude":"Workers AI"}</b>${r.aiErr?`<br><small style="color:#dc2626">آخر خطأ: ${esc(r.aiErr)}</small>`:""}<button class="main alt" data-ncaitest style="margin:8px 0 0">🧪 اختبار الذكاء الاصطناعي</button><div id="aitres" style="font-size:13px;margin-top:6px"></div></div>`;
+  $("#panel .pb").innerHTML=aiBox+r.threads.map(t=>`<button class="ucard" data-ncth="${esc(t.phone)}" style="width:100%;text-align:right;font:inherit;cursor:pointer"><b>${t.unread?"🔴 ":""}${esc(t.name||t.phone)}</b> · <small>${esc(t.phone)}</small><br><small style="color:var(--mute)">${t.from==="a"?"أنت: ":""}${esc(t.last.slice(0,80))} · ${hhmm(t.at)}</small></button>`).join("")||'<div class="empty">ما أكو محادثات بعد</div>';
 }
 async function admThread(ph){
   $("#panel").innerHTML=chatShell("💬 "+esc(ph),ph).replace('data-close>×</button>','data-close>×</button>');
@@ -927,6 +928,7 @@ document.addEventListener("click",async e=>{
   else if(d.ncsend!==undefined)chatSend(t);
   else if(d.ncasup!==undefined)admSupList();
   else if(d.ncth)admThread(d.ncth);
+  else if(d.ncaitest!==undefined){t.disabled=true;$("#aitres").textContent="جاري الاختبار…";api("admin/aitest",{}).then(r=>{t.disabled=false;$("#aitres").innerHTML=r.ok?"✅ يشتغل ("+esc(r.via)+"): "+esc(r.reply):"❌ "+esc(r.error||"فشل");});}
   else if(d.ncrefsubs!==undefined){t.disabled=true;const l=await admLoad();if(l.ok)admSubs();}
 });
 

@@ -115,9 +115,39 @@ async function wa(env, text) {
     return r.ok;
   } catch (e) { return false; }
 }
+const aiKey = env => env.ANTHROPIC_KEY || env.ANTHROPIC_API_KEY || "";
+async function aiCall(env, sys, hist) {
+  const key = aiKey(env);
+  if (key) {
+    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ model: env.AI_MODEL || "claude-haiku-5-5", max_tokens: 400, system: sys, messages: hist }), signal: AbortSignal.timeout(20000) });
+    const j = await r.json();
+    if (!r.ok) throw new Error("anthropic " + r.status + " " + JSON.stringify(j).slice(0, 200));
+    const t = safe(((j.content || [])[0] || {}).text || "", 700);
+    if (!t) throw new Error("anthropic returned empty text");
+    return t;
+  }
+  if (!env.AI) throw new Error("no AI binding");
+  const models = env.AI_MODEL ? [env.AI_MODEL] : ["@cf/meta/llama-3.1-8b-instruct", "@cf/meta/llama-3.1-8b-instruct-fast", "@cf/meta/llama-3.2-3b-instruct"];
+  let last;
+  for (const model of models) {
+    try {
+      let out;
+      try { out = await env.AI.run(model, { messages: [{ role: "system", content: sys }, ...hist], max_tokens: 400 }); }
+      catch (e) {
+        if (/agree|license|5016/i.test(String(e && e.message))) { try { await env.AI.run(model, { prompt: "agree" }); } catch (e2) {} out = await env.AI.run(model, { messages: [{ role: "system", content: sys }, ...hist], max_tokens: 400 }); }
+        else throw e;
+      }
+      const txt = typeof out === "string" ? out : (out && (out.response || (out.result && out.result.response) || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || "";
+      const t = safe(txt, 700);
+      if (t) return t;
+      last = new Error(model + " returned empty");
+    } catch (e) { last = new Error(model + ": " + String((e && e.message) || e).slice(0, 160)); }
+  }
+  throw last;
+}
 async function aiReply(env, th, a) {
   try {
-    if (!env.ANTHROPIC_KEY && !env.AI) return "";
+    if (!aiKey(env) && !env.AI) return "";
     const last = [...th.msgs].reverse().find(m => m.f === "a");
     if (last && Date.now() - last.at < 30 * 60 * 1000) return "";
     const cat = await getCatalog(env);
@@ -127,15 +157,8 @@ async function aiReply(env, th, a) {
     for (const m of th.msgs.slice(-10)) { const role = m.f === "u" ? "user" : "assistant"; if (hist.length && hist[hist.length - 1].role === role) hist[hist.length - 1].content += "\n" + m.t; else hist.push({ role, content: m.t }); }
     while (hist.length && hist[0].role !== "user") hist.shift();
     if (!hist.length || hist[hist.length - 1].role !== "user") return "";
-    if (env.ANTHROPIC_KEY) {
-      const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": env.ANTHROPIC_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ model: env.AI_MODEL || "claude-haiku-5-5", max_tokens: 400, system: sys, messages: hist }), signal: AbortSignal.timeout(20000) });
-      const j = await r.json();
-      if (!r.ok) console.error("anthropic", r.status, JSON.stringify(j).slice(0, 200));
-      return safe(((j.content || [])[0] || {}).text || "", 700);
-    }
-    const r = await env.AI.run(env.AI_MODEL || "@cf/meta/llama-3.1-8b-instruct", { messages: [{ role: "system", content: sys }, ...hist], max_tokens: 400 });
-    return safe(r.response || "", 700);
-  } catch (e) { console.error("aiReply", String(e)); return ""; }
+    return await aiCall(env, sys, hist);
+  } catch (e) { console.error("aiReply", String(e)); try { await env.DB.put("ai:err", String((e && e.message) || e).slice(0, 300) + " @ " + new Date().toISOString(), { expirationTtl: 86400 * 3 }); } catch (e2) {} return ""; }
 }
 const bg = (ctx, p) => { if (ctx && ctx.waitUntil) ctx.waitUntil(p); else p.catch(() => {}); };
 const notify = async (env, text) => { const r = await Promise.all([tg(env, text), wa(env, text)]); return r[0] || r[1]; };
@@ -207,7 +230,7 @@ async function handle(request, env, ctx) {
       return env.ASSETS.fetch(request);
     }
     const route = url.pathname.slice(5);
-    if (route === "health") return json({ ok: true, ai: env.ANTHROPIC_KEY ? "anthropic" : env.AI ? "workers-ai" : "none" });
+    if (route === "health") return json({ ok: true, ai: aiKey(env) ? "anthropic" : env.AI ? "workers-ai" : "none" });
     if (!env.DB) return json({ error: "الخادم غير مهيّأ: قاعدة البيانات DB غير مربوطة" }, 500);
     try {
       if (request.method === "GET") {
@@ -262,7 +285,7 @@ async function handle(request, env, ctx) {
           const ks = await listAll(env, "sc:");
           const ths = (await Promise.all(ks.map(async k => { const r = await env.DB.get(k); if (!r) return null; const th = JSON.parse(r), l = th.msgs[th.msgs.length - 1] || {}; return { phone: k.slice(3), name: th.name || "", last: l.t || "", from: l.f || "", at: l.at || 0, unread: !!(await env.DB.get("sa:" + k.slice(3))) }; }))).filter(Boolean);
           ths.sort((x, y) => y.at - x.at);
-          return json({ threads: ths });
+          return json({ threads: ths, aiErr: (await env.DB.get("ai:err")) || "", ai: aiKey(env) ? "anthropic" : env.AI ? "workers-ai" : "none" });
         }
         if (route.startsWith("admin/support/")) {
           if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
@@ -654,6 +677,13 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         if (bt) th.msgs.push({ f: "b", t: bt, at: Date.now() });
         await Promise.all([env.DB.put("sc:" + a.phone, JSON.stringify(th)), env.DB.put("sa:" + a.phone, "1")]);
         return json({ ok: true, msgs: th.msgs.slice(-100) });
+      }
+      if (route === "admin/aitest") {
+        if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
+        try {
+          const t = await aiCall(env, "أجب بجملة قصيرة بالعراقية.", [{ role: "user", content: "هلو، شلونك؟" }]);
+          return json({ ok: true, via: aiKey(env) ? "anthropic" : "workers-ai", reply: t });
+        } catch (e) { return json({ error: "فشل الذكاء الاصطناعي: " + String((e && e.message) || e).slice(0, 250) }, 502); }
       }
       if (route === "admin/support/reply") {
         if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
