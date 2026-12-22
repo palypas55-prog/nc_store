@@ -498,13 +498,7 @@ function doneOk(no,wa){
   $("#panel").innerHTML=`<div class="ph">تم استلام طلبك<button class="x" data-close>×</button></div><div class="done"><div class="big">✅</div><h3>رقم طلبك #${esc(no)}</h3><p>تم الطلب بنجاح، لا تحتاج لإرسال أي رسالة. سنتصل بك قريباً لتأكيد التوصيل. شكراً لك!</p>${wa?`<p>للتأكيد السريع أرسل طلبك أيضاً عبر واتساب:</p><a class="main wa" href="${wa}" target="_blank" rel="noopener">إرسال عبر واتساب</a>`:""}</div>`;
 }
 function acctView(){
-  $("#panel").innerHTML=`<div class="ph">حسابي<button class="x" data-close>×</button></div><div class="pb"><div class="cod" style="margin-top:0">👤 ${esc(prof.nm)}<br>📞 ${esc(prof.ph)}</div><a class="main alt" style="display:block;text-align:center;text-decoration:none" href="privacy.html" target="_blank" rel="noopener">🔒 سياسة الخصوصية</a>${isAdmin?"":`<button class="main alt" data-delacct style="color:#dc2626;border-color:#dc2626">🗑️ حذف حسابي</button><div class="err" id="derr"></div>`}</div><div class="pf"><button class="main alt" data-logout style="margin:0">تسجيل الخروج</button></div>`;
-}
-async function delAcct(t){
-  if(!t.dataset.sure){t.dataset.sure="1";t.textContent="⚠️ سيُحذف حسابك نهائياً. اضغط مرة أخرى للتأكيد";return;}
-  t.disabled=true;const r=await api("account/delete",{});
-  if(r.ok){logout();alert("تم حذف حسابك وبياناتك.");}
-  else{t.disabled=false;$("#derr").textContent=r.error||"تعذّر حذف الحساب";}
+  $("#panel").innerHTML=`<div class="ph">حسابي<button class="x" data-close>×</button></div><div class="pb"><div class="cod" style="margin-top:0">👤 ${esc(prof.nm)}<br>📞 ${esc(prof.ph)}</div><a class="main alt" style="display:block;text-align:center;text-decoration:none" href="privacy.html" target="_blank" rel="noopener">🔒 سياسة الخصوصية</a></div><div class="pf"><button class="main alt" data-logout style="margin:0">تسجيل الخروج</button></div>`;
 }
 const open=()=>{cartView();$("#ov").classList.add("show")};
 const close=()=>$("#ov").classList.remove("show");
@@ -830,7 +824,6 @@ document.addEventListener("click",e=>{
   else if(d.m!==undefined){if(--cart[d.m]<=0)delete cart[d.m];save();count();cartView();}
   else if(d.go!==undefined)checkout();
   else if(d.send!==undefined)sendOrder(t);
-  else if(d.delacct!==undefined)delAcct(t);
   else if(d.logout!==undefined)logout();
   else if(d.close!==undefined)close();
   else if(t.classList.contains("ov")&&e.target===t)close();
@@ -1004,7 +997,62 @@ header .logo img{height:50px;margin:0}
 .panel.ncdrag{transition:none!important}
 .panel.ncback{transition:transform .22s ease,opacity .22s ease}
 </style>
+<style>
+/*NCNAVDRAG*/
+#bnav,#bnav *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#bnav{touch-action:pan-y}
+#nbub{position:absolute;top:3px;height:calc(100% - 6px - env(safe-area-inset-bottom));border-radius:22px;background:#e9f6f4cc;border:1px solid #ffffffd0;box-shadow:0 6px 22px #10284040,inset 0 1px 0 #fff;backdrop-filter:blur(6px) saturate(1.4);-webkit-backdrop-filter:blur(6px) saturate(1.4);opacity:0;transform:scale(.8);transition:opacity .15s,transform .18s;pointer-events:none;z-index:0}
+#bnav.ncd #nbub{opacity:1;transform:scale(1.08)}
+#bnav button{z-index:1}
+#bnav.ncd button.ncpre{color:var(--dark)}
+#bnav.ncd button.ncpre svg{background:var(--dark);color:#fff;transform:scale(1.12)}
+#bnav.ncd button:not(.ncpre) svg{background:transparent;color:inherit}
+#bnav.ncd button.on:not(.ncpre){color:#8a94a6}
+#bnav.ncd button.on:not(.ncpre) svg{background:transparent;color:#8a94a6}
+</style>
 <nav id="bnav" aria-label="التنقل"><button data-ncnav="home" aria-label="الرئيسية" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>الرئيسية</span></button><button data-ncnav="cart" aria-label="السلة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12h11l2.3-8H6"/></svg><em id="navcount">0</em><span>السلة</span></button><button data-ncnav="orders" aria-label="طلباتي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg><span>طلباتي</span></button><button data-ncnav="sup" aria-label="الدعم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v-1a8 8 0 0116 0v1"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2-5 2"/></svg><i id="navdot"></i><span>الدعم</span></button><button data-ncnav="acct" aria-label="الحساب"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span>الحساب</span></button></nav>
+<script>
+/*NCNAVDRAG*/
+(function(){
+  var nav=document.getElementById("bnav");if(!nav)return;
+  var bub=document.createElement("div");bub.id="nbub";nav.insertBefore(bub,nav.firstChild);
+  var btns=[].slice.call(nav.querySelectorAll("button[data-ncnav]"));
+  var timer=0,drag=false,sx=0,sy=0,lx=0,cur=null,block=0;
+  function under(x){var best=null,bd=1e9;btns.forEach(function(b){var r=b.getBoundingClientRect(),c=r.left+r.width/2,d=Math.abs(x-c);if(d<bd){bd=d;best=b;}});return best;}
+  function show(b,x){
+    if(!b)return;var nr=nav.getBoundingClientRect(),r=b.getBoundingClientRect(),w=r.width;
+    var left=Math.min(nr.right-w-2,Math.max(nr.left+2,x-w/2))-nr.left;
+    bub.style.width=w+"px";bub.style.left=left+"px";
+    if(cur!==b){btns.forEach(function(k){k.classList.toggle("ncpre",k===b);});cur=b;if(navigator.vibrate)try{navigator.vibrate(8)}catch(e){}}
+  }
+  function start(x){drag=true;nav.classList.add("ncd");bub.style.transition="opacity .15s,transform .18s";show(under(x),x);setTimeout(function(){bub.style.transition="opacity .15s,transform .18s,left .08s linear,width .08s"},0);}
+  nav.addEventListener("touchstart",function(e){
+    if(e.touches.length!==1)return;var t=e.touches[0];sx=lx=t.clientX;sy=t.clientY;drag=false;cur=null;
+    clearTimeout(timer);timer=setTimeout(function(){start(lx);},260);
+  },{passive:true});
+  nav.addEventListener("touchmove",function(e){
+    var t=e.touches[0];lx=t.clientX;
+    if(!drag){
+      if(Math.abs(lx-sx)>9&&Math.abs(lx-sx)>Math.abs(t.clientY-sy)){clearTimeout(timer);start(lx);}
+      else if(Math.abs(t.clientY-sy)>12){clearTimeout(timer);}
+      else return;
+    }
+    if(e.cancelable)e.preventDefault();
+    show(under(lx),lx);
+  },{passive:false});
+  function end(e){
+    clearTimeout(timer);
+    if(!drag)return;
+    drag=false;var b=cur;nav.classList.remove("ncd");btns.forEach(function(k){k.classList.remove("ncpre");});cur=null;
+    block=Date.now()+450;
+    if(b&&e.type==="touchend")setTimeout(function(){b.click();},0);
+  }
+  nav.addEventListener("touchend",end);nav.addEventListener("touchcancel",end);
+  nav.addEventListener("contextmenu",function(e){e.preventDefault();});
+  nav.addEventListener("click",function(e){if(Date.now()<block&&e.isTrusted){e.stopPropagation();e.preventDefault();}},true);
+})();
+</script>
+
 <script>
 /*NCSWIPE*/
 (function(){

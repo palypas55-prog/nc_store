@@ -575,6 +575,7 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
       }
 
       if (route === "account/delete") {
+        return json({ error: "حذف الحساب غير متاح" }, 403);
         if (!a) return json({ error: "انتهت الجلسة، سجّل الدخول من جديد" }, 401);
         if (a.admin || (env.DEMO_PHONE && a.phone === normPhone(env.DEMO_PHONE))) return json({ error: "لا يمكن حذف هذا الحساب" }, 403);
         const tk = (request.headers.get("Authorization") || "").slice(7);
