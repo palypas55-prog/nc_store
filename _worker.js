@@ -354,7 +354,6 @@ async function handle(request, env, ctx) {
         if (phone === ADMIN_PHONE) return json({ error: "هذا الرقم محجوز، استخدم تبويب «دخول»" }, 409);
         if (!/^[A-Za-z0-9]{6,12}$/.test(pin)) return json({ error: "الرمز السري من 6 إلى 12 حرفاً أو رقماً (إنجليزي)" }, 400);
         if (!city) return json({ error: "اختر المحافظة" }, 400);
-        if (area.length < 2) return json({ error: "اكتب المنطقة" }, 400);
         if (!/^https?:\/\/[^\s"'<>]+$/.test(loc)) return json({ error: "رابط الموقع غير صحيح" }, 400);
         if (await env.DB.get("u:" + phone)) return json({ error: "هذا الرقم مسجّل مسبقاً، استخدم تبويب «دخول»" }, 409);
         const salt = rnd(16);
