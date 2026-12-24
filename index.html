@@ -995,6 +995,9 @@ document.addEventListener("click",e=>{
 document.addEventListener("change",async e=>{if(e.target.id==="aw"){$("#awd").style.display=e.target.checked?"block":"none";}if(e.target.id==="aif"&&e.target.files[0]){try{adm.img=await readImg(e.target.files[0],700,.82);$("#aip").src=adm.img;$("#aip").style.display="block";$("#aird").checked=false;}catch(x){$("#aer").textContent="تعذّر قراءة الصورة";}}});
 document.addEventListener("input",e=>{if(e.target.id==="aq"){adm.q=e.target.value;$("#alist").innerHTML=admRows();}});
 $("#q").addEventListener("input",e=>{q=e.target.value.trim().toLowerCase();document.body.classList.toggle("searching",!!q);grid();if(q)window.scrollTo(0,0);});
+// الرجوع للقائمة الرئيسية: يمسح البحث ويختار "الكل"
+function goHome(){const i=$("#q");i.value="";i.blur();q="";cat="all";document.body.classList.remove("searching");close();chips();grid();window.scrollTo({top:0,behavior:"smooth"});}
+$("header .logo").style.cursor="pointer";$("header .logo").addEventListener("click",goHome);
 // إغلاق الكيبورد: زر البحث/Enter، أو الضغط على العدسة
 $("#q").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.target.blur();}});
 $("#q").addEventListener("pointerdown",e=>{const i=e.target;if(document.activeElement===i&&i.getBoundingClientRect().right-e.clientX<52){e.preventDefault();i.blur();}});
@@ -1073,7 +1076,7 @@ document.addEventListener("click",async e=>{
   const t=e.target.closest("button");if(!t)return;const d=t.dataset;
   if(d.ncnav){
     const k=d.ncnav;
-    if(k==="home"){window.scrollTo({top:0,behavior:"smooth"});return;}
+    if(k==="home"){goHome();return;}
     if(!prof){authOpen("login");return;}
     if(k==="cart")open();
     else if(k==="orders")ordersView();
