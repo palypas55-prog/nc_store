@@ -61,7 +61,7 @@ header{position:sticky;top:0;z-index:10;background:var(--dark);color:#fff;paddin
       <button class="cartbtn" id="openCart" aria-label="السلة">🛒<span id="count">0</span></button>
     </div>
   </div>
-  <div class="search"><input id="q" type="search" placeholder="ابحث: شاشة آيفون 13، بطارية سامسونج…"></div>
+  <div class="search"><input id="q" type="search" enterkeyhint="search" placeholder="ابحث: شاشة آيفون 13، بطارية سامسونج…"></div>
 </header>
 <div id="annbar"></div>
 
@@ -73,7 +73,7 @@ header{position:sticky;top:0;z-index:10;background:var(--dark);color:#fff;paddin
 .perks span{background:#ffffff14;border-radius:99px;padding:4px 12px;font-size:12.5px}
 body.searching .hero,body.searching #annbar,body.searching #cats{display:none!important}
 body.searching main.wrap{padding-top:4px;padding-bottom:50vh}
-body.searching .pic.photo,body.searching .pic{height:104px}body.searching .pic.photo img{max-height:96px}body.searching .pic svg{height:80px}
+body.searching .pic.photo,body.searching .pic{height:104px}body.searching .pic.photo img{max-height:96px}body.searching .pic>svg{height:80px}
 </style>
 <section class="hero">
   <h1>قطع غيار أصلية لهاتفك،<br><b>توصيل سريع</b></h1>
@@ -995,6 +995,9 @@ document.addEventListener("click",e=>{
 document.addEventListener("change",async e=>{if(e.target.id==="aw"){$("#awd").style.display=e.target.checked?"block":"none";}if(e.target.id==="aif"&&e.target.files[0]){try{adm.img=await readImg(e.target.files[0],700,.82);$("#aip").src=adm.img;$("#aip").style.display="block";$("#aird").checked=false;}catch(x){$("#aer").textContent="تعذّر قراءة الصورة";}}});
 document.addEventListener("input",e=>{if(e.target.id==="aq"){adm.q=e.target.value;$("#alist").innerHTML=admRows();}});
 $("#q").addEventListener("input",e=>{q=e.target.value.trim().toLowerCase();document.body.classList.toggle("searching",!!q);grid();if(q)window.scrollTo(0,0);});
+// إغلاق الكيبورد: زر البحث/Enter، أو الضغط على العدسة
+$("#q").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.target.blur();}});
+$("#q").addEventListener("pointerdown",e=>{const i=e.target;if(document.activeElement===i&&i.getBoundingClientRect().right-e.clientX<52){e.preventDefault();i.blur();}});
 chips();grid();count();
 (async()=>{
   await loadCatalog();
