@@ -914,6 +914,8 @@ ${disc ? `🏷️ كود الخصم: ${ccode} (${pct}%) = -${fmt(disc)}\n` : ""}
       }
       return json({ error: "غير موجود" }, 404);
     } catch (e) {
-      return json({ error: "خطأ في الخادم" }, 500);
+      console.error("server", route, String((e && e.stack) || e));
+      if (/limit exceeded/i.test(String(e && e.message))) return json({ error: "انتهى الحد اليومي لقاعدة البيانات (KV)، حاول بعد الساعة 3 فجراً بتوقيت العراق" }, 503);
+      return json({ error: "خطأ في الخادم: " + String((e && e.message) || e).slice(0, 120) }, 500);
     }
 }
