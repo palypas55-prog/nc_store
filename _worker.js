@@ -408,26 +408,6 @@ async function handle(request, env, ctx) {
       if (request.method !== "POST") return json({ error: "غير مسموح" }, 405);
       const b = await request.json().catch(() => ({}));
 
-      // مساعد NC الذكي: لا تُرسل الأسعار ولا بيانات الزبائن إلى النموذج
-      if (route === "ai/search") {
-        if (!aiKey(env) && !env.AI) return json({ ok: false });
-        const q = safe(b.q, 500);
-        if (!q) return json({ ok: false });
-        if (await hit(env, "ais:" + ipOf(request), 20, 600) || await hit(env, "ais:day:" + new Date().toISOString().slice(0, 10), 500, 86400)) return json({ ok: false });
-        try {
-          const items = (await getCatalog(env)).items.filter(x => !x.h);
-          const list = items.map(x => x.id + "|" + x.n + (x.s === 0 ? "|غير متوفر" : "")).join("\n");
-          const sys = "أنت مساعد NC الذكي للبحث في متجر قطع غيار هواتف. افهم الأسماء والموديلات حتى لو كتبت خطأ. اقترح فقط من القائمة أدناه (رقم|اسم). لا تذكر أي سعر ولا تخترع منتجاً. إذا ما لقيت، اطلب تفاصيل أكثر. أجب بالعربي باختصار، وبصيغة JSON فقط: {\"reply\":\"...\",\"ids\":[1,2]} بحد أقصى 5 أرقام.\n\n" + list;
-          const out = await aiCall(env, sys, [{ role: "user", content: q }]);
-          const j = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1));
-          const known = new Set(items.map(x => x.id));
-          const ids = (Array.isArray(j.ids) ? j.ids : []).map(Number).filter(i => known.has(i)).slice(0, 5);
-          const reply = safe(j.reply, 400);
-          if (!reply || /دينار|د\.ع/.test(reply)) return json({ ok: false });
-          return json({ ok: true, reply, ids });
-        } catch (e) { console.error("ai/search", String(e)); return json({ ok: false }); }
-      }
-
       if (route === "register") {
         const ip = ipOf(request);
         if (await hit(env, "reg:" + ip, 5, 3600)) { secLog(env, ctx, "register_flood", { ip }, false); return json({ error: "طلبات تسجيل كثيرة من نفس الجهاز، حاول لاحقاً" }, 429); }
