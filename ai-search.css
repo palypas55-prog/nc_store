@@ -1,0 +1,31 @@
+#ncstatus{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 0;padding:10px;border-radius:18px;background:#fff;border:1px solid #14a39b55;box-shadow:0 0 18px #14a39b40,0 0 36px #1d5fbf22;font-weight:700;color:#10284a;font-size:14px}
+#ncstatus[hidden]{display:none}
+#grid.nc-wait{opacity:.35;pointer-events:none}
+#ncstatus i,.ncdots i{font-style:normal;display:inline-block;animation:ncdot 1s infinite}
+#ncstatus i:nth-child(2),.ncdots i:nth-child(2){animation-delay:.15s}
+#ncstatus i:nth-child(3),.ncdots i:nth-child(3){animation-delay:.3s}
+@keyframes ncdot{40%{transform:translateY(-5px)}}
+.ncbot{flex:none;animation:ncfloat 3s ease-in-out infinite}
+.nceyes{transform-origin:32px 30px;animation:ncblink 4s infinite}
+@keyframes ncfloat{50%{transform:translateY(-4px)}}
+@keyframes ncblink{94%{transform:scaleY(.1)}}
+#grid .p{cursor:pointer}
+.ncnone{grid-column:1/-1;text-align:center;background:#fff;border:1px solid #14a39b44;border-radius:24px;padding:20px 16px;box-shadow:0 10px 34px #1d5fbf1f;color:#10284a}
+.ncnone h3{margin:6px 0}.ncnone p{margin:5px 0;font-size:14px}
+.ncform{display:flex;gap:8px;padding-top:12px}
+.ncnone .ncform{flex-direction:column;max-width:380px;margin:0 auto}
+.ncform input{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:14px;padding:11px 14px;font:inherit;font-size:16px;background:#fff;color:#10284a}
+.ncform button{border:0;border-radius:14px;padding:11px 18px;font:inherit;font-weight:800;color:#fff;background:linear-gradient(135deg,#0f7f7a,#1d5fbf)}
+.ncph{display:flex;align-items:center;gap:8px}.ncph span{flex:1}.ncph small{display:block;font-size:11px;opacity:.75;font-weight:600}
+#nclog{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px;display:flex;flex-direction:column;gap:10px;background:#f7fafa}
+.ncmsg{align-self:flex-start;max-width:92%;background:#fff;color:#10284a;border:1px solid var(--line);border-radius:16px;padding:10px 12px;font-size:14px;line-height:1.7;white-space:pre-line}
+.ncmsg.me{align-self:flex-end;background:#0f7f7a;color:#fff;border:0}
+#panel>.ncform{padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.nccard{display:flex;gap:10px;width:100%;margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:14px;background:#fff;text-align:right;font:inherit;color:inherit;white-space:normal}
+.nccard img{width:58px;height:58px;object-fit:contain;flex:none}.nccard span{display:flex;flex-direction:column;min-width:0}
+.nccard small{color:#667085}.nccard em{font-style:normal;font-weight:800;color:#0b7f77}
+.ncdetail img{display:block;width:100%;max-height:250px;object-fit:contain}
+.ncdetail h2{font-size:18px;margin:12px 0}
+.ncdetail dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0 0 14px}.ncdetail dt{color:#667085}.ncdetail dd{margin:0;font-weight:700}
+.ncdetail .price{margin-bottom:12px}
+@media(prefers-reduced-motion:reduce){.ncbot,.nceyes,#ncstatus i,.ncdots i{animation:none}}
