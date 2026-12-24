@@ -71,6 +71,9 @@ header{position:sticky;top:0;z-index:10;background:var(--dark);color:#fff;paddin
 .hero p{color:#c9ced6;font-size:14px;margin-top:6px;max-width:520px}
 .perks{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .perks span{background:#ffffff14;border-radius:99px;padding:4px 12px;font-size:12.5px}
+body.searching .hero,body.searching #annbar,body.searching #cats{display:none!important}
+body.searching main.wrap{padding-top:4px;padding-bottom:50vh}
+body.searching .pic.photo,body.searching .pic{height:104px}body.searching .pic.photo img{max-height:96px}body.searching .pic svg{height:80px}
 </style>
 <section class="hero">
   <h1>قطع غيار أصلية لهاتفك،<br><b>توصيل سريع</b></h1>
@@ -499,9 +502,12 @@ const tool=`<svg viewBox="0 0 70 110" aria-hidden="true"><g transform="rotate(30
 return {si:phone("si","#1fb5ad","#2b5fa8",true),ss:phone("ss","#4f8cff","#1c3fa8",false),sh:phone("sh","#ff6a5c","#a8283a",false),sn:phone("sn","#9b6bff","#4a2aa8",false),so:phone("so","#34d399","#0e7a5a",false),bi:battery("i","#1fb5ad","#0e6d78"),bs:battery("s","#4f8cff","#1c3fa8"),fl:flex,fs:ear,ip:tablet,bc:back,ch:frame,tl:tool};
 })();
 
+// توحيد الكتابة حتى "ايفون" تلگى "آيفون"، والأرقام العربية مثل الإنجليزية
+const sNorm=t=>String(t).toLowerCase().replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
 function chips(){ $("#cats").innerHTML=Object.entries(CATS).map(([k,v])=>`<button class="chip ${k===cat?"on":""}" data-c="${k}">${v}</button>`).join("");}
 function grid(){
-  const l=P.filter(x=>(cat==="all"||x.c===cat)&&(!q||x.n.toLowerCase().includes(q)));
+  const ws=sNorm(q).split(/\s+/).filter(Boolean);
+  const l=P.filter(x=>ws.length?ws.every(w=>sNorm(x.n).includes(w)):(cat==="all"||x.c===cat));
   $("#grid").innerHTML=l.length?l.map(x=>`<div class="p">${x.m?`<div class="pic photo">${warBadge(x)}<img src="/api/img/${x.id}?v=${x.m}" alt="" loading="lazy"></div>`:PHOTO[x.c]?`<div class="pic photo">${warBadge(x)}<img src="${PHOTO[x.c]}" alt="${esc(x.n)}" loading="lazy"></div>`:`<div class="pic">${warBadge(x)}${ART[x.c]}<img class="wm" src="logo.png" alt="NC_store"></div>`}<div class="brand">${CATS[x.c]}</div><div class="name">${esc(x.n)}</div>${prof&&x.p!=null?`<div class="price">${fmt(x.p)}</div>${x.s===0?`<div class="stock" style="color:#dc2626">غير متوفر</div><button class="add" disabled style="background:#cbd5e1;color:#64748b;cursor:not-allowed">غير متوفر</button>`:`<div class="stock">${isAdmin&&x.s!=null?"متوفر · العدد: "+x.s:"متوفر"}</div><button class="add" data-a="${x.id}">أضف للسلة</button>`}`:`<div class="price lock">🔒 السعر بعد تسجيل الدخول</div><div class="stock"${x.s===0?' style="color:#dc2626"':""}>${x.s===0?"غير متوفر":"متوفر"}</div><button class="add" data-needreg>سجّل الدخول لرؤية السعر</button>`}${isAdmin?`<button class="add" style="background:#334155;margin-top:6px" data-aedit2="${x.id}">✏️ تعديل المنتج</button>`:""}</div>`).join(""):`<div class="empty">لا توجد منتجات مطابقة 🔍</div>`;
 }
 function count(){ $("#count").textContent=Object.values(cart).reduce((a,b)=>a+b,0);}
@@ -988,7 +994,7 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("change",async e=>{if(e.target.id==="aw"){$("#awd").style.display=e.target.checked?"block":"none";}if(e.target.id==="aif"&&e.target.files[0]){try{adm.img=await readImg(e.target.files[0],700,.82);$("#aip").src=adm.img;$("#aip").style.display="block";$("#aird").checked=false;}catch(x){$("#aer").textContent="تعذّر قراءة الصورة";}}});
 document.addEventListener("input",e=>{if(e.target.id==="aq"){adm.q=e.target.value;$("#alist").innerHTML=admRows();}});
-$("#q").addEventListener("input",e=>{q=e.target.value.trim().toLowerCase();grid();});
+$("#q").addEventListener("input",e=>{q=e.target.value.trim().toLowerCase();document.body.classList.toggle("searching",!!q);grid();if(q)window.scrollTo(0,0);});
 chips();grid();count();
 (async()=>{
   await loadCatalog();
