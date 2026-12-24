@@ -198,6 +198,7 @@ const bump = async env => { try { await env.DB.put("adm:ver", Date.now() + "-" +
 const soft = async (p, d) => { try { return await p; } catch (e) { console.error("kv", String(e)); return d; } };
 const seen = new Map(); // حد سجل البحث في الذاكرة بدل كتابة KV
 function memHit(k, limit, ms) { const now = Date.now(); if (seen.size > 5000) seen.clear(); let r = seen.get(k); if (!r || now - r.at > ms) seen.set(k, r = { n: 0, at: now }); return ++r.n > limit; }
+const toDigits = v => String(v ?? "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "");
 async function getCatalog(env) {
   const raw = await env.DB.get("catalog");
   if (raw) {
@@ -220,9 +221,9 @@ async function getCatalog(env) {
 }
 const saveCatalog = async (env, c) => { await env.DB.put("catalog", JSON.stringify(c)); forget(env, "catalog"); };
 const pricesMap = (items, all) => { const m = {}; for (const x of items) if (all || !x.h) m[x.id] = x.p; return m; };
-async function newSession(env, phone) {
+async function newSession(env, phone, pv) {
   const token = rnd(32);
-  await env.DB.put("s:" + token, phone, { expirationTtl: phone === ADMIN_PHONE ? 60 * 60 * 24 * 7 : 60 * 60 * 24 * 30 });
+  await env.DB.put("s:" + token, pv ? phone + "|" + pv : phone, { expirationTtl: phone === ADMIN_PHONE ? 60 * 60 * 24 * 7 : 60 * 60 * 24 * 30 });
   return token;
 }
 const profile = u => ({ nm: u.name, ph: u.phone, ct: u.city || "", ar: u.area || "", loc: u.loc || "", lm: u.lm || "" });
@@ -230,11 +231,12 @@ async function auth(request, env, tokOverride) {
   const h = request.headers.get("Authorization") || "";
   const tok = tokOverride || (h.startsWith("Bearer ") ? h.slice(7) : "");
   if (!/^[0-9a-f]{64}$/.test(tok)) return null;
-  const phone = await env.DB.get("s:" + tok);
+  const [phone, pv] = String((await env.DB.get("s:" + tok)) || "").split("|");
   if (!phone) return null;
   const raw = await env.DB.get("u:" + phone);
   if (!raw) return null;
   const user = JSON.parse(raw);
+  if (String(user.pv || 0) !== (pv || "0")) return null; // تغيّر الرمز: الجلسات القديمة تنتهي
   if (phone !== ADMIN_PHONE && user.status && user.status !== "approved") return null;
   return { phone, user, admin: phone === ADMIN_PHONE };
 }
@@ -273,7 +275,7 @@ const newOrdersCount = async env => soft(env.DB.list({ prefix: "n:" }).then(r =>
 async function session(env, user, phone) {
   const cat = await readCatalog(env);
   const admin = phone === ADMIN_PHONE;
-  return { token: await newSession(env, phone), profile: profile(user), prices: pricesMap(cat.items, admin), admin, pending: admin ? await pendingCount(env) : 0, orders: admin ? await newOrdersCount(env) : 0 };
+  return { token: await newSession(env, phone, user.pv), profile: profile(user), prices: pricesMap(cat.items, admin), admin, pending: admin ? await pendingCount(env) : 0, orders: admin ? await newOrdersCount(env) : 0 };
 }
 
 export default {
@@ -349,6 +351,16 @@ async function handle(request, env, ctx) {
           if (await env.DB.get("su:" + a.phone)) await soft(env.DB.delete("su:" + a.phone));
           return json({ msgs: th.msgs.slice(-100) });
         }
+        if (route === "admin/resets") {
+          const ks = await listAll(env, "rc:");
+          const l = (await Promise.all(ks.map(k => env.DB.get(k)))).filter(Boolean).map(r => JSON.parse(r));
+          return json({ list: l.filter(x => x.exp > Date.now() && x.tries < 5) });
+        }
+        if (route === "admin/tries") {
+          const ks = await listAll(env, "try:");
+          const l = (await Promise.all(ks.slice(-200).map(k => env.DB.get(k)))).filter(Boolean).map(r => JSON.parse(r));
+          return json({ list: l.sort((x, y) => y.at - x.at) });
+        }
         if (route === "admin/searches") {
           if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
           const ks = await listAll(env, "sl:");
@@ -383,7 +395,7 @@ async function handle(request, env, ctx) {
           return json({ items: (await getCatalog(env)).items });
         }
         if (route.startsWith("admin/shop/")) {
-          const ad = await auth(request, env, url.searchParams.get("t") || "");
+          const ad = await auth(request, env);
           if (!ad || !ad.admin) return json({ error: "غير مصرّح" }, 403);
           return imgResp(await env.DB.get("si:" + normPhone(route.slice(11))), "private, max-age=3600");
         }
@@ -447,6 +459,35 @@ async function handle(request, env, ctx) {
         } catch (e) { console.error("ai/search", String(e)); return json({ ok: false }); }
       }
 
+      // نسيت الرمز: الكود يظهر للمدير فقط وهو يرسله لواتساب رقم الزبون المسجّل
+      if (route === "forgot") {
+        const phone = normPhone(b.phone);
+        if (!/^07\d{9}$/.test(phone)) return json({ error: "رقم الهاتف غير صحيح" }, 400);
+        if (await hit(env, "fg:" + ipOf(request), 5, 3600) || await hit(env, "fgp:" + phone, 3, 3600)) return json({ error: "طلبات كثيرة، حاول بعد ساعة" }, 429);
+        const raw = phone !== ADMIN_PHONE && await env.DB.get("u:" + phone);
+        if (raw) {
+          const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+          await env.DB.put("rc:" + phone, JSON.stringify({ phone, code, name: JSON.parse(raw).name, tries: 0, exp: Date.now() + 3600000 }), { expirationTtl: 3600 });
+          bg(ctx, notify(env, "🔁 طلب استعادة رمز من " + phone + " — افتح لوحة المدير"));
+        }
+        return json({ ok: true }); // نفس الرد سواء الرقم مسجّل أو لا
+      }
+      if (route === "reset") {
+        const phone = normPhone(b.phone), code = toDigits(b.code), pin = String(b.pin ?? "");
+        const bad = () => json({ error: "الكود غير صحيح أو انتهت صلاحيته" }, 400);
+        if (!/^[A-Za-z0-9]{6,12}$/.test(pin)) return json({ error: "الرمز الجديد من 6 إلى 12 حرفاً أو رقماً (إنجليزي)" }, 400);
+        if (!/^07\d{9}$/.test(phone) || phone === ADMIN_PHONE) return bad();
+        if (await hit(env, "rs:" + ipOf(request), 15, 3600)) return json({ error: "محاولات كثيرة، حاول لاحقاً" }, 429);
+        const rc = JSON.parse((await env.DB.get("rc:" + phone)) || "null"), raw = await env.DB.get("u:" + phone);
+        if (!rc || !raw || rc.exp < Date.now() || rc.tries >= 5) return bad();
+        if (!ct(code, rc.code)) { rc.tries++; await env.DB.put("rc:" + phone, JSON.stringify(rc), { expirationTtl: 3600 }); return bad(); }
+        const u = JSON.parse(raw); u.salt = rnd(16); u.hash = await hashPin(pin, u.salt); u.pv = Date.now();
+        await env.DB.put("u:" + phone, JSON.stringify(u));
+        await soft(Promise.all(["rc:" + phone, "try:" + phone, "f:" + phone, "fx:" + phone + ":" + ipOf(request)].map(k => env.DB.delete(k))));
+        secLog(env, ctx, "pin_reset", { ip: ipOf(request), phone }, false);
+        return json({ ok: true });
+      }
+
       if (route === "register") {
         const ip = ipOf(request);
         if (await hit(env, "reg:" + ip, 5, 3600)) { secLog(env, ctx, "register_flood", { ip }, false); return json({ error: "طلبات تسجيل كثيرة من نفس الجهاز، حاول لاحقاً" }, 429); }
@@ -500,6 +541,11 @@ async function handle(request, env, ctx) {
         if (!ok) {
           const t = { expirationTtl: 900 };
           await Promise.all([env.DB.put(fkp, String(fp + 1), t), env.DB.put(fki, String(fi + 1), t), env.DB.put(fkx, String(fx + 1), t)]);
+          // محاولات الرمز: تُسجَّل من الخطأ الثاني وتُحفظ 7 أيام (لا يُحفظ الرمز المكتوب)
+          if (fp + 1 >= 2) await soft((async () => {
+            const old = JSON.parse((await env.DB.get("try:" + phone)) || "null");
+            await env.DB.put("try:" + phone, JSON.stringify({ phone, n: old ? old.n + 1 : fp + 1, at: Date.now(), name: user ? user.name : raw ? JSON.parse(raw).name : "" }), { expirationTtl: 60 * 60 * 24 * 7 });
+          })());
           if (phone === ADMIN_PHONE) secLog(env, ctx, "admin_login_failed", { ip, phone, n: fx + 1 }, fx + 1 >= 3);
           else if (fx + 1 === 5) secLog(env, ctx, "login_lockout", { ip, phone }, false);
           return json({ error: "الرقم أو الرمز السري غير صحيح" }, 401);
@@ -939,6 +985,6 @@ ${disc ? `🏷️ كود الخصم: ${ccode} (${pct}%) = -${fmt(disc)}\n` : ""}
     } catch (e) {
       console.error("server", route, String((e && e.stack) || e));
       if (/limit exceeded/i.test(String(e && e.message))) return json({ error: "هذه الخدمة متوقفة مؤقتاً بسبب ضغط على المتجر. تصفح المنتجات مستمر، وحاول بعد الساعة 3 فجراً بتوقيت العراق أو راسلنا على واتساب.", quota: true }, 503);
-      return json({ error: "خطأ في الخادم: " + String((e && e.message) || e).slice(0, 120) }, 500);
+      return json({ error: "خطأ في الخادم، حاول مرة أخرى" }, 500);
     }
 }

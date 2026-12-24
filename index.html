@@ -572,7 +572,7 @@ function authOpen(mode){
   $("#reg").innerHTML=`<div class="modal"><div class="mh"><img src="logo.png" alt="NC Store"><h3>أهلاً بك في NC Store</h3><p>سجّل الدخول لتشاهد الأسعار وتطلب</p></div><div class="mb">
   <div class="tabs"><button data-tab="login" class="${reg?"":"on"}">دخول</button><button data-tab="reg" class="${reg?"on":""}">تسجيل جديد</button></div>
   ${reg?`<div class="f"><input id="rn" placeholder="الاسم الكامل"><input id="rsn" placeholder="اسم المحل"><input id="rp" type="tel" inputmode="tel" placeholder="رقم الهاتف"><input id="rw" type="password" maxlength="12" autocapitalize="off" autocomplete="off" placeholder="رمز سري (6-12 حرف أو رقم إنجليزي)"><select id="rc"><option value="">المحافظة</option>${provOpts()}</select><input id="ra" readonly autocomplete="off" placeholder="المنطقة / الحي (اختياري) — اختر المحافظة أولاً" style="cursor:pointer;background:#f5f7fa url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%238a94a6%27 stroke-width=%272.4%27 stroke-linecap=%27round%27%3E%3Cpath d=%27M6 9l6 6 6-6%27/%3E%3C/svg%3E') no-repeat left 16px center/18px"><div class="shopbox"><label>📷 صورة المتجر (اختياري)</label><input id="rs" type="file" accept="image/*"></div><button class="locbtn" type="button" data-loc="rl">📍 إرسال موقعي الحالي</button><input id="rl" placeholder="رابط موقعك على خرائط جوجل"><input id="rm" placeholder="أقرب نقطة دالة (اختياري)"></div><div class="err" id="aerr"></div><button class="main" data-doreg>إنشاء حساب</button>`
-  :`<div class="f"><input id="lp" type="tel" inputmode="tel" placeholder="رقم الهاتف"><input id="lw" type="password" maxlength="12" autocapitalize="off" autocomplete="off" placeholder="الرمز السري"></div><div class="err" id="aerr"></div><button class="main" data-dologin>دخول</button>`}
+  :`<div class="f"><input id="lp" type="tel" inputmode="tel" placeholder="رقم الهاتف"><input id="lw" type="password" maxlength="12" autocapitalize="off" autocomplete="off" placeholder="الرمز السري"></div><div class="err" id="aerr"></div><button class="main" data-dologin>دخول</button><button class="skip" data-forgot>نسيت كلمة المرور؟</button>`}
   <button class="skip" data-skip>تخطي الآن</button><a class="skip" style="text-align:center" href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a></div></div>`;
   $("#reg").classList.add("show");
 }
@@ -629,7 +629,8 @@ function showAnn(){const b=$("#annbar");b.textContent=ANN;b.style.display=ANN?"b
 async function loadCatalog(){const r=await api("catalog");if(r.ok){ANN=r.ann||"";showAnn();}if(r.ok&&Array.isArray(r.items)&&r.items.length){buildCatalog(r.items);grid();count();}}
 async function refreshStore(){await loadCatalog();const r=await api("me");if(r.ok)setSession(r);}
 
-const shopUrl=p=>"/api/admin/shop/"+p+"?t="+encodeURIComponent(tok);
+// صور المحلات تُجلب بترويسة Authorization بدل وضع رمز الجلسة في الرابط
+new MutationObserver(()=>document.querySelectorAll("a[data-shop]").forEach(async a=>{const p=a.dataset.shop;a.removeAttribute("data-shop");try{const r=await fetch("/api/admin/shop/"+p,{headers:{Authorization:"Bearer "+tok}});if(!r.ok)return;a.href=URL.createObjectURL(await r.blob());a.querySelector("img").src=a.href;}catch(e){}})).observe(document.documentElement,{childList:true,subtree:true});
 const locOf=u=>u.loc?`<a href="${esc(u.loc)}" target="_blank" rel="noopener">🗺️ فتح الموقع</a>`:"";
 function admRows(){
   const q=adm.q.toLowerCase();
@@ -690,6 +691,8 @@ function admHome(){
   <button class="main alt" data-aly>🎁 بطاقة الولاء</button>
   <button class="main alt" data-aann>📢 شريط الإعلان</button>
   <button class="main alt" data-ncsrch>🔎 سجل البحث</button>
+<button class="main alt" data-nctries>🔑 محاولات الرمز</button>
+<button class="main alt" data-ncresets>🔁 استعادة الرمز</button>
   <button class="main alt" data-ncasup>💬 الدعم الفني${supN?" ("+supN+" جديد)":""}</button>
   <button class="main alt" data-aprod>📦 المنتجات (${adm.items.length})</button>
   <button class="main alt" data-abatch>🗂️ القوائم المضافة</button>
@@ -709,7 +712,7 @@ async function admOpen(){
   adm.q="";admHome();
 }
 function uCard(u,mode){
-  const img=u.shop?`<a href="${shopUrl(u.phone)}" target="_blank" rel="noopener"><img class="shopimg" style="width:56px;height:56px" src="${shopUrl(u.phone)}" alt=""></a>`:"";
+  const img=u.shop?`<a data-shop="${esc(u.phone)}" target="_blank" rel="noopener"><img class="shopimg" style="width:56px;height:56px" alt=""></a>`:"";
   const btns=mode==="pending"?`<div class="btns"><button class="main" data-aok="${esc(u.phone)}">✅ موافقة</button><button class="main alt" style="margin-top:0;color:#dc2626;border-color:#dc2626" data-ano="${esc(u.phone)}">❌ رفض</button></div>`
    :`<div class="btns"><button class="main alt" style="margin-top:0;color:#dc2626;border-color:#dc2626" data-arem="${esc(u.phone)}">🗑️ إزالة المشترك</button></div>`;
   return `<div class="ucard"><div class="urow">${img}<div style="flex:1;min-width:0"><span class="nc-dot ${online(u.seen)?"on":""}"></span>👤 <b>${esc(u.name)}</b>${u.sname?" · 🏪 "+esc(u.sname):""}${u.status==="rejected"?' <span class="tag new">مرفوض</span>':""}<br><small style="color:var(--mute)">${seenTxt(u.seen)}</small><br>📞 <a href="tel:${esc(u.phone)}">${esc(u.phone)}</a><br>📍 ${esc(u.city)}${u.area?" - "+esc(u.area):""}${u.lm?" — "+esc(u.lm):""}<br>${locOf(u)}</div></div>${btns}</div>`;
@@ -1158,6 +1161,28 @@ document.addEventListener("click",async e=>{
 
 let srT=null;const logged=new Set();
 document.addEventListener("input",e=>{if(e.target.id!=="q")return;clearTimeout(srT);const v=e.target.value.trim();if(v.length<2||!tok||!prof||isAdmin)return;srT=setTimeout(()=>{if(logged.has(v))return;logged.add(v);api("searchlog",{q:v});},3000);});
+function forgotOpen(phone){
+const box=$("#reg .mb");if(!box)return;
+box.innerHTML=`<div class="f">${phone?`<input id="fc" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="الكود (6 أرقام)"><input id="fn" type="password" maxlength="12" autocomplete="new-password" placeholder="كلمة المرور الجديدة (6-12 إنجليزي)">`:`<input id="fp" type="tel" inputmode="tel" placeholder="رقم الهاتف">`}</div>${phone?`<p style="font-size:13px;margin:6px 0">إذا كان الرقم مسجلاً، يرسل لك المتجر الكود على واتساب. الكود صالح ساعة.</p>`:""}<div class="err" id="aerr"></div><button class="main" id="fgo">${phone?"تأكيد وحفظ":"اطلب الكود"}</button>${phone?"":`<button class="skip" id="fhave">عندي كود</button>`}<button class="skip" data-tab="login">رجوع للدخول</button>`;
+const num=()=>{const p=phone||normPhone($("#fp").value);if(/^07\d{9}$/.test(p))return p;$("#aerr").textContent="اكتب رقم هاتف صحيح";return null;};
+if(!phone)$("#fhave").onclick=()=>{const p=num();if(p)forgotOpen(p);};
+$("#fgo").onclick=async e=>{const t=e.currentTarget,p=num();if(!p)return;t.disabled=true;
+const r=phone?await api("reset",{phone:p,code:$("#fc").value,pin:toLatin($("#fn").value.trim())}):await api("forgot",{phone:p});
+if(!r.ok){t.disabled=false;$("#aerr").textContent=r.error||"تعذّر الإرسال";return;}
+if(phone){authOpen("login");$("#lp").value=p;toast("تم تغيير كلمة المرور، سجّل الدخول");}else forgotOpen(p);};
+}
+async function admResets(){
+$("#panel").innerHTML=`<div class="ph">🔁 استعادة الرمز<button class="x" data-close>×</button></div><div class="pb"><div class="empty">جاري التحميل…</div></div>`;
+const r=await api("admin/resets");
+$("#panel .pb").innerHTML=`<button class="main alt" data-ahome style="margin:0 0 10px">رجوع</button>`+(!r.ok?`<div class="empty">${esc(r.error||"تعذّر التحميل")}</div>`:r.list.length?r.list.map(x=>`<div class="ucard"><b>${esc(x.name)}</b><br><span dir="ltr">${esc(x.phone)}</span><br>الكود: <b dir="ltr">${esc(x.code)}</b><a class="main wa" style="display:block;text-align:center" target="_blank" rel="noopener" href="https://wa.me/964${esc(x.phone.slice(1))}?text=${encodeURIComponent("كود استعادة كلمة المرور في NC Store: "+x.code+"\nصالح لمدة ساعة. لا تعطه لأحد.")}">إرسال عبر واتساب</a></div>`).join(""):`<div class="empty">لا توجد طلبات</div>`);
+}
+document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;if(t.dataset.forgot!==undefined)forgotOpen();if(t.dataset.ncresets!==undefined)admResets();});
+async function admTries(){
+$("#panel").innerHTML=`<div class="ph">🔑 محاولات الرمز<button class="x" data-close>×</button></div><div class="pb"><div class="empty">جاري التحميل…</div></div>`;
+const r=await api("admin/tries");
+$("#panel .pb").innerHTML=`<button class="main alt" data-ahome style="margin:0 0 10px">رجوع</button>`+(!r.ok?`<div class="empty">${esc(r.error||"تعذّر التحميل")}</div>`:r.list.length?r.list.map(x=>`<div class="ucard"><b>${esc(x.name||"رقم غير مسجّل")}</b><br><a href="tel:${esc(x.phone)}" dir="ltr">${esc(x.phone)}</a><br><small>${x.n} محاولات خاطئة، آخرها ${new Date(x.at).toLocaleString("ar-IQ")}</small></div>`).join(""):`<div class="empty">لا توجد محاولات خاطئة</div>`);
+}
+document.addEventListener("click",e=>{const t=e.target.closest("button");if(t&&t.dataset.nctries!==undefined)admTries();});
 async function admSearches(){
   $("#panel").innerHTML=`<div class="ph">🔎 سجل البحث<button class="x" data-close>×</button></div><div class="pb"><div class="empty">جاري التحميل…</div></div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
   const r=await api("admin/searches");
