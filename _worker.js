@@ -183,6 +183,21 @@ async function secLog(env, ctx, type, detail, alert) {
     if (alert) await notify(env, "🚨 تنبيه أمني: " + type + "\nIP: " + (detail.ip || "-") + (detail.phone ? "\nالهاتف: " + detail.phone : ""));
   })());
 }
+// ذاكرة مؤقتة داخلية قصيرة للبيانات العامة فقط (الكتالوج والإعلان). لا مستخدمين ولا جلسات ولا كلمات مرور.
+// للقراءة فقط: مسارات التعديل والطلبات تقرأ من KV مباشرة.
+const MEM = new WeakMap();
+async function cached(env, key, load) {
+  let m = MEM.get(env.DB); if (!m) MEM.set(env.DB, m = new Map());
+  const c = m.get(key); if (c && Date.now() - c.at < 30000) return c.v;
+  const v = await load(); m.set(key, { v, at: Date.now() }); return v;
+}
+const forget = (env, key) => { const m = MEM.get(env.DB); if (m) m.delete(key); };
+const readCatalog = env => cached(env, "catalog", () => getCatalog(env));
+// ختم "يوجد جديد للمدير": قراءة واحدة بدل 3 عمليات list في كل فحص
+const bump = async env => { try { await env.DB.put("adm:ver", Date.now() + "-" + rnd(3)); } catch (e) { console.error("bump", String(e)); } };
+const soft = async (p, d) => { try { return await p; } catch (e) { console.error("kv", String(e)); return d; } };
+const seen = new Map(); // حد سجل البحث في الذاكرة بدل كتابة KV
+function memHit(k, limit, ms) { const now = Date.now(); if (seen.size > 5000) seen.clear(); let r = seen.get(k); if (!r || now - r.at > ms) seen.set(k, r = { n: 0, at: now }); return ++r.n > limit; }
 async function getCatalog(env) {
   const raw = await env.DB.get("catalog");
   if (raw) {
@@ -203,7 +218,7 @@ async function getCatalog(env) {
   await env.DB.put("catalog", JSON.stringify(c));
   return c;
 }
-const saveCatalog = (env, c) => env.DB.put("catalog", JSON.stringify(c));
+const saveCatalog = async (env, c) => { await env.DB.put("catalog", JSON.stringify(c)); forget(env, "catalog"); };
 const pricesMap = (items, all) => { const m = {}; for (const x of items) if (all || !x.h) m[x.id] = x.p; return m; };
 async function newSession(env, phone) {
   const token = rnd(32);
@@ -253,10 +268,10 @@ async function lyApply(env, o) {
     await env.DB.put("ly:" + o.phone, JSON.stringify(c));
   }
 }
-const pendingCount = async env => (await env.DB.list({ prefix: "p:" })).keys.length;
-const newOrdersCount = async env => (await env.DB.list({ prefix: "n:" })).keys.length;
+const pendingCount = async env => soft(env.DB.list({ prefix: "p:" }).then(r => r.keys.length), 0);
+const newOrdersCount = async env => soft(env.DB.list({ prefix: "n:" }).then(r => r.keys.length), 0);
 async function session(env, user, phone) {
-  const cat = await getCatalog(env);
+  const cat = await readCatalog(env);
   const admin = phone === ADMIN_PHONE;
   return { token: await newSession(env, phone), profile: profile(user), prices: pricesMap(cat.items, admin), admin, pending: admin ? await pendingCount(env) : 0, orders: admin ? await newOrdersCount(env) : 0 };
 }
@@ -280,10 +295,10 @@ async function handle(request, env, ctx) {
     try {
       if (request.method === "GET") {
         if (route === "catalog") {
-          const cat = await getCatalog(env);
+          const cat = await readCatalog(env);
           const adm0 = request.headers.get("Authorization") ? await auth(request, env) : null;
           const isAdm = !!(adm0 && adm0.admin);
-          return json({ items: cat.items.filter(x => !x.h).map(x => ({ id: x.id, n: x.n, c: x.c, m: x.m || 0, w: x.w || 0, s: typeof x.s === "number" ? (isAdm ? x.s : (x.s <= 0 ? 0 : null)) : null })), ann: (await env.DB.get("ann")) || "" });
+          return json({ items: cat.items.filter(x => !x.h).map(x => ({ id: x.id, n: x.n, c: x.c, m: x.m || 0, w: x.w || 0, s: typeof x.s === "number" ? (isAdm ? x.s : (x.s <= 0 ? 0 : null)) : null })), ann: await cached(env, "ann", async () => (await env.DB.get("ann")) || "") });
         }
         if (route.startsWith("img/")) {
           const id = parseInt(route.slice(4), 10);
@@ -297,10 +312,14 @@ async function handle(request, env, ctx) {
           const ks = (await listAll(env, "sec:")).slice(-100).reverse();
           return json({ events: (await Promise.all(ks.map(k => env.DB.get(k)))).filter(Boolean).map(r => JSON.parse(r)) });
         }
+        if (route === "admin/poll") {
+          if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
+          return json({ v: (await env.DB.get("adm:ver")) || "" });
+        }
         if (route === "me") {
           if (!a) return json({ error: "انتهت الجلسة" }, 401);
-          const cat = await getCatalog(env);
-          return json({ profile: profile(a.user), prices: pricesMap(cat.items, a.admin), admin: a.admin, pending: a.admin ? await pendingCount(env) : 0, orders: a.admin ? await newOrdersCount(env) : 0, sup: a.admin ? (await env.DB.list({ prefix: "sa:" })).keys.length : (await env.DB.get("su:" + a.phone)) ? 1 : 0 });
+          const cat = await readCatalog(env);
+          return json({ profile: profile(a.user), prices: pricesMap(cat.items, a.admin), admin: a.admin, pending: a.admin ? await pendingCount(env) : 0, orders: a.admin ? await newOrdersCount(env) : 0, sup: a.admin ? await soft(env.DB.list({ prefix: "sa:" }).then(r => r.keys.length), 0) : (await env.DB.get("su:" + a.phone)) ? 1 : 0 });
         }
         if (route === "loyalty") {
           if (!a) return json({ error: "انتهت الجلسة" }, 401);
@@ -327,7 +346,7 @@ async function handle(request, env, ctx) {
         if (route === "support") {
           if (!a || a.admin) return json({ error: "غير مصرّح" }, 403);
           const th = JSON.parse((await env.DB.get("sc:" + a.phone)) || "null") || { msgs: [] };
-          await env.DB.delete("su:" + a.phone);
+          if (await env.DB.get("su:" + a.phone)) await soft(env.DB.delete("su:" + a.phone));
           return json({ msgs: th.msgs.slice(-100) });
         }
         if (route === "admin/searches") {
@@ -351,7 +370,7 @@ async function handle(request, env, ctx) {
           if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
           const ph = normPhone(route.slice(14));
           const th = JSON.parse((await env.DB.get("sc:" + ph)) || "null") || { msgs: [] };
-          await env.DB.delete("sa:" + ph);
+          if (await env.DB.get("sa:" + ph)) await soft(env.DB.delete("sa:" + ph));
           return json({ name: th.name || "", msgs: th.msgs.slice(-100) });
         }
         if (route === "admin/batches") {
@@ -456,6 +475,7 @@ async function handle(request, env, ctx) {
           return json(await session(env, user, phone));
         }
         await env.DB.put("p:" + phone, "1");
+        await bump(env);
         bg(ctx, notify(env, `👤 طلب تسجيل جديد (بانتظار موافقتك)\nالاسم: ${name}\nالمحل: ${sname}\nالهاتف: ${phone}\nالمحافظة: ${city}\nالمنطقة: ${area}\nالموقع: ${loc}`));
         return json({ pending: true });
       }
@@ -484,7 +504,7 @@ async function handle(request, env, ctx) {
           else if (fx + 1 === 5) secLog(env, ctx, "login_lockout", { ip, phone }, false);
           return json({ error: "الرقم أو الرمز السري غير صحيح" }, 401);
         }
-        await Promise.all([env.DB.delete(fkx), env.DB.delete(fkp)]);
+        await soft(Promise.all([fx && env.DB.delete(fkx), fp && env.DB.delete(fkp)]));
         if (phone === ADMIN_PHONE) secLog(env, ctx, "admin_login", { ip, phone }, true);
         if (phone !== ADMIN_PHONE && user.status === "pending") return json({ error: "حسابك بانتظار موافقة المتجر. سنتواصل معك قريباً، ثم ادخل بنفس الرقم والرقم السري.", pending: true }, 403);
         if (phone !== ADMIN_PHONE && user.status === "rejected") return json({ error: "تعذّر قبول حسابك. تواصل معنا على واتساب." }, 403);
@@ -744,6 +764,7 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
         const t = safe(String(b.t ?? "").replace(/\s+/g, " "), 200);
         if (t) await env.DB.put("ann", t); else await env.DB.delete("ann");
+        forget(env, "ann");
         return json({ ok: true, ann: t });
       }
 
@@ -783,7 +804,7 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
 
       if (route === "searchlog") {
         if (!a || a.admin) return json({ ok: true });
-        if (await hit(env, "sl:" + a.phone, 60, 3600)) return json({ ok: true });
+        if (memHit("sl:" + a.phone, 60, 3600000)) return json({ ok: true });
         const q = safe(b.q, 60); if (q.length < 2) return json({ ok: true });
         const raw = await env.DB.get("sl:" + a.phone), o = raw ? JSON.parse(raw) : { l: [] };
         if (o.l.length && o.l[0].q.toLowerCase() === q.toLowerCase()) return json({ ok: true });
@@ -796,7 +817,7 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         let sup = 0;
         if (!a.admin) {
           const k = "ls:" + a.phone, prev = parseInt((await env.DB.get(k)) || "0", 10), now = Date.now();
-          if (now - prev > 100000) await env.DB.put(k, String(now), { expirationTtl: 60 * 60 * 24 * 400 });
+          if (now - prev > 600000) await soft(env.DB.put(k, String(now), { expirationTtl: 60 * 60 * 24 * 400 }));
           sup = (await env.DB.get("su:" + a.phone)) ? 1 : 0;
         }
         return json({ ok: true, sup });
@@ -817,6 +838,7 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         const bt = att ? "" : await aiReply(env, th, a);
         if (bt) th.msgs.push({ f: "b", t: bt, at: Date.now() });
         await Promise.all([env.DB.put("sc:" + a.phone, JSON.stringify(th)), env.DB.put("sa:" + a.phone, "1")]);
+        await bump(env);
         return json({ ok: true, msgs: th.msgs.slice(-100) });
       }
       if (route === "admin/aitest") {
@@ -895,6 +917,7 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         if (want.size) await saveCatalog(env, cat);
         await env.DB.put("n:" + okey, "1");
         await env.DB.put("uo:" + a.phone + ":" + okey, "1");
+        await bump(env);
         if (cp) { cp.used = (cp.used || 0) + 1; if (cp.ph) cp.on = 0; // كود المكافأة لمرة واحدة
           await env.DB.put("d:" + cp.code, JSON.stringify(cp)); }
         bg(ctx, notify(env,
@@ -915,7 +938,7 @@ ${disc ? `🏷️ كود الخصم: ${ccode} (${pct}%) = -${fmt(disc)}\n` : ""}
       return json({ error: "غير موجود" }, 404);
     } catch (e) {
       console.error("server", route, String((e && e.stack) || e));
-      if (/limit exceeded/i.test(String(e && e.message))) return json({ error: "انتهى الحد اليومي لقاعدة البيانات (KV)، حاول بعد الساعة 3 فجراً بتوقيت العراق" }, 503);
+      if (/limit exceeded/i.test(String(e && e.message))) return json({ error: "هذه الخدمة متوقفة مؤقتاً بسبب ضغط على المتجر. تصفح المنتجات مستمر، وحاول بعد الساعة 3 فجراً بتوقيت العراق أو راسلنا على واتساب.", quota: true }, 503);
       return json({ error: "خطأ في الخادم: " + String((e && e.message) || e).slice(0, 120) }, 500);
     }
 }

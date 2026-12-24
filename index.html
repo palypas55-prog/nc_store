@@ -472,7 +472,9 @@ const totRows=()=>(disc()?`<div class="tot"><span>خصم ${esc(coupon.code)} (${
 const cpBox=()=>coupon?`<div class="cod" style="margin:8px 0;display:flex;justify-content:space-between;align-items:center">🏷️ كود ${esc(coupon.code)} — خصم ${coupon.pct}%<button class="qbtn" data-cprm>×</button></div>`:`<div style="display:flex;gap:6px;margin:8px 0"><input id="cc" placeholder="كود الخصم" autocapitalize="characters" autocomplete="off" maxlength="20" style="flex:1;border:1px solid var(--line);border-radius:10px;padding:9px;font:inherit;background:var(--bg);color:var(--ink)"><button class="qbtn" data-capply style="width:auto;padding:0 14px">تطبيق</button></div><div class="err" id="cerr"></div>`;
 const total=()=>Object.entries(cart).reduce((s,[id,n])=>s+(PM[id]&&PM[id].p||0)*n,0);
 
-async function api(path,body){
+const flying=new Map(); // يمنع تكرار نفس الطلب (ضغط مزدوج على دخول مثلاً)
+function api(path,body){const k=(!body||path==="login")?path+"|"+tok+"|"+JSON.stringify(body||0):null;if(!k)return apiRaw(path,body);if(!flying.has(k))flying.set(k,apiRaw(path,body).finally(()=>flying.delete(k)));return flying.get(k);}
+async function apiRaw(path,body){
   try{
     const r=await fetch("/api/"+path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json",...(tok?{Authorization:"Bearer "+tok}:{})},body:body?JSON.stringify(body):undefined});
     let j;try{j=await r.json()}catch(e){j={error:"الخادم غير مفعّل ("+r.status+")، تأكد من رفع ملف _worker.js وربط DB"}}
@@ -619,7 +621,8 @@ function ringStart(msg){
   const once=()=>{if(Date.now()>=ringEnd){ringStop(true);return;}tone(880,.25);setTimeout(()=>tone(1175,.25),300);try{navigator.vibrate&&navigator.vibrate([250,100,250]);}catch(e){}};
   once();ringT=setInterval(once,1000);
 }
-function startPoll(){if(pollT||!isAdmin)return;pollT=setInterval(async()=>{if(!tok||!isAdmin)return;const r=await api("me");if(!r.ok)return;const no=r.orders||0,pe=r.pending||0;if(no>ordersN)ringStart("🛒 وصلك طلب جديد!");else if(pe>pendingN)ringStart("👤 طلب تسجيل جديد بانتظار موافقتك");const su=r.sup||0;if(su>supN&&no<=ordersN&&pe<=pendingN)ringStart("💬 رسالة دعم فني جديدة");supN=su;ordersN=no;pendingN=pe;badge();},10000);}
+let admV=null,admMore=0,admAt=Date.now();
+function startPoll(){if(pollT||!isAdmin)return;pollT=setInterval(async()=>{if(!tok||!isAdmin)return;const p=await api("admin/poll");if(!p.ok)return;if(p.v!==admV){admV=p.v;admMore=3;}if(!admMore&&Date.now()-admAt<900000)return;if(admMore)admMore--;admAt=Date.now();const r=await api("me");if(!r.ok)return;const no=r.orders||0,pe=r.pending||0;if(no>ordersN)ringStart("🛒 وصلك طلب جديد!");else if(pe>pendingN)ringStart("👤 طلب تسجيل جديد بانتظار موافقتك");const su=r.sup||0;if(su>supN&&no<=ordersN&&pe<=pendingN)ringStart("💬 رسالة دعم فني جديدة");supN=su;ordersN=no;pendingN=pe;badge();},30000);}
 var supN=0;function badge(){const n=pendingN+ordersN+supN;$("#adm").textContent=n?"⚙️ "+n:"⚙️";}
 let ANN="";
 function showAnn(){const b=$("#annbar");b.textContent=ANN;b.style.display=ANN?"block":"none";}
@@ -1013,7 +1016,7 @@ chips();grid();count();
 
 var pingT=null;
 const online=t=>t&&Date.now()-t<240000;
-function seenTxt(t){if(!t)return "لم يفتح الموقع بعد";const d=Date.now()-t;if(d<240000)return "🟢 متصل الآن";const m=Math.round(d/60000),h=Math.round(m/60),dy=Math.floor(h/24);let ago;if(m<60)ago=m+" دقيقة";else if(h<24)ago=h+" ساعة";else if(dy<7)ago=dy+(dy<=10?" أيام":" يوم");else if(dy<30){const w=Math.floor(dy/7);ago=w===1?"أسبوع":w===2?"أسبوعين":w+" أسابيع";}else{const mo=Math.floor(dy/30);ago=mo===1?"شهر":mo===2?"شهرين":mo<=10?mo+" أشهر":mo+" شهر";}const dt=new Date(t);return "آخر ظهور: قبل "+ago+" ("+dt.toLocaleDateString("ar")+" "+dt.toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"})+")";}
+function seenTxt(t){if(!t)return "لم يفتح الموقع بعد";const d=Date.now()-t;if(d<720000)return "🟢 متصل الآن";const m=Math.round(d/60000),h=Math.round(m/60),dy=Math.floor(h/24);let ago;if(m<60)ago=m+" دقيقة";else if(h<24)ago=h+" ساعة";else if(dy<7)ago=dy+(dy<=10?" أيام":" يوم");else if(dy<30){const w=Math.floor(dy/7);ago=w===1?"أسبوع":w===2?"أسبوعين":w+" أسابيع";}else{const mo=Math.floor(dy/30);ago=mo===1?"شهر":mo===2?"شهرين":mo<=10?mo+" أشهر":mo+" شهر";}const dt=new Date(t);return "آخر ظهور: قبل "+ago+" ("+dt.toLocaleDateString("ar")+" "+dt.toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"})+")";}
 const hhmm=t=>{try{return new Date(t).toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"})}catch(e){return ""}};
 function supDot(n){const d=$("#navdot");if(d)d.classList.toggle("on",!!n);}
 async function ping(){if(!tok||isAdmin||document.hidden)return;const r=await api("ping",{});if(r.ok)supDot(r.sup);}
@@ -1049,7 +1052,7 @@ function chatDraw(msgs,mine){
   b.scrollTop=b.scrollHeight;
   b.querySelectorAll("[data-scimg]").forEach(i=>scBlob(i.dataset.scimg).then(u=>{i.onload=()=>b.scrollTop=b.scrollHeight;i.src=u;}).catch(()=>i.alt="تعذّر تحميل الصورة"));
 }
-function chatPoll(path,mine){clearInterval(chatT);chatT=setInterval(async()=>{if(!$("#supbox")){clearInterval(chatT);chatT=null;return;}const r=await api(path);if(r.ok&&chatKey(r.msgs)!==chatN)chatDraw(r.msgs,mine);},5000);}
+function chatPoll(path,mine){clearInterval(chatT);chatT=setInterval(async()=>{if(!$("#supbox")){clearInterval(chatT);chatT=null;return;}if(document.hidden)return;const r=await api(path);if(r.ok&&chatKey(r.msgs)!==chatN)chatDraw(r.msgs,mine);},8000);}
 function chatShell(title,ph){return `<div class="ph sch"><span class="schi">${AV_H}</span><div class="scht">${title}<small><i></i><span id="scsub">${ph?"محادثة زبون":"نحن هنا لمساعدتك دائماً"}</span></small></div><button class="x" data-close>×</button></div>
 <div class="pb scpb"><div id="supbox"></div><div id="sctyping" hidden><i></i><i></i><i></i></div></div>
 <div id="scst" hidden>${STICKERS.map(x=>`<button type="button" data-scst="${x}">${x}</button>`).join("")}</div>
@@ -1153,8 +1156,8 @@ document.addEventListener("click",async e=>{
   else if(d.ncrefsubs!==undefined){t.disabled=true;const l=await admLoad();if(l.ok)admSubs();}
 });
 
-let srT=null;
-document.addEventListener("input",e=>{if(e.target.id!=="q")return;clearTimeout(srT);const v=e.target.value.trim();if(v.length<2||!tok||!prof||isAdmin)return;srT=setTimeout(()=>api("searchlog",{q:v}),2000);});
+let srT=null;const logged=new Set();
+document.addEventListener("input",e=>{if(e.target.id!=="q")return;clearTimeout(srT);const v=e.target.value.trim();if(v.length<2||!tok||!prof||isAdmin)return;srT=setTimeout(()=>{if(logged.has(v))return;logged.add(v);api("searchlog",{q:v});},3000);});
 async function admSearches(){
   $("#panel").innerHTML=`<div class="ph">🔎 سجل البحث<button class="x" data-close>×</button></div><div class="pb"><div class="empty">جاري التحميل…</div></div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
   const r=await api("admin/searches");
