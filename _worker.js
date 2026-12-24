@@ -78,6 +78,8 @@ async function listAll(env, prefix) {
   return out;
 }
 const nameKey = x => String(x ?? "").replace(/[أإآ]/g, "ا").replace(/\s+/g, "").toLowerCase();
+const getTrash = async env => JSON.parse((await env.DB.get("trash")) || "[]");
+const batchItem = (x, act) => ({ id: x.id, n: x.n, p: x.p, s: x.s ?? null, act });
 const normCode = x => String(x ?? "").replace(/[^\p{L}\p{N}_-]/gu, "").toUpperCase().slice(0, 20);
 const getCoupon = async (env, code) => { if (code.length < 3) return null; const r = await env.DB.get("d:" + code); return r ? JSON.parse(r) : null; };
 const NEW_ONLY_MSG = "هذا الكود للزبائن الجدد فقط (أول طلب)";
@@ -295,6 +297,11 @@ async function handle(request, env, ctx) {
           await env.DB.delete("sa:" + ph);
           return json({ name: th.name || "", msgs: th.msgs.slice(-100) });
         }
+        if (route === "admin/batches") {
+          const ks = (await listAll(env, "bl:")).slice(-100).reverse();
+          return json({ batches: (await Promise.all(ks.map(k => env.DB.get(k)))).filter(Boolean).map(r => JSON.parse(r)) });
+        }
+        if (route === "admin/trash") return json({ items: await getTrash(env) });
         if (route === "admin/list") {
           if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
           return json({ items: (await getCatalog(env)).items });
@@ -421,10 +428,13 @@ async function handle(request, env, ctx) {
         const cat = await getCatalog(env);
         if (route === "admin/delete") {
           const id = Number(b.id);
-          const before = cat.items.length;
+          const gone = cat.items.find(x => x.id === id);
+          if (!gone) return json({ error: "المنتج غير موجود" }, 404);
+          // ينتقل إلى المحذوفات وتبقى صورته لحين الحذف النهائي
+          const trash = await getTrash(env);
+          trash.unshift({ ...gone, del: Date.now() });
+          await env.DB.put("trash", JSON.stringify(trash));
           cat.items = cat.items.filter(x => x.id !== id);
-          if (cat.items.length === before) return json({ error: "المنتج غير موجود" }, 404);
-          await env.DB.delete("pi:" + id);
         } else {
           const n = safe(b.n, 120), c = String(b.c ?? ""), p = Math.round(Number(b.p)), h = b.h ? 1 : 0, w = Math.max(0, Math.min(3650, Math.round(Number(b.w) || 0)));
           if (n.length < 2) return json({ error: "اكتب اسم المنتج" }, 400);
@@ -442,6 +452,11 @@ async function handle(request, env, ctx) {
             tgt = { id: cat.next, n, c, p, h, w }; if (stk !== null) tgt.s = stk;
             cat.items.push(tgt);
             cat.next += 1;
+            // المواد المضافة يدوياً تنجمع بقائمة واحدة لكل يوم (بتوقيت بغداد)
+            const day = new Date(Date.now() + 3 * 3600000).setUTCHours(0, 0, 0, 0) - 3 * 3600000, key = "bl:" + day + "-m";
+            const rec = JSON.parse((await env.DB.get(key)) || "null") || { src: "manual", items: [] };
+            rec.at = Date.now(); rec.items.push(batchItem(tgt, "added"));
+            await env.DB.put(key, JSON.stringify(rec));
           }
           if (b.img) { await env.DB.put("pi:" + tgt.id, b.img); tgt.m = Date.now(); }
           else if (b.img === "") { await env.DB.delete("pi:" + tgt.id); delete tgt.m; }
@@ -516,6 +531,21 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         return json({ items, engine });
       }
 
+      if (route === "admin/trash") {
+        const trash = await getTrash(env), cat = await getCatalog(env);
+        const ids = new Set((Array.isArray(b.ids) ? b.ids : []).map(Number));
+        const picked = trash.filter(x => b.all === true || ids.has(x.id));
+        if (!["restore", "purge"].includes(b.action) || !picked.length) return json({ error: "طلب غير صحيح" }, 400);
+        if (b.action === "restore") {
+          for (const { del, ...it } of picked) if (!cat.items.some(x => x.id === it.id)) cat.items.push(it);
+          cat.items.sort((x, y) => x.id - y.id);
+          await saveCatalog(env, cat);
+        } else await Promise.all(picked.map(x => env.DB.delete("pi:" + x.id)));
+        const gone = new Set(picked.map(x => x.id)), left = trash.filter(x => !gone.has(x.id));
+        await env.DB.put("trash", JSON.stringify(left));
+        return json({ items: left, catalog: cat.items });
+      }
+
       if (route === "admin/stockall") {
         if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
         const v = Math.floor(Number(b.s));
@@ -528,9 +558,10 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
 
       if (route === "admin/bulkadd") {
         if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
-        const list = (Array.isArray(b.items) ? b.items : []).slice(0, 300);
+        const list = (Array.isArray(b.items) ? b.items : []).slice(0, 3000);
         const cat = await getCatalog(env);
         let added = 0, updated = 0, skipped = 0;
+        const done = [];
         const byName = new Map(cat.items.map(x => [nameKey(x.n), x]));
         for (const x of list) {
           const n = safe(x.n, 120), c = String(x.c ?? ""), p = Math.round(Number(x.p));
@@ -539,13 +570,15 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
           const old = byName.get(nameKey(n));
           if (old) {
             // المكرر: استبدال السعر والعدد فقط إذا طلب المدير، وإلا يتم تخطيه
-            if (x.rep) { old.p = p; if (s !== null) old.s = s; updated++; } else skipped++;
+            if (x.rep) { old.p = p; if (s !== null) old.s = s; updated++; done.push(batchItem(old, "updated")); } else skipped++;
             continue;
           }
-          const it2 = { id: cat.next, n, c, p, h: 0 }; if (s !== null) it2.s = s; cat.items.push(it2); byName.set(nameKey(n), it2); cat.next += 1; added++;
+          const it2 = { id: cat.next, n, c, p, h: 0 }; if (s !== null) it2.s = s; cat.items.push(it2); byName.set(nameKey(n), it2); cat.next += 1; added++; done.push(batchItem(it2, "added"));
         }
         if (!added && !updated && !skipped) return json({ error: "لا توجد مواد صالحة للإضافة" }, 400);
         await saveCatalog(env, cat);
+        // كل قائمة تنحفظ بسجل مستقل
+        if (done.length) await env.DB.put("bl:" + Date.now() + "-" + rnd(3), JSON.stringify({ at: Date.now(), src: "list", items: done }));
         return json({ items: cat.items, added, updated, skipped });
       }
 

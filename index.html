@@ -614,8 +614,33 @@ async function admCoupons(msg){
 }
 function admList(){
   $("#panel").innerHTML=`<div class="ph">المنتجات (${adm.items.length})<button class="x" data-close>×</button></div>
-  <div class="pb"><button class="main" data-anew style="margin-bottom:8px">➕ إضافة منتج</button><button class="main alt" data-ascan style="margin-top:0;margin-bottom:8px">📷 إضافة من صورة قائمة</button><button class="main alt" data-astockall style="margin-top:0;margin-bottom:8px">📦 ضبط عدد كل المنتجات</button><div class="f" style="margin-bottom:6px"><input id="aq" placeholder="ابحث في المنتجات" value="${esc(adm.q)}"></div><div id="alist">${admRows()}</div></div>
+  <div class="pb"><button class="main" data-anew style="margin-bottom:8px">➕ إضافة منتج</button><button class="main alt" data-ascan style="margin-top:0;margin-bottom:8px">📷 إضافة من صورة قائمة</button><button class="main alt" data-astockall style="margin-top:0;margin-bottom:8px">📦 ضبط عدد كل المنتجات</button><button class="main alt" data-abatch style="margin-top:0;margin-bottom:8px">🗂️ القوائم المضافة</button><button class="main alt" data-atrash style="margin-top:0;margin-bottom:8px">🗑️ المحذوفات</button><div class="f" style="margin-bottom:6px"><input id="aq" placeholder="ابحث في المنتجات" value="${esc(adm.q)}"></div><div id="alist">${admRows()}</div></div>
   <div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
+}
+async function admBatches(){
+  $("#panel").innerHTML=`<div class="ph">🗂️ القوائم المضافة<button class="x" data-close>×</button></div><div class="pb"><div class="empty">جاري التحميل…</div></div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
+  const r=await api("admin/batches");
+  if(!r.ok){$("#panel .pb").innerHTML=`<div class="empty">${esc(r.error||"تعذّر التحميل")}</div>`;return;}
+  const tz="Asia/Baghdad",ids=new Set(adm.items.map(x=>x.id));
+  $("#panel .pb").innerHTML=r.batches.map(b=>{
+    const d=new Date(b.at);
+    return `<details class="ucard"><summary style="cursor:pointer"><b>${esc(d.toLocaleDateString("ar-IQ",{timeZone:tz,weekday:"long",day:"numeric",month:"long",year:"numeric"}))}</b><br><small style="color:var(--mute)">${b.src==="manual"?"إضافة يدوية":"قائمة من صور · "+esc(d.toLocaleTimeString("ar-IQ",{timeZone:tz,hour:"2-digit",minute:"2-digit"}))} · ${b.items.length} مادة</small></summary>${b.items.map((x,i)=>`<div class="row"><div class="i">${i+1}. ${esc(x.n)}<small>${fmt(x.p)}${x.s!=null?" · العدد "+x.s:""}${x.act==="updated"?" · استبدال":""}${ids.has(x.id)?"":" · محذوف"}</small></div></div>`).join("")}</details>`;
+  }).join("")||'<div class="empty">ما أكو قوائم بعد</div>';
+}
+function trashDraw(items){
+  const rows=items.map(x=>`<div class="row"><label style="display:flex;gap:10px;align-items:center;flex:1;min-width:0"><input type="checkbox" class="trck" value="${x.id}" style="width:22px;height:22px;flex:none"><span class="i">${esc(x.n)}<small>${fmt(x.p)} · حُذف ${esc(new Date(x.del).toLocaleDateString("ar-IQ",{timeZone:"Asia/Baghdad"}))}</small></span></label><button class="qbtn" data-trone="${x.id}">↩️ استرجاع</button></div>`).join("")||'<div class="empty">المحذوفات فارغة</div>';
+  $("#panel").innerHTML=`<div class="ph">🗑️ المحذوفات (${items.length})<button class="x" data-close>×</button></div><div class="pb">${rows}<div class="err" id="aer"></div></div>
+  <div class="pf">${items.length?`<div style="display:flex;gap:8px"><button class="main" data-trsel="restore">↩️ استرجاع المحدد</button><button class="main alt" data-trsel="purge" style="margin:0;color:#dc2626;border-color:#dc2626">حذف المحدد</button></div><button class="main alt" data-trall style="color:#dc2626;border-color:#dc2626">حذف الكل</button>`:""}<button class="skip" data-ahome style="margin:10px auto 0">رجوع للوحة التحكم</button></div>`;
+}
+async function admTrash(){
+  const r=await api("admin/trash");
+  if(!r.ok){alert(r.error||"تعذّر التحميل");return;}
+  trashDraw(r.items);
+}
+async function trashDo(t,action,body){
+  t.disabled=true;const r=await api("admin/trash",{action,...body});
+  if(!r.ok){t.disabled=false;$("#aer").textContent=r.error||"فشل الإجراء";return;}
+  adm.items=r.catalog;trashDraw(r.items);refreshStore();
 }
 function admHome(){
   const ap=adm.users.filter(u=>u.status==="approved").length,pn=adm.users.filter(u=>u.status==="pending").length;
@@ -629,7 +654,9 @@ function admHome(){
   <button class="main alt" data-aann>📢 شريط الإعلان</button>
   <button class="main alt" data-ncsrch>🔎 سجل البحث</button>
   <button class="main alt" data-ncasup>💬 الدعم الفني${supN?" ("+supN+" جديد)":""}</button>
-  <button class="main alt" data-aprod>📦 المنتجات (${adm.items.length})</button></div>`;
+  <button class="main alt" data-aprod>📦 المنتجات (${adm.items.length})</button>
+  <button class="main alt" data-abatch>🗂️ القوائم المضافة</button>
+  <button class="main alt" data-atrash>🗑️ المحذوفات</button></div>`;
 }
 async function admLoad(){
   const [u,o,l]=await Promise.all([api("admin/users"),api("admin/orders"),api("admin/list")]);
@@ -854,6 +881,16 @@ document.addEventListener("click",e=>{
   else if(d.asadd!==undefined)admScanAdd(t);
   else if(d.asrm!==undefined){adm.scan=admScanRead();adm.scan.splice(+d.asrm,1);admScanReview();}
   else if(d.asdup!==undefined){adm.scan=admScanRead();adm.scan.forEach(x=>x.rep=!!d.asdup);admScanReview();}
+  else if(d.abatch!==undefined)admBatches();
+  else if(d.atrash!==undefined)admTrash();
+  else if(d.trone!==undefined)trashDo(t,"restore",{ids:[+d.trone]});
+  else if(d.trsel!==undefined){
+    const ids=[...document.querySelectorAll("#panel .trck:checked")].map(c=>+c.value);
+    if(!ids.length){$("#aer").textContent="حدد مادة أولاً";return;}
+    if(d.trsel==="purge"&&!confirm("حذف "+ids.length+" مادة نهائياً؟ ما ترجع بعدها"))return;
+    trashDo(t,d.trsel,{ids});
+  }
+  else if(d.trall!==undefined){if(confirm("حذف كل المحذوفات نهائياً؟ ما ترجع بعدها"))trashDo(t,"purge",{all:true});}
   else if(d.ahome!==undefined)admHome();
   else if(d.acp!==undefined)admCoupons();
   else if(d.cpgen!==undefined)$("#cpc").value="NC"+Math.random().toString(36).slice(2,7).toUpperCase();
