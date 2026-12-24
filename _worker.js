@@ -211,6 +211,36 @@ async function auth(request, env, tokOverride) {
   if (phone !== ADMIN_PHONE && user.status && user.status !== "approved") return null;
   return { phone, user, admin: phone === ADMIN_PHONE };
 }
+// بطاقة الولاء: الإعدادات في "lycfg" وأختام كل زبون في "ly:<phone>"
+const lyCfg = async env => ({ on: 0, goal: 8, pct: 10, min: 0, ...JSON.parse((await env.DB.get("lycfg")) || "{}") });
+const lyGet = async (env, phone) => ({ stamps: 0, codes: [], ...JSON.parse((await env.DB.get("ly:" + phone)) || "{}") });
+// يُستدعى عند تغيير حالة الطلب. يعدّل o (الطلب) ولا يحفظه.
+async function lyApply(env, o) {
+  if (o.st === "done" && !o.ly) {
+    const cfg = await lyCfg(env);
+    if (!cfg.on || (o.total || 0) < cfg.min) return;
+    const c = await lyGet(env, o.phone);
+    o.ly = { code: "" };
+    if (++c.stamps >= cfg.goal) {
+      const code = "LY" + [...crypto.getRandomValues(new Uint8Array(5))].map(x => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[x % 31]).join("");
+      await env.DB.put("d:" + code, JSON.stringify({ code, pct: cfg.pct, on: 1, nw: 0, used: 0, created: Date.now(), ph: o.phone }));
+      o.ly = { code, goal: cfg.goal };
+      c.stamps = 0; c.codes = [...c.codes, code].slice(-20);
+    }
+    await env.DB.put("ly:" + o.phone, JSON.stringify(c));
+  } else if (o.st !== "done" && o.ly) {
+    const c = await lyGet(env, o.phone);
+    if (o.ly.code) {
+      const d = await getCoupon(env, o.ly.code);
+      if (d && d.used) return; // المكافأة استُعملت: يبقى الختم محسوباً
+      await env.DB.delete("d:" + o.ly.code);
+      c.codes = c.codes.filter(x => x !== o.ly.code);
+      c.stamps += o.ly.goal - 1;
+    } else c.stamps = Math.max(0, c.stamps - 1);
+    delete o.ly;
+    await env.DB.put("ly:" + o.phone, JSON.stringify(c));
+  }
+}
 const pendingCount = async env => (await env.DB.list({ prefix: "p:" })).keys.length;
 const newOrdersCount = async env => (await env.DB.list({ prefix: "n:" })).keys.length;
 async function session(env, user, phone) {
@@ -259,6 +289,12 @@ async function handle(request, env, ctx) {
           if (!a) return json({ error: "انتهت الجلسة" }, 401);
           const cat = await getCatalog(env);
           return json({ profile: profile(a.user), prices: pricesMap(cat.items, a.admin), admin: a.admin, pending: a.admin ? await pendingCount(env) : 0, orders: a.admin ? await newOrdersCount(env) : 0, sup: a.admin ? (await env.DB.list({ prefix: "sa:" })).keys.length : (await env.DB.get("su:" + a.phone)) ? 1 : 0 });
+        }
+        if (route === "loyalty") {
+          if (!a) return json({ error: "انتهت الجلسة" }, 401);
+          const cfg = await lyCfg(env), c = await lyGet(env, a.phone);
+          const rewards = (await Promise.all(c.codes.map(x => getCoupon(env, x)))).filter(d => d && d.on).map(d => ({ code: d.code, pct: d.pct }));
+          return json({ ...cfg, stamps: c.stamps, rewards });
         }
         if (route === "myorders") {
           if (!a) return json({ error: "انتهت الجلسة" }, 401);
@@ -648,9 +684,19 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         const fk = "cf:" + a.phone, fails = parseInt((await env.DB.get(fk)) || "0", 10);
         if (fails >= 10) return json({ error: "محاولات كثيرة، حاول بعد 15 دقيقة" }, 429);
         const code = normCode(b.code), d = await getCoupon(env, code);
-        if (!d || !d.on) { await env.DB.put(fk, String(fails + 1), { expirationTtl: 900 }); if (fails + 1 === 10) secLog(env, ctx, "coupon_bruteforce", { ip: ipOf(request), phone: a.phone }, true); return json({ error: "كود الخصم غير صحيح أو غير مفعّل" }, 404); }
+        if (!d || !d.on || (d.ph && d.ph !== a.phone)) { await env.DB.put(fk, String(fails + 1), { expirationTtl: 900 }); if (fails + 1 === 10) secLog(env, ctx, "coupon_bruteforce", { ip: ipOf(request), phone: a.phone }, true); return json({ error: "كود الخصم غير صحيح أو غير مفعّل" }, 404); }
         if (d.nw && !(await isNewCustomer(env, a))) return json({ error: NEW_ONLY_MSG }, 403);
         return json({ code: d.code, pct: d.pct });
+      }
+
+      if (route === "admin/loyalty") {
+        if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
+        const goal = Math.round(Number(b.goal)), pct = Math.round(Number(b.pct)), min = Math.round(Number(b.min) || 0);
+        if (!(goal >= 2 && goal <= 20)) return json({ error: "عدد الأختام من 2 إلى 20" }, 400);
+        if (!(pct >= 1 && pct <= 100)) return json({ error: "نسبة الخصم من 1 إلى 100" }, 400);
+        if (!(min >= 0 && min <= 100000000)) return json({ error: "أقل مبلغ غير صحيح" }, 400);
+        await env.DB.put("lycfg", JSON.stringify({ on: b.on ? 1 : 0, goal, pct, min }));
+        return json({ ok: true });
       }
 
       if (route === "admin/ann") {
@@ -683,6 +729,12 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         const raw = await env.DB.get(k);
         if (!raw) return json({ error: "الطلب غير موجود" }, 404);
         const o = JSON.parse(raw); o.st = st;
+        await lyApply(env, o);
+        if (o.code) {
+          const d = await getCoupon(env, o.code);
+          if (d && d.ph && st === "cancelled" && !o.lyBack) { d.on = 1; d.used = 0; o.lyBack = 1; await env.DB.put("d:" + d.code, JSON.stringify(d)); }
+          else if (d && d.ph && st !== "cancelled" && o.lyBack) { d.on = 0; d.used = 1; delete o.lyBack; await env.DB.put("d:" + d.code, JSON.stringify(d)); }
+        }
         await env.DB.put(k, JSON.stringify(o));
         if (st === "new") await env.DB.put("n:" + k, "1"); else await env.DB.delete("n:" + k);
         return json({ ok: true, news: await newOrdersCount(env) });
@@ -775,7 +827,7 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         let disc = 0, pct = 0, ccode = "", cp = null;
         if (b.code) {
           cp = await getCoupon(env, normCode(b.code));
-          if (!cp || !cp.on) return json({ error: "كود الخصم غير صحيح أو غير مفعّل" }, 400);
+          if (!cp || !cp.on || (cp.ph && cp.ph !== a.phone)) return json({ error: "كود الخصم غير صحيح أو غير مفعّل" }, 400);
           if (cp.nw && !(await isNewCustomer(env, a))) return json({ error: NEW_ONLY_MSG }, 403);
           pct = cp.pct; ccode = cp.code; disc = Math.round(total * pct / 100);
         }
@@ -793,7 +845,8 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         if (want.size) await saveCatalog(env, cat);
         await env.DB.put("n:" + okey, "1");
         await env.DB.put("uo:" + a.phone + ":" + okey, "1");
-        if (cp) { cp.used = (cp.used || 0) + 1; await env.DB.put("d:" + cp.code, JSON.stringify(cp)); }
+        if (cp) { cp.used = (cp.used || 0) + 1; if (cp.ph) cp.on = 0; // كود المكافأة لمرة واحدة
+          await env.DB.put("d:" + cp.code, JSON.stringify(cp)); }
         bg(ctx, notify(env,
 `🛒 طلب جديد #${no}
 

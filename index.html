@@ -527,7 +527,25 @@ function doneOk(no,wa){
   $("#panel").innerHTML=`<div class="ph">تم استلام طلبك<button class="x" data-close>×</button></div><div class="done"><div class="big">✅</div><h3>رقم طلبك #${esc(no)}</h3><p>تم الطلب بنجاح، لا تحتاج لإرسال أي رسالة. سنتصل بك قريباً لتأكيد التوصيل. شكراً لك!</p>${wa?`<p>للتأكيد السريع أرسل طلبك أيضاً عبر واتساب:</p><a class="main wa" href="${wa}" target="_blank" rel="noopener">إرسال عبر واتساب</a>`:""}</div>`;
 }
 function acctView(){
-  $("#panel").innerHTML=`<div class="ph">حسابي<button class="x" data-close>×</button></div><div class="pb"><div class="cod" style="margin-top:0">👤 ${esc(prof.nm)}<br>📞 ${esc(prof.ph)}</div><a class="main alt" style="display:block;text-align:center;text-decoration:none" href="privacy.html" target="_blank" rel="noopener">🔒 سياسة الخصوصية</a></div><div class="pf"><button class="main alt" data-logout style="margin:0">تسجيل الخروج</button></div>`;
+  $("#panel").innerHTML=`<div class="ph">حسابي<button class="x" data-close>×</button></div><div class="pb"><div class="cod" style="margin-top:0">👤 ${esc(prof.nm)}<br>📞 ${esc(prof.ph)}</div><div id="lybox"></div><a class="main alt" style="display:block;text-align:center;text-decoration:none" href="privacy.html" target="_blank" rel="noopener">🔒 سياسة الخصوصية</a></div><div class="pf"><button class="main alt" data-logout style="margin:0">تسجيل الخروج</button></div>`;
+  lyLoad();
+}
+async function lyLoad(){
+  const r=await api("loyalty"),box=$("#lybox");
+  if(!box||!r.ok||(!r.on&&!r.rewards.length))return;
+  const dots=Array.from({length:r.goal},(_,i)=>`<span style="width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;${i<r.stamps?"background:#0d6b66;color:#fff":"border:2px dashed var(--line);color:var(--mute)"}">${i<r.stamps?"✓":i+1}</span>`).join("");
+  box.innerHTML=(r.on?`<div class="ucard"><b>🎁 بطاقة الولاء</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0">${dots}</div><small style="color:var(--mute)">باقي ${Math.max(1,r.goal-r.stamps)} طلب وتحصل خصم ${r.pct}%. الختم ينحسب بعد تسليم الطلب${r.min?" (أقل مبلغ "+fmt(r.min)+")":""}.</small></div>`:"")+r.rewards.map(w=>`<div class="ucard">🏷️ مكافأتك: خصم <b>${w.pct}%</b><br>الكود: <b style="letter-spacing:1px">${esc(w.code)}</b><br><small style="color:var(--mute)">اكتبه بالسلة، يُستعمل مرة واحدة.</small></div>`).join("");
+}
+async function admLoyalty(){
+  const r=await api("loyalty");
+  if(!r.ok){alert(r.error||"تعذّر التحميل");return;}
+  const f=(id,label,v)=>`<label style="font-size:13.5px">${label}<input id="${id}" type="number" inputmode="numeric" value="${v}"></label>`;
+  $("#panel").innerHTML=`<div class="ph">بطاقة الولاء<button class="x" data-close>×</button></div><div class="pb"><div class="f"><label style="font-size:14px"><input id="lyon" type="checkbox" ${r.on?"checked":""}> تشغيل البطاقة</label>${f("lyg","عدد الأختام المطلوبة",r.goal)}${f("lyp","نسبة خصم المكافأة %",r.pct)}${f("lym","أقل مبلغ للطلب حتى ينحسب ختم (0 = أي مبلغ)",r.min)}</div><div class="err" id="aer"></div><button class="main" data-alysave>حفظ</button></div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
+}
+async function admLoyaltySave(t){
+  t.disabled=true;const r=await api("admin/loyalty",{on:$("#lyon").checked,goal:+$("#lyg").value,pct:+$("#lyp").value,min:+$("#lym").value});t.disabled=false;
+  $("#aer").textContent=r.ok?"":r.error||"فشل الحفظ";
+  if(r.ok){t.textContent="✅ تم الحفظ";setTimeout(()=>{t.textContent="حفظ";},1200);}
 }
 const open=()=>{cartView();$("#ov").classList.add("show")};
 const close=()=>$("#ov").classList.remove("show");
@@ -651,6 +669,7 @@ function admHome(){
   <button class="main alt" data-amap>🗺️ خريطة المشتركين</button>
   <button class="main alt" data-aord>🧾 الطلبات${adm.news?" ("+adm.news+" جديد)":""}</button>
   <button class="main alt" data-acp>🏷️ أكواد الخصم</button>
+  <button class="main alt" data-aly>🎁 بطاقة الولاء</button>
   <button class="main alt" data-aann>📢 شريط الإعلان</button>
   <button class="main alt" data-ncsrch>🔎 سجل البحث</button>
   <button class="main alt" data-ncasup>💬 الدعم الفني${supN?" ("+supN+" جديد)":""}</button>
@@ -910,6 +929,8 @@ document.addEventListener("click",e=>{
   else if(d.cprm!==undefined){coupon=null;cartView();}
   else if(d.aprod!==undefined)admList();
   else if(d.aann!==undefined)admAnn();
+  else if(d.aly!==undefined)admLoyalty();
+  else if(d.alysave!==undefined)admLoyaltySave(t);
   else if(d.aannsave!==undefined)admAnnSave(t);
   else if(d.asubs!==undefined)admSubs();
   else if(d.amap!==undefined)admMap();
