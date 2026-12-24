@@ -534,7 +534,16 @@ async function lyLoad(){
   const r=await api("loyalty"),box=$("#lybox");
   if(!box||!r.ok||(!r.on&&!r.rewards.length))return;
   const dots=Array.from({length:r.goal},(_,i)=>`<span style="width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;${i<r.stamps?"background:#0d6b66;color:#fff":"border:2px dashed var(--line);color:var(--mute)"}">${i<r.stamps?"✓":i+1}</span>`).join("");
-  box.innerHTML=(r.on?`<div class="ucard"><b>🎁 بطاقة الولاء</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0">${dots}</div><small style="color:var(--mute)">باقي ${Math.max(1,r.goal-r.stamps)} طلب وتحصل خصم ${r.pct}%. الختم ينحسب بعد تسليم الطلب${r.min?" (أقل مبلغ "+fmt(r.min)+")":""}.</small></div>`:"")+r.rewards.map(w=>`<div class="ucard">🏷️ مكافأتك: خصم <b>${w.pct}%</b><br>الكود: <b style="letter-spacing:1px">${esc(w.code)}</b><br><small style="color:var(--mute)">اكتبه بالسلة، يُستعمل مرة واحدة.</small></div>`).join("");
+  box.innerHTML=(r.on?`<div class="ucard"><b>🎁 بطاقة الولاء</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0">${dots}</div><small style="color:var(--mute)">باقي ${Math.max(1,r.goal-r.stamps)} طلب وتحصل خصم ${r.pct}%. الختم ينحسب بعد تسليم الطلب${r.min?" (أقل مبلغ "+fmt(r.min)+")":""}.</small></div>`:"")+r.rewards.map(w=>`<button type="button" class="ucard" data-lycopy="${esc(w.code)}" style="display:block;width:100%;text-align:start;font:inherit;color:inherit;cursor:pointer">🏷️ مكافأتك: خصم <b>${w.pct}%</b><br>الكود: <b style="letter-spacing:1px">${esc(w.code)}</b><br><small style="color:var(--mute)"><span class="lyhint">📋 اضغط لنسخ الكود</span> — اكتبه بالسلة، يُستعمل مرة واحدة.</small></button>`).join("");
+}
+async function lyCopy(t){
+  const code=t.dataset.lycopy,h=t.querySelector(".lyhint");let ok=true;
+  try{await navigator.clipboard.writeText(code);}catch(e){
+    const i=document.createElement("textarea");i.value=code;i.readOnly=true;i.style.cssText="position:fixed;opacity:0";document.body.appendChild(i);i.select();i.setSelectionRange(0,code.length);
+    try{ok=document.execCommand("copy");}catch(x){ok=false;}i.remove();
+  }
+  h.textContent=ok?"✅ تم نسخ الكود":"تعذّر النسخ، اكتب الكود يدوياً";
+  setTimeout(()=>{h.textContent="📋 اضغط لنسخ الكود";},2000);
 }
 async function admLoyalty(){
   const r=await api("loyalty");
@@ -930,6 +939,7 @@ document.addEventListener("click",e=>{
   else if(d.aprod!==undefined)admList();
   else if(d.aann!==undefined)admAnn();
   else if(d.aly!==undefined)admLoyalty();
+  else if(d.lycopy!==undefined)lyCopy(t);
   else if(d.alysave!==undefined)admLoyaltySave(t);
   else if(d.aannsave!==undefined)admAnnSave(t);
   else if(d.asubs!==undefined)admSubs();
