@@ -62,6 +62,18 @@ const okImg = (s, max) => {
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(s);
   return !!m && m[2].startsWith(MAGIC[m[1]]);
 };
+// مرفقات الدعم: صور وملفات محددة، حد أقصى ~2MB
+const SUP_EXT = /\.(pdf|zip|rar|docx?|xlsx?|txt)$/i;
+async function supAttach(env, phone, f) {
+  const data = String((f && f.data) || ""), img = okImg(data, 2800000);
+  let name = safe(f && f.name, 80).replace(/["\\\/\r\n]/g, "_");
+  if (!img) {
+    if (!SUP_EXT.test(name) || data.length > 2800000 || !/^data:[^;,]*;base64,[A-Za-z0-9+/=]+$/.test(data)) return null;
+  } else name = name || "صورة.jpg";
+  const id = rnd(8);
+  await env.DB.put("sf:" + phone + ":" + id, JSON.stringify({ name, data }), { expirationTtl: 60 * 60 * 24 * 90 });
+  return { t: (img ? "📷 " : "📎 ") + name, file: { id, name, img: img ? 1 : 0 } };
+}
 function imgResp(d, cache) {
   const m = String(d || "").match(/^data:(image\/[a-z]+);base64,(.*)$/);
   if (!m) return json({ error: "لا توجد صورة" }, 404);
@@ -302,6 +314,15 @@ async function handle(request, env, ctx) {
           const ks = (await listAll(env, pre)).slice(-20).reverse();
           const orders = (await Promise.all(ks.map(async k => { const key = k.slice(pre.length); const r = await env.DB.get(key); if (!r) return null; const o = JSON.parse(r); return { k: key, no: o.no, at: o.at, st: o.st || "new", total: o.total, items: (o.items || []).map(i => ({ id: i.id, n: i.n, q: i.q })), rt: o.rt || {}, note: o.note || "" }; }))).filter(Boolean);
           return json({ orders });
+        }
+        if (route.startsWith("support/file/")) {
+          const [ph, id] = route.slice(13).split("/");
+          if (!a || (!a.admin && a.phone !== ph) || !/^[0-9a-f]{16}$/.test(id || "")) return json({ error: "غير مصرّح" }, 403);
+          const f = JSON.parse((await env.DB.get("sf:" + ph + ":" + id)) || "null");
+          if (!f) return json({ error: "الملف غير موجود" }, 404);
+          const bytes = Uint8Array.from(atob(f.data.slice(f.data.indexOf(",") + 1)), c => c.charCodeAt(0));
+          const type = okImg(f.data, 2800000) ? f.data.slice(5, f.data.indexOf(";")) : "application/octet-stream";
+          return new Response(bytes, { headers: { "Content-Type": type, "Content-Disposition": "attachment; filename*=UTF-8''" + encodeURIComponent(f.name), "Cache-Control": "private, no-store" } });
         }
         if (route === "support") {
           if (!a || a.admin) return json({ error: "غير مصرّح" }, 403);
@@ -763,11 +784,17 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
       if (route === "support/send") {
         if (!a || a.admin) return json({ error: "غير مصرّح" }, 403);
         if (await hit(env, "sup:" + a.phone, 40, 3600)) return json({ error: "رسائل كثيرة، حاول لاحقاً" }, 429);
-        const t = safe(b.t, 600); if (!t) return json({ error: "اكتب رسالتك" }, 400);
+        let att = null;
+        if (b.file) {
+          if (await hit(env, "supf:" + a.phone, 10, 3600)) return json({ error: "ملفات كثيرة، حاول لاحقاً" }, 429);
+          att = await supAttach(env, a.phone, b.file);
+          if (!att) return json({ error: "الملف غير مدعوم أو أكبر من 2 ميغا" }, 400);
+        }
+        const t = att ? att.t : safe(b.t, 600); if (!t) return json({ error: "اكتب رسالتك" }, 400);
         const th = JSON.parse((await env.DB.get("sc:" + a.phone)) || "null") || { msgs: [] };
-        th.name = a.user.name; th.msgs.push({ f: "u", t, at: Date.now() }); th.msgs = th.msgs.slice(-200);
+        th.name = a.user.name; th.msgs.push({ f: "u", t, at: Date.now(), ...(att ? { file: att.file } : {}) }); th.msgs = th.msgs.slice(-200);
         bg(ctx, notify(env, "💬 رسالة دعم فني من " + a.user.name + " (" + a.phone + "):\n" + t));
-        const bt = await aiReply(env, th, a);
+        const bt = att ? "" : await aiReply(env, th, a);
         if (bt) th.msgs.push({ f: "b", t: bt, at: Date.now() });
         await Promise.all([env.DB.put("sc:" + a.phone, JSON.stringify(th)), env.DB.put("sa:" + a.phone, "1")]);
         return json({ ok: true, msgs: th.msgs.slice(-100) });
@@ -781,9 +808,12 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
       }
       if (route === "admin/support/reply") {
         if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
-        const ph = normPhone(b.phone), t = safe(b.t, 600); if (!t) return json({ error: "اكتب الرد" }, 400);
+        const ph = normPhone(b.phone);
         const th = JSON.parse((await env.DB.get("sc:" + ph)) || "null"); if (!th) return json({ error: "المحادثة غير موجودة" }, 404);
-        th.msgs.push({ f: "a", t, at: Date.now() }); th.msgs = th.msgs.slice(-200);
+        const att = b.file ? await supAttach(env, ph, b.file) : null;
+        if (b.file && !att) return json({ error: "الملف غير مدعوم أو أكبر من 2 ميغا" }, 400);
+        const t = att ? att.t : safe(b.t, 600); if (!t) return json({ error: "اكتب الرد" }, 400);
+        th.msgs.push({ f: "a", t, at: Date.now(), ...(att ? { file: att.file } : {}) }); th.msgs = th.msgs.slice(-200);
         await Promise.all([env.DB.put("sc:" + ph, JSON.stringify(th)), env.DB.put("su:" + ph, "1", { expirationTtl: 60 * 60 * 24 * 30 }), env.DB.delete("sa:" + ph)]);
         return json({ ok: true, msgs: th.msgs.slice(-100) });
       }

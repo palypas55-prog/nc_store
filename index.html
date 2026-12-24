@@ -1020,16 +1020,78 @@ function startPing(){if(pingT||!tok)return;ping();pingT=setInterval(ping,120000)
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)ping();});
 
 /* ---- chat ---- */
-let chatT=null,chatN=-1;
-function chatDraw(msgs,mine){const b=$("#supbox");if(!b)return;chatN=msgs.length;b.innerHTML=msgs.map(m=>`<div class="nc-m ${m.f===mine?"me":"ot"}">${m.f==="b"?"<small>🤖 مساعد آلي</small>":""}${esc(m.t)}<small>${hhmm(m.at)}</small></div>`).join("")||'<div class="empty">اكتب رسالتك وراح نرد عليك بأقرب وقت</div>';b.scrollTop=b.scrollHeight;}
-function chatPoll(path,mine){clearInterval(chatT);chatT=setInterval(async()=>{if(!$("#supbox")){clearInterval(chatT);chatT=null;return;}const r=await api(path);if(r.ok&&r.msgs.length!==chatN)chatDraw(r.msgs,mine);},5000);}
-function chatShell(title,back){return `<div class="ph">${title}<button class="x" data-close>×</button></div><div class="pb" style="display:flex;flex-direction:column;padding:10px"><div id="supbox" style="flex:1;overflow:auto;display:flex;flex-direction:column"></div></div><div class="pf" style="display:flex;gap:8px;align-items:flex-end"><textarea id="supin" class="nc-ta" style="min-height:44px;height:44px" placeholder="اكتب رسالتك…" maxlength="600"></textarea><button class="main" data-ncsend="${back||""}" style="margin:0;width:auto;flex:none;padding:12px 18px">إرسال</button></div>`;}
+let chatT=null,chatN="",chatPh="";
+const SVG=(p,v)=>`<svg viewBox="${v||"0 0 24 24"}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const AV_U=SVG('<circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7z" fill="currentColor"/>');
+const AV_H=SVG('<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4" height="6" rx="2"/><rect x="17" y="13" width="4" height="6" rx="2"/><path d="M19 19c0 2-3 2.5-6 2.5"/>');
+const AV_B=`<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4v5" stroke="#12284f" stroke-width="2"/><circle cx="20" cy="4" r="2.5" fill="#12284f"/><rect x="6" y="9" width="28" height="26" rx="12" fill="#fff" stroke="#1d4a8f" stroke-width="1.5"/><rect x="10" y="15" width="20" height="12" rx="6" fill="#0c1c3d"/><circle cx="16" cy="21" r="2.5" fill="#5ee0ff"/><circle cx="24" cy="21" r="2.5" fill="#5ee0ff"/><rect x="2" y="18" width="5" height="10" rx="2.5" fill="#12284f"/><rect x="33" y="18" width="5" height="10" rx="2.5" fill="#12284f"/></svg>`;
+const STICKERS=["👍","👋","🙏","❤️","😂","😍","😊","😢","😡","🤔","👌","🔥","🎉","✅","❌","📱","🔋","🔧","🚚","💰"];
+const isSticker=t=>t.length<=8&&/^(\p{Extended_Pictographic}|\uFE0F|\u200D)+$/u.test(t);
+function chatMsg(m,mine){
+  const me=m.f===mine,who=m.f==="b"?"مساعد NC الذكي":m.f==="a"&&!me?"معاذ – فريق الدعم":"";
+  const body=m.file?(m.file.img?`<img class="scimg" data-scimg="${esc(m.file.id)}" alt="صورة مرفقة">`:`<button type="button" class="scdl" data-scdl="${esc(m.file.id)}" data-scname="${esc(m.file.name)}">📎 ${esc(m.file.name)}</button>`):`<div class="${isSticker(m.t)?"scbig":"sct"}">${esc(m.t)}</div>`;
+  return `<div class="scr ${me?"me":"ot"}"><span class="scav ${m.f}">${m.f==="b"?AV_B:m.f==="a"?AV_H:AV_U}</span><div class="scb">${who?`<b>✔ ${who}</b>`:""}${body}<small>${hhmm(m.at)}${me?" ✓✓":""}</small></div></div>`;
+}
+const fileUrls={};
+async function scBlob(id){
+  if(fileUrls[id])return fileUrls[id];
+  const r=await fetch("/api/support/file/"+chatPh+"/"+id,{headers:{Authorization:"Bearer "+tok}});
+  if(!r.ok)throw 0;
+  return fileUrls[id]=URL.createObjectURL(await r.blob());
+}
+const chatKey=m=>m.length?m.length+":"+m[m.length-1].at:"0";
+function chatDraw(msgs,mine){
+  const b=$("#supbox");if(!b)return;chatN=chatKey(msgs);
+  const last=[...msgs].reverse().find(m=>m.f!=="u"),human=!!last&&last.f==="a";
+  if(mine==="u")$("#scsub").textContent=human?"معاذ – فريق الدعم":"نحن هنا لمساعدتك دائماً";
+  b.innerHTML=(mine==="u"&&!human?'<div class="scinfo">ℹ️ مدير المتجر سيجيب عليك قريباً.</div>':"")+(msgs.map(m=>chatMsg(m,mine)).join("")||'<div class="empty">اكتب رسالتك وراح نرد عليك بأقرب وقت</div>');
+  b.scrollTop=b.scrollHeight;
+  b.querySelectorAll("[data-scimg]").forEach(i=>scBlob(i.dataset.scimg).then(u=>{i.onload=()=>b.scrollTop=b.scrollHeight;i.src=u;}).catch(()=>i.alt="تعذّر تحميل الصورة"));
+}
+function chatPoll(path,mine){clearInterval(chatT);chatT=setInterval(async()=>{if(!$("#supbox")){clearInterval(chatT);chatT=null;return;}const r=await api(path);if(r.ok&&chatKey(r.msgs)!==chatN)chatDraw(r.msgs,mine);},5000);}
+function chatShell(title,ph){return `<div class="ph sch"><span class="schi">${AV_H}</span><div class="scht">${title}<small><i></i><span id="scsub">${ph?"محادثة زبون":"نحن هنا لمساعدتك دائماً"}</span></small></div><button class="x" data-close>×</button></div>
+<div class="pb scpb"><div id="supbox"></div><div id="sctyping" hidden><i></i><i></i><i></i></div></div>
+<div id="scst" hidden>${STICKERS.map(x=>`<button type="button" data-scst="${x}">${x}</button>`).join("")}</div>
+<div class="pf scpf"><div class="scin"><textarea id="supin" rows="1" placeholder="اكتب رسالتك…" maxlength="600"></textarea><button type="button" data-scemoji="${ph}" aria-label="ملصقات">${SVG('<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/>')}</button><button type="button" data-scattach aria-label="إرفاق صورة أو ملف">${SVG('<path d="M21 11l-9 9a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/>')}</button></div><button class="scsend" data-ncsend="${ph}">إرسال ➤</button><input id="scfile" type="file" hidden accept="image/*,.pdf,.zip,.rar,.doc,.docx,.xls,.xlsx,.txt"></div>`;}
 async function supOpen(){
-  $("#panel").innerHTML=chatShell("💬 الدعم الفني","");$("#ov").classList.add("show");
+  chatPh=prof.ph;
+  $("#panel").innerHTML=chatShell("الدعم الفني","");$("#ov").classList.add("show");
   const r=await api("support");
   if(!r.ok){$("#supbox").innerHTML=`<div class="empty">${esc(r.error||"تعذّر التحميل")}</div>`;return;}
   chatDraw(r.msgs,"u");supDot(0);chatPoll("support","u");
 }
+let scBusy=false;
+async function chatPost(body){
+  if(scBusy)return false;scBusy=true;
+  const ph=$("[data-ncsend]").dataset.ncsend,dots=$("#sctyping");dots.hidden=false;
+  const r=ph?await api("admin/support/reply",{phone:ph,...body}):await api("support/send",body);
+  scBusy=false;dots.hidden=true;
+  if(!r.ok){alert(r.error||"تعذّر الإرسال");return false;}
+  chatDraw(r.msgs,ph?"a":"u");return true;
+}
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("button");if(!t)return;const d=t.dataset;
+  if(d.scemoji!==undefined){$("#scst").hidden=!$("#scst").hidden;const b=$("#supbox");b.scrollTop=b.scrollHeight;}
+  else if(d.scst!==undefined){$("#scst").hidden=true;chatPost({t:d.scst});}
+  else if(d.scattach!==undefined){$("#scst").hidden=true;$("#scfile").click();}
+  else if(d.scdl!==undefined){
+    try{const a=document.createElement("a");a.href=await scBlob(d.scdl);a.download=d.scname;document.body.appendChild(a);a.click();a.remove();}
+    catch(x){alert("تعذّر تحميل الملف");}
+  }
+});
+document.addEventListener("change",async e=>{
+  if(e.target.id!=="scfile")return;const f=e.target.files[0];e.target.value="";if(!f)return;
+  let data;
+  try{
+    if(f.type.startsWith("image/"))data=await readImg(f,1400,.8);
+    else{
+      if(f.size>2000000){alert("الملف أكبر من 2 ميغا");return;}
+      data=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f);});
+      if(data.startsWith("data:;"))data="data:application/octet-stream;"+data.slice(6);
+    }
+  }catch(x){alert("تعذّر قراءة الملف");return;}
+  chatPost({file:{name:f.name,data}});
+});
 async function admSupList(){
   clearInterval(chatT);chatT=null;
   $("#panel").innerHTML=`<div class="ph">💬 الدعم الفني<button class="x" data-close>×</button></div><div class="pb"><div class="empty">جاري التحميل…</div></div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
@@ -1040,7 +1102,8 @@ async function admSupList(){
   $("#panel .pb").innerHTML=aiBox+r.threads.map(t=>`<button class="ucard" data-ncth="${esc(t.phone)}" style="width:100%;text-align:right;font:inherit;cursor:pointer"><b>${t.unread?"🔴 ":""}${esc(t.name||t.phone)}</b> · <small>${esc(t.phone)}</small><br><small style="color:var(--mute)">${t.from==="a"?"أنت: ":""}${esc(t.last.slice(0,80))} · ${hhmm(t.at)}</small></button>`).join("")||'<div class="empty">ما أكو محادثات بعد</div>';
 }
 async function admThread(ph){
-  $("#panel").innerHTML=chatShell("💬 "+esc(ph),ph).replace('data-close>×</button>','data-close>×</button>');
+  chatPh=ph;
+  $("#panel").innerHTML=chatShell(esc(ph),ph);
   $("#panel .ph").insertAdjacentHTML("afterbegin",'<button class="x" data-ncasup style="margin-left:8px">‹</button>');
   $("#ov").classList.add("show");
   const r=await api("admin/support/"+encodeURIComponent(ph));
@@ -1049,11 +1112,8 @@ async function admThread(ph){
 }
 async function chatSend(t){
   const ta=$("#supin"),v=ta.value.trim();if(!v)return;t.disabled=true;
-  const ph=t.dataset.ncsend;
-  const r=ph?await api("admin/support/reply",{phone:ph,t:v}):await api("support/send",{t:v});
+  if(await chatPost({t:v}))ta.value="";
   t.disabled=false;
-  if(!r.ok){alert(r.error||"تعذّر الإرسال");return;}
-  ta.value="";chatDraw(r.msgs,ph?"a":"u");
 }
 
 /* ---- my orders + rating ---- */
@@ -1224,6 +1284,38 @@ header .logo img{height:58px}
 #bnav svg{width:28px;height:28px;border-radius:16px}
 #bnav.ncd button.ncpre{color:var(--teal)}
 #bnav.ncd button.ncpre svg{background:#e1f3f0;color:var(--teal)}
+</style>
+<style>
+.ph.sch{gap:10px;justify-content:flex-start;background:linear-gradient(135deg,#0a1a45,#12285a);color:#fff}
+.sch .schi{width:44px;height:44px;flex:none}.sch .schi svg{width:100%;height:100%}
+.sch .scht{flex:1;font-size:19px}.sch small{display:block;font-size:12.5px;font-weight:600;color:#c9d3ee}
+.sch small i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#3fc97a;margin-inline-end:6px}
+.pb.scpb{display:flex;flex-direction:column;padding:10px;background:linear-gradient(160deg,#f6f8ff,#e6edfc)}
+#supbox{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.scinfo{background:#d9e4fb;color:#12285a;border-radius:18px;padding:12px;text-align:center;font-weight:700;font-size:13.5px;flex:none}
+.scr{display:flex;gap:8px;align-items:flex-start;max-width:88%;flex:none}
+.scr.me{align-self:flex-start}.scr.ot{align-self:flex-end;flex-direction:row-reverse}
+.scav{width:38px;height:38px;border-radius:50%;background:#c4d6fb;color:#0c1c3d;display:grid;place-items:center;flex:none}
+.scav svg{width:26px;height:26px}.scav.b svg{width:34px;height:34px}
+.scb{background:#fff;color:#111a30;border-radius:18px;padding:9px 14px;box-shadow:0 3px 12px #1d3a7a1a;min-width:0;overflow-wrap:anywhere}
+.scr.me .scb{background:#12285a;color:#fff}
+.scb b{display:block;color:#2457d6;font-size:12.5px;margin-bottom:3px}
+.scb small{display:block;font-size:11px;opacity:.65;margin-top:4px}
+.sct{white-space:pre-wrap}.scbig{font-size:52px;line-height:1.25}
+.scimg{display:block;max-width:200px;max-height:240px;min-width:80px;min-height:60px;border-radius:12px}
+.scdl{border:0;background:#e6edfc;color:#12285a;border-radius:10px;padding:8px 10px;font:inherit;font-weight:700}
+#sctyping{align-self:flex-end;background:#dbe6fc;border-radius:16px;padding:10px 14px;display:flex;gap:5px;flex:none}
+#sctyping[hidden],#scst[hidden]{display:none}
+#sctyping i{width:8px;height:8px;border-radius:50%;background:#2457d6;animation:scd 1s infinite}
+#sctyping i:nth-child(2){animation-delay:.15s}#sctyping i:nth-child(3){animation-delay:.3s}
+@keyframes scd{50%{opacity:.25}}
+#scst{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:8px;background:#fff;border-top:1px solid #e3e9f6}
+#scst button{border:0;background:none;font-size:32px;padding:4px}
+.pf.scpf{display:flex;gap:8px;align-items:center}
+.scin{flex:1;min-width:0;display:flex;align-items:center;border:1.5px solid #c9d5ef;border-radius:99px;padding:0 6px;background:#fff}
+.scin textarea{flex:1;min-width:0;border:0;outline:0;resize:none;font:inherit;font-size:16px;padding:12px 10px;background:none;color:#111a30}
+.scin button{border:0;background:none;color:#12285a;padding:6px;flex:none;display:grid}.scin svg{width:26px;height:26px}
+.scsend{border:0;border-radius:99px;background:#3b9b63;color:#fff;font:inherit;font-weight:800;padding:13px 18px;flex:none}
 </style>
 <nav id="bnav" aria-label="التنقل"><button data-ncnav="home" aria-label="الرئيسية" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>الرئيسية</span></button><button data-ncnav="cart" aria-label="السلة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12h11l2.3-8H6"/></svg><em id="navcount">0</em><span>السلة</span></button><button data-ncnav="orders" aria-label="طلباتي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg><span>طلباتي</span></button><button data-ncnav="sup" aria-label="الدعم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v-1a8 8 0 0116 0v1"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2-5 2"/></svg><i id="navdot"></i><span>الدعم</span></button><button data-ncnav="acct" aria-label="الحساب"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span>الحساب</span></button></nav>
 <script>
