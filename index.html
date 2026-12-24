@@ -614,7 +614,7 @@ async function admCoupons(msg){
 }
 function admList(){
   $("#panel").innerHTML=`<div class="ph">المنتجات (${adm.items.length})<button class="x" data-close>×</button></div>
-  <div class="pb"><button class="main" data-anew style="margin-bottom:8px">➕ إضافة منتج</button><button class="main alt" data-ascan style="margin-top:0;margin-bottom:8px">📷 إضافة من صورة قائمة</button><button class="main alt" data-astockall style="margin-top:0;margin-bottom:8px">📦 ضبط عدد كل المنتجات</button><button class="main alt" data-abatch style="margin-top:0;margin-bottom:8px">🗂️ القوائم المضافة</button><button class="main alt" data-atrash style="margin-top:0;margin-bottom:8px">🗑️ المحذوفات</button><div class="f" style="margin-bottom:6px"><input id="aq" placeholder="ابحث في المنتجات" value="${esc(adm.q)}"></div><div id="alist">${admRows()}</div></div>
+  <div class="pb"><button class="main" data-anew style="margin-bottom:8px">➕ إضافة منتج</button><button class="main alt" data-ascan style="margin-top:0;margin-bottom:8px">📷 إضافة من صورة قائمة</button><button class="main alt" data-astockall style="margin-top:0;margin-bottom:8px">📦 ضبط عدد كل المنتجات</button><div class="f" style="margin-bottom:6px"><input id="aq" placeholder="ابحث في المنتجات" value="${esc(adm.q)}"></div><div id="alist">${admRows()}</div></div>
   <div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
 }
 async function admBatches(){
