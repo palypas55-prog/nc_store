@@ -742,7 +742,7 @@ function admForm(x){
 adm.scan=[];
 function admScanForm(msg){
   $("#panel").innerHTML=`<div class="ph">إضافة من صورة<button class="x" data-close>×</button></div><div class="pb">
-  <div class="cod" style="margin-top:0">صوّر قائمة المواد والأسعار (أو اختر صورة من المعرض) وسأقرأها وأضيف المواد بعد مراجعتك. يمكنك اختيار حتى 4 صور. الأفضل صورة واضحة وقريبة لجزء صغير من القائمة في كل مرة.</div>
+  <div class="cod" style="margin-top:0">صوّر قائمة المواد والأسعار (أو اختر صورة من المعرض) وسأقرأها وأضيف المواد بعد مراجعتك. يمكنك اختيار حتى 10 صور. الأفضل صورة واضحة وقريبة لجزء صغير من القائمة في كل مرة.</div>
   <div class="shopbox" style="margin-top:8px"><input id="asf" type="file" accept="image/*" multiple></div>
   <div class="f" style="margin-top:8px"><select id="aen"><option value="free">القراءة المجانية (Workers AI)</option><option value="claude">القراءة الدقيقة (Claude، مدفوعة)</option></select></div>
   <div class="err" id="aer">${esc(msg||"")}</div></div>
@@ -757,30 +757,53 @@ async function admStockAll(t){
   if(!r.ok){alert(r.error||"فشل");return;}
   adm.items=r.items;refreshStore();admList();
 }
+const nameKey=x=>String(x).replace(/[أإآ]/g,"ا").replace(/\s+/g,"").toLowerCase();
 async function admScanGo(t){
-  const er=$("#aer"),fl=[...($("#asf").files||[])].slice(0,4);
+  const er=$("#aer"),fl=[...($("#asf").files||[])].slice(0,10),engine=$("#aen").value;
   if(!fl.length){er.textContent="اختر صورة القائمة أولاً";return;}
-  t.disabled=true;er.textContent="جاري قراءة الصورة… قد يستغرق دقيقة";
-  let imgs;try{imgs=await Promise.all(fl.map(f=>$("#aen").value==="free"?readImg(f,1280,0.8):readImg(f,1600,0.85)));}catch(e){t.disabled=false;er.textContent="تعذّر قراءة الصورة";return;}
-  const r=await api("admin/scan",{imgs,engine:$("#aen").value});t.disabled=false;
-  if(!r.ok){er.textContent=r.error||"فشلت القراءة";return;}
-  adm.scan=r.items;admScanReview();
+  t.disabled=true;
+  const res=[];let next=0,done=0,last="";
+  er.textContent=`جاري القراءة… 0 من ${fl.length}`;
+  // كل صورة بطلب مستقل، و3 صور بنفس الوقت للسرعة
+  const worker=async()=>{
+    while(next<fl.length){
+      const i=next++;
+      try{
+        const img=await(engine==="free"?readImg(fl[i],1280,0.8):readImg(fl[i],1600,0.85));
+        let r=await api("admin/scan",{imgs:[img],engine});
+        if(!r.ok&&r.status!==422)r=await api("admin/scan",{imgs:[img],engine});
+        if(r.ok)res[i]=r.items;else last=r.error||"فشلت القراءة";
+      }catch(e){last="تعذّر قراءة الصورة";}
+      er.textContent=`جاري القراءة… ${++done} من ${fl.length}`;
+    }
+  };
+  await Promise.all([worker(),worker(),worker()]);
+  const all=[],seen=new Set(),failed=[];
+  fl.forEach((f,i)=>{if(!res[i]){failed.push(i+1);return;}for(const x of res[i]){const k=nameKey(x.n);if(!seen.has(k)){seen.add(k);all.push(x);}}});
+  t.disabled=false;
+  if(!all.length){er.textContent=last||"فشلت القراءة";return;}
+  adm.scan=all;admScanReview(failed.length?"ما انقرت الصور رقم: "+failed.join("، ")+" — أعد قراءتها بعد الإضافة":"");
 }
-function admScanReview(){
-  const cats=Object.entries(CATS).filter(([k])=>k!=="all");
-  const rows=adm.scan.map((x,i)=>`<div class="ucard" data-sr="${i}"><input class="sn" value="${esc(x.n)}" style="width:100%;margin-bottom:4px"><div style="display:flex;gap:6px"><select class="sc" style="flex:1">${cats.map(([k,v])=>`<option value="${k}" ${k===x.c?"selected":""}>${esc(v)}</option>`).join("")}</select><input class="sp" type="number" inputmode="numeric" value="${x.p}" style="width:96px"><input class="sq" type="number" inputmode="numeric" min="0" placeholder="العدد" value="${x.s==null?"":x.s}" style="width:70px"><button class="qbtn" data-asrm="${i}">🗑️</button></div></div>`).join("");
-  $("#panel").innerHTML=`<div class="ph">راجع المواد (${adm.scan.length})<button class="x" data-close>×</button></div><div class="pb"><div class="cod" style="margin-top:0">عدّل أي اسم أو سعر أو قسم خاطئ، واحذف ما لا تريده، ثم اضغط «إضافة الكل».</div>${rows}<div class="err" id="aer"></div></div>
+function admScanReview(msg){
+  const cats=Object.entries(CATS).filter(([k])=>k!=="all"),have=new Map(adm.items.map(x=>[nameKey(x.n),x]));
+  let dups=0;
+  const rows=adm.scan.map((x,i)=>{
+    const o=have.get(nameKey(x.n));if(o)dups++;
+    const dup=o?`<div style="margin-bottom:4px"><span class="tag new">موجود مسبقاً: ${fmt(o.p)}${o.s!=null?" · العدد "+o.s:""}</span><select class="da" style="width:100%;margin-top:4px"><option value="">تخطي (اتركه مثل ما هو)</option><option value="1" ${x.rep?"selected":""}>استبدال السعر والعدد</option></select></div>`:"";
+    return `<div class="ucard" data-sr="${i}">${dup}<input class="sn" value="${esc(x.n)}" style="width:100%;margin-bottom:4px"><div style="display:flex;gap:6px"><select class="sc" style="flex:1">${cats.map(([k,v])=>`<option value="${k}" ${k===x.c?"selected":""}>${esc(v)}</option>`).join("")}</select><input class="sp" type="number" inputmode="numeric" value="${x.p}" style="width:96px"><input class="sq" type="number" inputmode="numeric" min="0" placeholder="العدد" value="${x.s==null?"":x.s}" style="width:70px"><button class="qbtn" data-asrm="${i}">🗑️</button></div></div>`;}).join("");
+  const bulk=dups?`<div class="cod">يوجد ${dups} مكرر:<div style="display:flex;gap:6px;margin-top:6px"><button class="qbtn" data-asdup="1">استبدال الكل</button><button class="qbtn" data-asdup="">تخطي الكل</button></div></div>`:"";
+  $("#panel").innerHTML=`<div class="ph">راجع المواد (${adm.scan.length})<button class="x" data-close>×</button></div><div class="pb"><div class="cod" style="margin-top:0">عدّل أي اسم أو سعر أو قسم خاطئ، واحذف ما لا تريده، ثم اضغط «إضافة الكل».</div>${msg?`<div class="err">${esc(msg)}</div>`:""}${bulk}${rows}<div class="err" id="aer"></div></div>
   <div class="pf"><button class="main" data-asadd>✅ إضافة الكل</button><button class="skip" data-ascan>رجوع</button></div>`;
 }
 function admScanRead(){
-  return [...document.querySelectorAll("#panel [data-sr]")].map(e=>({n:e.querySelector(".sn").value.trim(),c:e.querySelector(".sc").value,p:Math.round(Number(toLatin(e.querySelector(".sp").value))),s:(v=>v===""?null:Math.floor(Number(v)))(toLatin(e.querySelector(".sq").value).trim())}));
+  return [...document.querySelectorAll("#panel [data-sr]")].map(e=>({n:e.querySelector(".sn").value.trim(),c:e.querySelector(".sc").value,p:Math.round(Number(toLatin(e.querySelector(".sp").value))),s:(v=>v===""?null:Math.floor(Number(v)))(toLatin(e.querySelector(".sq").value).trim()),rep:!!(e.querySelector(".da")||{}).value}));
 }
 async function admScanAdd(t){
   const items=admScanRead().filter(x=>x.n.length>=2&&x.p>0);
   if(!items.length){$("#aer").textContent="لا توجد مواد صالحة";return;}
   t.disabled=true;const r=await api("admin/bulkadd",{items});
   if(!r.ok){t.disabled=false;$("#aer").textContent=r.error||"فشلت الإضافة";return;}
-  adm.items=r.items;adm.q="";adm.scan=[];admList();refreshStore();alert("تمت إضافة "+r.added+" مادة");
+  adm.items=r.items;adm.q="";adm.scan=[];admList();refreshStore();alert(`أضيف: ${r.added}\nاستُبدل: ${r.updated}\nتم تخطيه: ${r.skipped}`);
 }
 async function admSave(t,id){
   const er=$("#aer"),n=$("#an").value.trim(),c=$("#ac").value,p=Math.round(Number(toLatin($("#ap").value))),h=$("#ah").checked?1:0,wOn=$("#aw").checked,w=wOn?Math.round(Number(toLatin($("#awd").value))):0;
@@ -830,6 +853,7 @@ document.addEventListener("click",e=>{
   else if(d.ascango!==undefined)admScanGo(t);
   else if(d.asadd!==undefined)admScanAdd(t);
   else if(d.asrm!==undefined){adm.scan=admScanRead();adm.scan.splice(+d.asrm,1);admScanReview();}
+  else if(d.asdup!==undefined){adm.scan=admScanRead();adm.scan.forEach(x=>x.rep=!!d.asdup);admScanReview();}
   else if(d.ahome!==undefined)admHome();
   else if(d.acp!==undefined)admCoupons();
   else if(d.cpgen!==undefined)$("#cpc").value="NC"+Math.random().toString(36).slice(2,7).toUpperCase();

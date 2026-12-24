@@ -77,6 +77,7 @@ async function listAll(env, prefix) {
   }
   return out;
 }
+const nameKey = x => String(x ?? "").replace(/[أإآ]/g, "ا").replace(/\s+/g, "").toLowerCase();
 const normCode = x => String(x ?? "").replace(/[^\p{L}\p{N}_-]/gu, "").toUpperCase().slice(0, 20);
 const getCoupon = async (env, code) => { if (code.length < 3) return null; const r = await env.DB.get("d:" + code); return r ? JSON.parse(r) : null; };
 const NEW_ONLY_MSG = "هذا الكود للزبائن الجدد فقط (أول طلب)";
@@ -529,15 +530,23 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
         const list = (Array.isArray(b.items) ? b.items : []).slice(0, 300);
         const cat = await getCatalog(env);
-        let added = 0;
+        let added = 0, updated = 0, skipped = 0;
+        const byName = new Map(cat.items.map(x => [nameKey(x.n), x]));
         for (const x of list) {
           const n = safe(x.n, 120), c = String(x.c ?? ""), p = Math.round(Number(x.p));
           if (n.length < 2 || !CATKEYS.includes(c) || !(p > 0 && p <= 100000000)) continue;
-          const it2 = { id: cat.next, n, c, p, h: 0 }; if (x.s !== null && x.s !== undefined && x.s !== "" && Number(x.s) >= 0) it2.s = Math.min(1000000, Math.floor(Number(x.s))); cat.items.push(it2); cat.next += 1; added++;
+          const s = (x.s !== null && x.s !== undefined && x.s !== "" && Number(x.s) >= 0) ? Math.min(1000000, Math.floor(Number(x.s))) : null;
+          const old = byName.get(nameKey(n));
+          if (old) {
+            // المكرر: استبدال السعر والعدد فقط إذا طلب المدير، وإلا يتم تخطيه
+            if (x.rep) { old.p = p; if (s !== null) old.s = s; updated++; } else skipped++;
+            continue;
+          }
+          const it2 = { id: cat.next, n, c, p, h: 0 }; if (s !== null) it2.s = s; cat.items.push(it2); byName.set(nameKey(n), it2); cat.next += 1; added++;
         }
-        if (!added) return json({ error: "لا توجد مواد صالحة للإضافة" }, 400);
+        if (!added && !updated && !skipped) return json({ error: "لا توجد مواد صالحة للإضافة" }, 400);
         await saveCatalog(env, cat);
-        return json({ items: cat.items, added });
+        return json({ items: cat.items, added, updated, skipped });
       }
 
       if (route === "admin/user") {
