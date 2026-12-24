@@ -690,8 +690,42 @@ async function admEditGrid(id){
   if(!adm.items.length){const r=await api("admin/list");if(!r.ok){alert(r.error||"تعذّر التحميل");return;}adm.items=r.items;}
   const x=adm.items.find(i=>i.id==id);if(x)admForm(x);
 }
+function guessCat(name){
+  const s=name.replace(/[أإآ]/g,"ا").toLowerCase(),has=r=>r.test(s);
+  const other=has(/سامسونج|هواوي|هونر|انفنكس|انفينكس|تكنو|اوبو|ريلمي/);
+  if(has(/غطاء/))return "bc";
+  if(has(/شاصي/))return "ch";
+  if(has(/بخاخ|عصارة|مفك/))return "tl";
+  if(has(/ايباد|تابلت| باد /))return "ip";
+  if(has(/فلات شحن/))return other?null:"fl";
+  if(has(/فلات سماعة|فلات سنسر|جرس/))return other?null:"fs";
+  if(has(/بطارية/))return has(/سامسونج/)?"bs":has(/ايفون/)?"bi":null;
+  if(has(/شاشة/)){
+    if(has(/سامسونج/))return "ss";
+    if(has(/هواوي|هونر/))return "sh";
+    if(has(/انفنكس|انفينكس|تكنو/))return "sn";
+    if(has(/اوبو|ريلمي/))return "so";
+    if(has(/ايفون/))return "si";
+  }
+  return null;
+}
+function defPreview(){
+  const img=$("#aip");if(!img||adm.img||(adm.hasImg&&!$("#aird").checked))return;
+  const src=PHOTO[$("#ac").value];
+  if(src){img.src=src;img.style.display="block";}else img.style.display="none";
+  $("#aim").textContent=src?"صورة القسم تنضاف تلقائياً، ارفع صورة فقط إذا تريد غيرها":"هذا القسم ما إله صورة ثابتة بعد";
+}
+document.addEventListener("input",e=>{
+  if(e.target.id!=="an"||!adm.auto)return;
+  const c=guessCat(e.target.value);if(c){$("#ac").value=c;defPreview();}
+});
+document.addEventListener("change",e=>{
+  if(e.target.id==="ac"){adm.auto=false;defPreview();}
+  if(e.target.id==="aird"){if(e.target.checked){adm.img=undefined;$("#aif").value="";defPreview();}else if(adm.hasImg){$("#aip").src=adm.oldSrc;$("#aip").style.display="block";$("#aim").textContent="";}}
+  if(e.target.id==="aif"&&e.target.files[0])$("#aim").textContent="";
+});
 function admForm(x){
-  const isNew=!x;x=x||{n:"",c:"si",p:"",h:0,m:0,w:0,s:null};adm.img=undefined;
+  const isNew=!x;x=x||{n:"",c:"si",p:"",h:0,m:0,w:0,s:null};adm.img=undefined;adm.auto=isNew;adm.hasImg=!!x.m;adm.oldSrc=x.m?`/api/img/${x.id}?v=${x.m}`:"";
   $("#panel").innerHTML=`<div class="ph">${isNew?"إضافة منتج":"تعديل منتج"}<button class="x" data-close>×</button></div><div class="pb"><div class="f">
   <input id="an" placeholder="اسم المنتج" value="${esc(x.n)}">
   <select id="ac">${Object.entries(CATS).filter(([k])=>k!=="all").map(([k,v])=>`<option value="${k}" ${k===x.c?"selected":""}>${v}</option>`).join("")}</select>
@@ -700,9 +734,10 @@ function admForm(x){
   <label style="font-size:14px"><input id="ah" type="checkbox" ${x.h?"checked":""}> إخفاء المنتج (غير متوفر)</label>
   <label style="font-size:14px"><input id="aw" type="checkbox" ${x.w?"checked":""}> 🛡️ إضافة ضمان على هذا المنتج</label>
   <input id="awd" type="number" inputmode="numeric" min="1" max="3650" placeholder="مدة الضمان بالأيام (مثال: 30)" value="${x.w||30}" style="display:${x.w?"block":"none"}"></div>
-  <div class="shopbox" style="margin-top:8px"><label>🖼️ صورة المنتج</label><img id="aip" class="shopimg" style="width:96px;height:96px;margin:4px 0;display:${x.m?"block":"none"}" src="${x.m?`/api/img/${x.id}?v=${x.m}`:""}" alt=""><input id="aif" type="file" accept="image/*"><label style="font-size:13px"><input id="aird" type="checkbox"> إزالة الصورة</label></div>
+  <div class="shopbox" style="margin-top:8px"><label>🖼️ صورة المنتج</label><img id="aip" class="shopimg" style="width:96px;height:96px;margin:4px 0;display:${x.m?"block":"none"}" src="${x.m?`/api/img/${x.id}?v=${x.m}`:""}" alt=""><input id="aif" type="file" accept="image/*"><label style="font-size:13px"><input id="aird" type="checkbox"> إزالة الصورة</label><small id="aim" style="display:block;color:var(--mute)"></small></div>
   <div class="err" id="aer"></div></div>
   <div class="pf"><button class="main" data-asave="${isNew?"":x.id}">حفظ</button>${isNew?"":`<button class="main alt" data-adel="${x.id}" style="color:#dc2626;border-color:#dc2626">حذف المنتج</button>`}<button class="skip" data-aback>رجوع</button></div>`;
+  defPreview();
 }
 adm.scan=[];
 function admScanForm(msg){
