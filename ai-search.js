@@ -42,28 +42,35 @@ function search(query){
 }
 
 /* ---------- مطابقة صارمة: الجهاز ← قطع المتجر ---------- */
-const BRANDS=[["apple",/ايفون|ايباد|ابل|iphone|ipad|apple/],["samsung",/سامسونج|سامسونك|samsung|galaxy/],["huawei",/هواوي|هونر|huawei|honou?r/],["transsion",/انفنكس|تكنو|ايتل|infinix|tecno|itel/],["realme",/ريلمي|realme/],["oppo",/اوبو|oppo/],["xiaomi",/شاومي|ريدمي|بوكو|xiaomi|redmi|poco/],["vivo",/فيفو|vivo/]];
+const BRANDS=[["apple",/ايفون|ايباد|ابل|iphone|ipad|apple/],["samsung",/سامسونج|سامسونك|samsung|galaxy/],["huawei",/هواوي|هونر|huawei|honou?r/],["transsion",/انفنكس|تكنو|ايتل|infinix|tecno|itel/],["realme",/ريلمي|realme/],["oppo",/اوبو|oppo/],["xiaomi",/شاومي|ريدمي|بوكو|xiaomi|redmi|poco/],["vivo",/فيفو|vivo/],["oneplus",/ون ?بلس|one ?plus/],["google",/كوكل|جوجل|بكسل|google|pixel/],["nokia",/نوكيا|nokia/],["motorola",/موتورولا|motorola|\bmoto\b/],["lenovo",/لينوفو|lenovo/],["nothing",/\bnothing\b/]];
 /* أكواد سامسونج المستعملة بأسماء المتجر */
 const CODES={A022:"A02",A025:"A02S",A035:"A03",A037:"A03S",A042:"A04E",A127:"A12",A145:"A14",A325:"A32"};
 const low=s=>String(s).toLowerCase().replace(/[أإآ]/g,"ا");
 const brandOf=s=>{const b=BRANDS.find(([,re])=>re.test(low(s)));return b?b[0]:"";};
 const isPad=s=>/ايباد|باد |ipad|\bpad\b|\btab\b/.test(low(s));
+const ARM=[[/ون ?بلس/g," oneplus "],[/ريدمي/g," redmi "],[/بوكو/g," poco "],[/سبارك/g," spark "],[/كامون/g," camon "],[/بوفا/g," pova "],[/رينو/g," reno "],[/نارزو/g," narzo "],[/الترا/g," ultra "],[/برو/g," pro "],[/ماكس|مكس/g," max "],[/بلس/g," plus "],[/ميني/g," mini "],[/نوت/g," note "],[/هوت/g," hot "],[/سمارت/g," smart "],[/اكس/g," x "]];
+const latin=s=>ARM.reduce((t,[a,b])=>t.replace(a,b),low(s));
 function modelKey(seg,brand){
-  let s=low(seg).toUpperCase().replace(/\([^)]*\)/g," ").replace(/W\s*\/\s*F/g," ");
+  let s=latin(seg).toUpperCase().replace(/\([^)]*\)/g," ").replace(/W\s*\/\s*F/g," ");
   const net=(s.match(/\b([45])G\b/)||[])[0]||"";
   s=s.replace(/\b[45]G\b/g," ").replace(/\b20(1|2)\d\b/g," ").replace(/[\u0600-\u06FF]+/g," ")
-    .replace(/\b(IPHONE|IPAD|GALAXY|APPLE|SAMSUNG|HUAWEI|HONOU?R|INFINIX|TECNO|REALME|OPPO|XIAOMI|VIVO|PAD|TAB|LCD|FULL|AMOLED|OLED|SOFT|INC|ORG|SUPER|SAMURAI|SEC|S-?ZONE|SZ|MONSTER|ITRUCOLOR|KIN|POTA|BOOTA|HCG|NEW|BRAND|RUBBER|H-FIX|GOLD|HICAP|GENERATION|GEN)\b/g," ")
+    .replace(/\b(IPHONE|IPAD|GALAXY|APPLE|SAMSUNG|HUAWEI|HONOU?R|INFINIX|TECNO|REALME|OPPO|XIAOMI|VIVO|ONEPLUS|ONE PLUS|GOOGLE|NOKIA|MOTOROLA|LENOVO|PAD|TAB|LCD|FULL|AMOLED|OLED|SOFT|INC|ORG|SUPER|SAMURAI|SEC|S-?ZONE|SZ|MONSTER|ITRUCOLOR|KIN|POTA|BOOTA|HCG|NEW|BRAND|RUBBER|H-FIX|GOLD|HICAP|GENERATION|GEN)\b/g," ")
     .replace(/\bHD\+|\+HD\b/g," ").replace(/\bZ\s*$/," ").replace(/(\d)(ST|ND|RD|TH)\b/g,"$1").replace(/\+/g," PLUS ").replace(/\s+/g," ").trim();
   if(brand!=="transsion")s=s.replace(/\bHD\b/g," "); // SMART 8 HD موديل مستقل عن SMART 8
   if(brand==="samsung"){s=s.replace(/^(A\d{3})\s*[FP]?$/,(m,c)=>CODES[c]||m);}
   s=s.replace(/[^A-Z0-9.]/g,"");
+  if(brand==="xiaomi")s=s.replace(/^REDMINOTE/,"NOTE");
   if(brand==="apple")s=s.replace(/^(\d+)G$/,"$1").replace(/^XG$/,"X").replace(/^([78])P$/,"$1PLUS").replace(/^XMAX$/,"XSMAX");
   return{key:s,net};
 }
 function productModels(n){
   const clean=String(n).replace(/\([^)]*\)/g," ").replace(/W\s*\/\s*F/gi," ");
   let brand=brandOf(clean),pad=isPad(clean);const nameNet=(clean.match(/\b[45]G\b/i)||[""])[0].toUpperCase();
-  return clean.split("/").map(seg=>{const b=brandOf(seg)||brand;brand=b;const m=modelKey(seg,b);return{brand:b,pad,key:m.key,net:m.net,nameNet};}).filter(m=>m.brand&&m.key);
+  let line="";
+  return clean.split("/").map(seg=>{const b=brandOf(seg)||brand;brand=b;
+    /* "ريدمي 12 / 13C": الجزء الثاني يرث اسم السلسلة */
+    const l=(latin(seg).match(/\b(redmi(?! note)|poco)\b/)||[""])[0];if(l)line=l;else if(line&&/^\s*\d+[a-z]?(\s|$)/i.test(seg))seg=line+" "+seg;
+    const m=modelKey(seg,b);return{brand:b,pad,key:m.key,net:m.net,nameNet,seg:latin(seg)};}).filter(m=>m.brand&&m.key);
 }
 /* exact: نفس الموديل والنسخة. check: نفس الموديل لكن القطعة محددة بنسخة 4G/5G والنسخة غير معروفة */
 function device(brand,model,variant){
@@ -181,5 +188,5 @@ function fit(){$("#panel").style.bottom=$("#nclog")&&vv?Math.max(0,innerHeight-v
 if(vv){vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);}
 new MutationObserver(fit).observe($("#panel"),{childList:true});
 
-window.NCAI={search,loading,emptyHTML,device,typed,bot,detail,priceHTML,src,ANUM};
+window.NCAI={search,loading,emptyHTML,device,typed,bot,detail,priceHTML,src,ANUM,productModels,modelKey,brandOf};
 })();

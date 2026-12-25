@@ -28,7 +28,26 @@ function catalog(){
   /* أرقام iPhone الرسمية الموجودة أصلاً في محرك المتجر */
   String(NCAI.ANUM).split(";").forEach(x=>{const[n,c]=x.split(":");add("Apple",n,"",c.split(",").map(v=>"A"+v));});
   for(const brand in DB)DB[brand].split(";").forEach(row=>{const[n,c]=row.split("="),[model,g]=n.split("*");add(brand,model,g?g+"G":"",c?c.split(","):[]);});
+  /* كل جهاز له قطعة في المتجر يظهر حتى لو لم يكن في الدليل */
+  const known=new Set([...map.values()].map(d=>{const b=NCAI.brandOf(d.brand);return b+"|"+NCAI.modelKey(d.model,b).key;}));
+  for(const x of P){
+    if(x.h)continue;
+    for(const m of NCAI.productModels(x.n)){
+      const id=m.brand+"|"+m.key;if(known.has(id)||!/\d|^X/.test(m.key))continue;
+      let name=m.seg.replace(/[\u0600-\u06FF]+/g," ").replace(/\b(iphone|ipad|samsung|galaxy|huawei|honou?r|infinix|tecno|itel|xiaomi|oppo|realme|vivo|lcd|full|amoled|oled|soft|inc|org|super|samurai|sec|s-?zone|sz|monster|itrucolor|kin|pota|hcg|new|brand|rubber|h-fix|gold|hicap|hd|z|[45]g)\b\+?/g," ").replace(/[^a-z0-9+ .]/g," ").replace(/\s+/g," ").trim().toUpperCase();
+      if(!name)continue;
+      const brand=m.brand==="transsion"?(/CAMON|SPARK|POVA|تكنو|tecno/i.test(name+" "+m.seg)?"Tecno":/itel|ايتل/.test(m.seg)?"itel":"Infinix"):m.brand==="huawei"&&/هونر|honou?r/i.test(x.n)?"Honor":BR[m.brand]||m.brand;
+      if(m.brand==="apple")name=(m.pad?"iPad ":"iPhone ")+name;else if(m.pad)name="Pad "+name;
+      known.add(id);add(brand,name,m.net,[]);
+    }
+  }
   return devices=[...map.values()];
+}
+/* منتج يذكر رمز الموديل صراحة في اسمه */
+function named(text){
+  const words=norm(text).split(/[^a-z0-9]+/).filter(Boolean);
+  if(!words.some(w=>w.length>=4&&/\d/.test(w)&&/[a-z]/.test(w)))return[];
+  return P.filter(x=>{if(x.h)return false;const t=norm(x.n).split(/[^a-z0-9]+/);return words.every(w=>t.includes(w));}).map(x=>x.id);
 }
 const WORDS=[[/[أإآ]/g,"ا"],[/ايفون|افون/g,"iphone "],[/ايباد/g,"ipad "],[/ابل/g,"apple "],[/سامسونج|سامسونك/g,"samsung "],[/كالاكسي|جالكسي|كلكسي/g,"galaxy "],[/شاومي/g,"xiaomi "],[/ريدمي/g,"redmi "],[/بوكو/g,"poco "],[/تكنو/g,"tecno "],[/انفنكس|انفينكس/g,"infinix "],[/ايتل/g,"itel "],[/هواوي/g,"huawei "],[/هونر/g,"honor "],[/ريلمي/g,"realme "],[/اوبو/g,"oppo "],[/فيفو/g,"vivo "],[/بكسل/g,"pixel "],[/نوكيا/g,"nokia "],[/برو/g," pro "],[/ماكس|مكس/g," max "],[/بلس/g," plus "],[/ميني/g," mini "],[/الترا/g," ultra "],[/نوت/g," note "],[/هوت/g," hot "],[/سبارك/g," spark "],[/كامون/g," camon "],[/سمارت/g," smart "],[/باد/g," pad "],[/اكس/g," x "]];
 function norm(s){
@@ -40,14 +59,19 @@ const squash=s=>norm(s).replace(/[^a-z0-9]/g,"");
 function suggest(text,max){
   const q=squash(text);if(q.length<2)return[];
   const words=norm(text).split(/[^a-z0-9]+/).filter(Boolean),out=[];
+  const bare=squash(norm(text).replace(/^(apple|iphone|ipad|samsung|galaxy|xiaomi|redmi|poco|tecno|infinix|itel|huawei|honor|oppo|vivo|realme|oneplus|nokia|motorola|google|lenovo) +/,""));
+  const whole=q;
   for(const d of catalog()){
     let score=0,code="";
     for(const c of d.codes){
       const k=squash(c);
+      /* الشكل الثاني بدون اسم الشركة يُعتمد فقط إن كان الجهاز من نفس الشركة */
+      const q=bare.length>=3&&bare!==whole&&norm(whole).length&&norm(text).replace(/^(iphone|ipad) /,"apple ").replace(/^galaxy /,"samsung ").replace(/^(redmi|poco) /,"xiaomi ").startsWith(d.brand.toLowerCase()+" ")?bare:whole;
       /* SM-A546E يطابق SM-A546: نفس الرمز متبوع بحرف المنطقة فقط */
       const same=q===k||(q.startsWith(k)&&/^[a-z]{1,3}(ds)?$/.test(q.slice(k.length)))||(k.startsWith("sm")&&q===k.slice(2));
       if(same){score=100;code=c;break;}
       if(q.length>=3&&(k.startsWith(q)||k.startsWith("sm"+q))&&score<60){score=60;code=c;}
+      else if(q.length>=3&&/\d/.test(q)&&k.includes(q)&&score<30){score=30;code=c;}
     }
     if(score<100){
       const name=norm(d.brand+" "+d.model+(d.variant?" "+d.variant:"")),parts=name.split(/[^a-z0-9]+/);
@@ -56,20 +80,31 @@ function suggest(text,max){
     }
     if(score)out.push({d,score,code});
   }
-  return out.sort((a,b)=>b.score-a.score||a.d.model.length-b.d.model.length).slice(0,max||8);
+  if(!out.some(o=>o.score>=95)){const ids=named(text);if(ids.length)out.push({d:{brand:"",model:text.trim().toUpperCase(),variant:"",ids},score:96,code:""});}
+  return out.sort((a,b)=>b.score-a.score||a.d.model.length-b.d.model.length).slice(0,max||20);
 }
 const label=d=>d.model+(d.variant?" "+d.variant:"");
 
 /* ---------- تخزين محلي: صور المستخدم داخل المتجر وسجل البحث ---------- */
-let idb=null,mem=[],memId=0;
+let album=[],idb=null,lastId=0;
 function db(){return idb||(idb=new Promise((res,rej)=>{const r=indexedDB.open("nccam",1);r.onupgradeneeded=()=>r.result.createObjectStore("pics",{keyPath:"id",autoIncrement:true});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}));}
 async function store(mode,fn){const d=await db();return new Promise((res,rej)=>{const t=d.transaction("pics",mode),r=fn(t.objectStore("pics"));t.oncomplete=()=>res(r&&r.result);t.onerror=t.onabort=()=>rej(t.error);});}
-async function pics(){try{return(await store("readonly",s=>s.getAll())).concat(mem).reverse();}catch(e){return mem.slice().reverse();}}
-async function addPic(data){
-  try{const id=await store("readwrite",s=>s.add({data}));const all=await store("readonly",s=>s.getAllKeys());for(const k of all.slice(0,Math.max(0,all.length-24)))await store("readwrite",s=>s.delete(k));return{id,data};}
-  catch(e){const p={id:"m"+(++memId),data};mem.push(p);mem=mem.slice(-24);return p;}
+const quiet=p=>p.catch(()=>{});
+function addPic(data){
+  const p={id:lastId=Math.max(Date.now(),lastId+1),data};
+  album.unshift(p);quiet(store("readwrite",s=>s.put(p)));
+  album.splice(24).forEach(o=>quiet(store("readwrite",s=>s.delete(o.id))));
+  return p;
 }
-async function delPic(id){mem=mem.filter(p=>p.id!==id);if(typeof id==="number")try{await store("readwrite",s=>s.delete(id));}catch(e){}}
+function delPic(id){album=album.filter(p=>p.id!==id);quiet(store("readwrite",s=>s.delete(id)));}
+/* صور الجلسات السابقة تُضاف عند وصولها دون أن تعطّل الجديدة */
+function restore(){
+  quiet(store("readonly",s=>s.getAll()).then(old=>{
+    const have=new Set(album.map(p=>p.id));
+    album=album.concat((old||[]).filter(p=>!have.has(p.id))).sort((a,b)=>b.id-a.id).slice(0,24);
+    if(root&&!root.hidden&&tab==="album")drawDock();
+  }));
+}
 const hist=()=>{try{const a=JSON.parse(localStorage.getItem("nccamh"));return Array.isArray(a)?a:[];}catch(e){return[];}};
 function remember(d){try{localStorage.setItem("nccamh",JSON.stringify([d,...hist().filter(h=>h.brand!==d.brand||label(h)!==label(d))].slice(0,12)));}catch(e){}}
 
@@ -98,7 +133,7 @@ function build(){
 <section class="dock"><div class="hd"><div role="tablist"><button type="button" role="tab" data-nc="album">الألبوم</button><button type="button" role="tab" data-nc="history">محفوظات البحث</button></div><button type="button" class="more" data-nc="more">عرض المزيد${ic("up")}</button></div><div class="strip"></div></section>
 <div class="layer" hidden></div><div class="toast" role="status" hidden></div>
 <input type="file" id="nccam-gallery" accept="image/*" multiple hidden><input type="file" id="nccam-native" accept="image/*" capture="environment" hidden>`;
-  document.body.appendChild(root);
+  document.body.appendChild(root);restore();
   root.addEventListener("click",onClick);
   root.addEventListener("input",e=>{if(e.target.id==="ncq"){picked=null;found=[];drawSuggest();}});
   root.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="ncq"){e.preventDefault();e.target.blur();}});
@@ -129,25 +164,25 @@ async function shot(){
   if(!stream||!v.videoWidth){q("#nccam-native").click();return;}
   const k=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement("canvas");
   c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext("2d").drawImage(v,0,0,c.width,c.height);
-  const p=await addPic(c.toDataURL("image/jpeg",.85));drawDock();preview(p);
+  const p=addPic(c.toDataURL("image/jpeg",.85));tab="album";drawDock();preview(p);
 }
 async function addFiles(files){
   let last=null,bad=0;
   for(const f of files.slice(0,12)){
-    try{let d=await readImg(f,1280,.85);if(d.length>1300000)d=await readImg(f,1000,.7);last=await addPic(d);}catch(e){bad++;}
+    try{let d=await readImg(f,1280,.85);if(d.length>1300000)d=await readImg(f,1000,.7);last=addPic(d);tab="album";drawDock();}catch(e){bad++;}
   }
   if(root.hidden)return;
-  tab="album";await drawDock();
+  tab="album";drawDock();
   if(bad)toast("تعذّرت قراءة "+(bad===1?"صورة":"بعض الصور"));
   if(last&&files.length===1)preview(last);
 }
-async function drawDock(){
+function drawDock(){
   root.querySelectorAll("[role=tab]").forEach(b=>b.setAttribute("aria-selected",b.dataset.nc===tab));
   const box=q(".strip");
   if(tab==="album"){
-    const list=await pics();if(tab!=="album")return;
+    const list=album.slice();
     box.className="strip";
-    box.innerHTML=list.length?list.map((p,i)=>`<button type="button" class="thumb" data-nc="pic" data-i="${i}" aria-label="صورة ${i+1}"><img src="${p.data}" alt=""></button>`).join(""):'<p>صورك التي تلتقطها أو تختارها تظهر هنا</p>';
+    box.innerHTML=list.length?list.map((p,i)=>`<div class="cell"><button type="button" class="thumb" data-nc="pic" data-i="${i}" aria-label="صورة ${i+1}"><img src="${p.data}" alt=""></button><button type="button" class="rm" data-nc="rm" data-i="${i}" aria-label="حذف صورة ${i+1}">×</button></div>`).join(""):'<p>صورك التي تلتقطها أو تختارها تظهر هنا</p>';
     box.list=list;
   }else{
     const list=hist();box.className="strip hist";box.list=list;
@@ -164,11 +199,11 @@ function layer(kind,title,html){
 function back(){job++;busy=false;picked=null;found=[];cur=null;q(".layer").hidden=true;q(".layer").innerHTML="";mode("visual");}
 function mode(m){root.querySelectorAll(".modes button").forEach(b=>b.classList.toggle("on",b.dataset.nc===m));}
 function typeBox(text){
-  mode("type");picked=null;found=[];
+  mode("type");picked=null;found=[];devices=null;
   layer("top","اكتب رقم الموديل للجهاز",`<input id="ncq" dir="auto" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="SM-A546E أو iPhone A2638" aria-label="رقم الموديل أو اسم الجهاز"><div class="sug"></div>`);
   const i=q("#ncq");i.value=text||"";i.focus();drawSuggest();
 }
-const rows=()=>found.map((f,i)=>`<button type="button" data-nc="pick" data-i="${i}" aria-pressed="${picked===f}"><b dir="auto">${esc(label(f.d))}</b><small dir="auto">${esc(f.d.brand)}${f.code?" · "+esc(f.code):""}${f.note?" · "+esc(f.note):""}</small></button>`).join("");
+const rows=()=>found.map((f,i)=>`<button type="button" data-nc="pick" data-i="${i}" aria-pressed="${picked===f}"><b dir="auto">${esc(label(f.d))}</b><small dir="auto">${esc(f.d.brand||"من منتجات المتجر")}${f.code?" · "+esc(f.code):""}${f.note?" · "+esc(f.note):""}</small></button>`).join("");
 const confirmBtn=()=>picked?`<button type="button" class="go" data-nc="confirm">تأكيد الجهاز</button>`:"";
 function drawSuggest(){
   const box=q(".sug"),i=q("#ncq");if(!box||!i)return;
@@ -181,12 +216,12 @@ function drawSuggest(){
   if(text.length>=2&&!found.some(f=>f.score>=95||f.ai)){
     const t=NCAI.typed(text);
     if(t&&!t.code&&/\d|\bx[sr]?\b/i.test(t.model))extra+=`<button type="button" class="alt" data-nc="own">استخدم ما كتبت: <b dir="auto">${esc(t.model+(t.variant?" "+t.variant:""))}</b></button>`;
-    else if(!found.length)extra+=`<p>لا يوجد هذا الرمز في دليل المتجر. ابحث عنه بالذكاء الاصطناعي، أو اكتب اسم الشركة مع الموديل.</p>`;
+    else if(!found.length)extra+=`<p>لا توجد نتيجة. تأكد من رقم الموديل، أو اكتب اسم الشركة معه، أو ابحث بالذكاء الاصطناعي.</p>`;
     extra+=`<button type="button" class="alt" data-nc="lookup">ابحث بالذكاء الاصطناعي</button>`;
   }
   box.innerHTML=rows()+extra+confirmBtn();
 }
-const BR={apple:"Apple",samsung:"Samsung",huawei:"Huawei",transsion:"Infinix",realme:"Realme",oppo:"OPPO",xiaomi:"Xiaomi",vivo:"Vivo"};
+const BR={oneplus:"OnePlus",google:"Google",nokia:"Nokia",motorola:"Motorola",lenovo:"Lenovo",nothing:"Nothing",apple:"Apple",samsung:"Samsung",huawei:"Huawei",transsion:"Infinix",realme:"Realme",oppo:"OPPO",xiaomi:"Xiaomi",vivo:"Vivo"};
 function fromAI(r){
   const brand=r.brand||r.brandHint||"",pct=Math.round((r.confidence||0)*100);
   return[{model:r.model,variant:r.variant,note:"تقدير "+pct+"%"},...(r.alternatives||[]).map(a=>({model:a.model,variant:a.variant,note:"احتمال آخر"}))]
@@ -223,12 +258,13 @@ function choose(i){
   s.querySelector(".go").scrollIntoView({block:"nearest"});
 }
 function products(d){
-  const r=NCAI.device(d.brand,d.model,d.variant);
+  const r=d.ids?{exact:d.ids.map(i=>PM[i]).filter(Boolean),check:[]}:NCAI.device(d.brand,d.model,d.variant);
+  const card=`<p class="dev" dir="auto">${esc([d.brand,d.code].filter(Boolean).join(" · "))}</p>`;
   const list=(t,l)=>l.length?`<h3>${t}</h3>`+l.map(x=>`<button type="button" class="prod" data-nc="prod" data-id="${x.id}"><img src="${NCAI.src(x)}" alt=""><span><b>${esc(x.n)}</b><em>${NCAI.priceHTML(x)}${x.s===0?" (غير متوفر)":""}</em></span></button>`).join(""):"";
-  layer("sheet",`<span dir="auto">${esc(label(d))}</span>`,`<div class="plist">${r.exact.length||r.check.length?list("المنتجات المتوافقة مع جهازك",r.exact)+list("تأكد من نسخة جهازك (4G أو 5G) قبل الطلب",r.check):"<p>لا توجد حالياً قطع مسجلة لهذا الموديل في المتجر.</p>"}</div><button type="button" class="alt" data-nc="type">جهاز آخر</button>`);
+  layer("sheet",`<span dir="auto">${esc(label(d))}</span>`,`${card}<div class="plist">${r.exact.length||r.check.length?list("المنتجات المتوافقة مع جهازك",r.exact)+list("تأكد من نسخة جهازك (4G أو 5G) قبل الطلب",r.check):"<p>لا توجد قطع متوافقة مع هذا الموديل في المتجر حالياً. تأكد من رقم الموديل.</p>"}</div><button type="button" class="alt" data-nc="type">جهاز آخر</button>`);
 }
-function confirmDevice(d){
-  const clean={brand:d.brand||BR[brandGuess(d.model)]||"",model:d.model,variant:d.variant||""};
+function confirmDevice(d,code){
+  const clean={brand:d.brand||BR[brandGuess(d.model)]||"",model:d.model,variant:d.variant||"",code:code||d.codes&&d.codes[0]||"",ids:d.ids};
   remember(clean);if(tab==="history")drawDock();products(clean);
 }
 const brandGuess=m=>{const t=NCAI.typed(m);return t&&t.brand;};
@@ -248,11 +284,12 @@ function onClick(e){
   else if(c==="hist")products(q(".strip").list[i]);
   else if(c==="clear"){try{localStorage.removeItem("nccamh");}catch(x){}drawDock();}
   else if(c==="pick")choose(i);
-  else if(c==="confirm"&&picked)confirmDevice(picked.d);
-  else if(c==="own"){const t=NCAI.typed(q("#ncq").value.trim());found=[{d:{brand:BR[t.brand],model:t.model,variant:t.variant},code:""}];choose(0);}
+  else if(c==="confirm"&&picked)confirmDevice(picked.d,picked.code);
+  else if(c==="own"){const t=NCAI.typed(q("#ncq").value.trim());found=[{d:{brand:/tecno|تكنو/i.test(q("#ncq").value)?"Tecno":/itel|ايتل/i.test(q("#ncq").value)?"itel":BR[t.brand],model:t.model,variant:t.variant},code:""}];choose(0);}
   else if(c==="lookup")lookup();
   else if(c==="analyze")analyze();
-  else if(c==="del")delPic(cur.id).then(()=>{back();drawDock();});
+  else if(c==="del"){delPic(cur.id);back();drawDock();}
+  else if(c==="rm"){delPic(q(".strip").list[i].id);drawDock();}
   else if(c==="prod"){const id=b.dataset.id;close();NCAI.detail(id);}
 }
 let opener=null,overflow="";
