@@ -489,7 +489,7 @@ function setSession(d){
   if(d.favs)favSet=new Set(d.favs);
   if(d.prices){PRICES_MAP=d.prices;P.forEach(x=>x.p=PRICES_MAP[x.id]??null);}
   isAdmin=!!d.admin;pendingN=d.pending||0;ordersN=d.orders||0;supN=d.sup||0;$("#adm").style.display=isAdmin?"":"none";badge();if(isAdmin)startPoll();
-  grid();count();startPing();
+  dvMark();grid();count();startPing();
 }
 function logout(){if(tok)api("auth/logout",{});clearInterval(pingT);pingT=null;clearInterval(pollT);pollT=null;ringStop();tok="";saveTok();prof=null;PRICES_MAP=null;isAdmin=false;$("#adm").style.display="none";P.forEach(x=>x.p=null);coupon=null;cart={};save();count();favSet=new Set();cat="all";chips();grid();close();}
 
@@ -520,7 +520,10 @@ function favToggle(id){
 const favBtn=(id,f)=>`<button type="button" class="fav${f.has(id)?" on":""}" data-fav="${id}" aria-label="المفضلة" aria-pressed="${f.has(id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-8-4.9-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6.1-8 11-8 11z"/></svg></button>`;
 function navMark(){const b=$("#favbtn");if(b){b.classList.toggle("on",cat==="fav");b.setAttribute("aria-pressed",cat==="fav");}}
 document.addEventListener("click",e=>{const t=e.target.closest("[data-fav]");if(!t)return;favToggle(Number(t.dataset.fav));grid();});
-function chips(){ navMark();$("#cats").innerHTML=Object.entries(CATS).map(([k,v])=>`<button class="chip ${k===cat?"on":""}" data-c="${k}">${v}</button>`).join("");}
+let dvPublic=false;
+const dvMark=()=>document.body.classList.toggle("dv",dvPublic||!!isAdmin);
+fetch("/api/health").then(r=>r.json()).then(j=>{dvPublic=!!j.vision;dvMark();}).catch(()=>{});
+function chips(){ navMark();dvMark();$("#cats").innerHTML=Object.entries(CATS).map(([k,v])=>`<button class="chip ${k===cat?"on":""}" data-c="${k}">${v}</button>`).join("");}
 const cardHTML=(x,fv)=>`<div class="p" data-pid="${x.id}" tabindex="0">${favBtn(x.id,fv)}${x.m?`<div class="pic photo">${warBadge(x)}<img src="/api/img/${x.id}?v=${x.m}" alt="" loading="lazy"></div>`:PHOTO[x.c]?`<div class="pic photo">${warBadge(x)}<img src="${PHOTO[x.c]}" alt="${esc(x.n)}" loading="lazy"></div>`:`<div class="pic">${warBadge(x)}${ART[x.c]}<img class="wm" src="logo.png" alt="NC_store"></div>`}<div class="brand">${CATS[x.c]}</div><div class="name">${esc(x.n)}</div>${prof&&x.p!=null?`<div class="price">${fmt(x.p)}</div>${x.s===0?`<div class="stock" style="color:#dc2626">غير متوفر</div><button class="add" disabled style="background:#cbd5e1;color:#64748b;cursor:not-allowed">غير متوفر</button>`:`<div class="stock">${isAdmin&&x.s!=null?"متوفر · العدد: "+x.s:"متوفر"}</div><button class="add" data-a="${x.id}">أضف للسلة</button>`}`:`<div class="price lock">🔒 السعر بعد تسجيل الدخول</div><div class="stock"${x.s===0?' style="color:#dc2626"':""}>${x.s===0?"غير متوفر":"متوفر"}</div><button class="add" data-needreg>سجّل الدخول لرؤية السعر</button>`}${isAdmin?`<button class="add" style="background:#334155;margin-top:6px" data-aedit2="${x.id}">✏️ تعديل المنتج</button>`:""}</div>`;
 function grid(){
   const ws=sNorm(q).split(/\s+/).filter(Boolean);
@@ -1145,7 +1148,7 @@ function dvOpen(){
   <div class="dvrow"><button type="button" class="main alt" data-dvpick="dvcam">📷 الكاميرا</button><button type="button" class="main alt" data-dvpick="dvgal">🖼️ من المعرض</button></div>
   <input id="dvcam" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden><input id="dvgal" type="file" accept="image/jpeg,image/png,image/webp" hidden>
   <button type="button" class="main" id="dvgo" disabled>تحليل الجهاز</button>
-  <small class="dvnote">تُرسل الصورة لخدمة ذكاء اصطناعي (Anthropic) للتحليل ولا يحفظها المتجر. لا تصوّر معلومات خاصة.</small>
+  <small class="dvnote">تُرسل الصورة لخدمة ذكاء اصطناعي (Cloudflare) للتحليل ولا يحفظها المتجر. لا تصوّر معلومات خاصة.</small>
   <div id="dvout" aria-live="polite"></div></div>`;
   $("#ov").classList.add("show");
 }
@@ -1483,6 +1486,8 @@ header .search{position:relative}
 header .search input{padding-left:52px!important}
 #camq{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:38px;height:38px;border:0;border-radius:50%;background:#e1f3f0;color:#0b7f77;display:grid;place-items:center;cursor:pointer}
 #camq svg{width:22px;height:22px}
+body:not(.dv) #camq,body:not(.dv) .dvban{display:none!important}
+body:not(.dv) header .search input{padding-left:16px!important}
 .dvban{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;border:1px solid #0f9d9433;border-radius:18px;background:linear-gradient(135deg,#102842,#14506a);color:#fff;padding:12px 14px;font:800 15px Cairo,sans-serif;text-align:start}
 .dvban svg{width:30px;height:30px;flex:none;color:#E6C36A}
 .dvban small{display:block;font-weight:600;font-size:12px;opacity:.75}
