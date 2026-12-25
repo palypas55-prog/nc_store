@@ -1431,5 +1431,16 @@ header .logo img{height:58px}
 <script>count();</script>
 <link rel="stylesheet" href="ai-search.css">
 <script src="ai-search.js?v=2"></script>
+<style id="ncdesk">
+/* شاشة الكمبيوتر: عرض موحد ومتمركز للرأس والواجهة والمنتجات. الهاتف لا يتأثر */
+@media(min-width:900px){
+header .hrow,header .search{width:100%;max-width:1200px;margin-inline:auto;flex:none}
+.hero{max-width:1200px;margin-inline:auto!important;width:calc(100% - 28px)}
+main.wrap{max-width:1228px}
+#cats{flex-wrap:wrap;overflow:visible;justify-content:center}
+#grid{grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}
+}
+</style>
+
 </body>
 </html>
