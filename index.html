@@ -62,7 +62,7 @@ header{position:sticky;top:0;z-index:10;background:var(--dark);color:#fff;paddin
       <button class="cartbtn" id="openCart" aria-label="السلة">🛒<span id="count">0</span></button>
     </div>
   </div>
-  <div class="search"><input id="q" type="search" enterkeyhint="search" placeholder="ابحث: شاشة آيفون 13، بطارية سامسونج…"></div>
+  <div class="search"><input id="q" type="search" enterkeyhint="search" placeholder="ابحث: شاشة آيفون 13، بطارية سامسونج…"><button type="button" id="camq" data-dvopen aria-label="تعرّف على جهازك بالكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>
 </header>
 <div id="annbar"></div>
 
@@ -107,6 +107,7 @@ body.searching .pic.photo,body.searching .pic{height:104px}body.searching .pic.p
 .empty{grid-column:1/-1;text-align:center;color:var(--mute);padding:30px 0}
 </style>
 <main class="wrap">
+  <button type="button" class="dvban" data-dvopen><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>تعرّف على جهازك بالذكاء الاصطناعي<small>صوّر هاتفك ونعرض لك قطعه</small></span></button>
   <div class="chips" id="cats"></div>
   <div class="grid" id="grid"></div>
 </main>
@@ -520,11 +521,12 @@ const favBtn=(id,f)=>`<button type="button" class="fav${f.has(id)?" on":""}" dat
 function navMark(){const b=$("#favbtn");if(b){b.classList.toggle("on",cat==="fav");b.setAttribute("aria-pressed",cat==="fav");}}
 document.addEventListener("click",e=>{const t=e.target.closest("[data-fav]");if(!t)return;favToggle(Number(t.dataset.fav));grid();});
 function chips(){ navMark();$("#cats").innerHTML=Object.entries(CATS).map(([k,v])=>`<button class="chip ${k===cat?"on":""}" data-c="${k}">${v}</button>`).join("");}
+const cardHTML=(x,fv)=>`<div class="p" data-pid="${x.id}" tabindex="0">${favBtn(x.id,fv)}${x.m?`<div class="pic photo">${warBadge(x)}<img src="/api/img/${x.id}?v=${x.m}" alt="" loading="lazy"></div>`:PHOTO[x.c]?`<div class="pic photo">${warBadge(x)}<img src="${PHOTO[x.c]}" alt="${esc(x.n)}" loading="lazy"></div>`:`<div class="pic">${warBadge(x)}${ART[x.c]}<img class="wm" src="logo.png" alt="NC_store"></div>`}<div class="brand">${CATS[x.c]}</div><div class="name">${esc(x.n)}</div>${prof&&x.p!=null?`<div class="price">${fmt(x.p)}</div>${x.s===0?`<div class="stock" style="color:#dc2626">غير متوفر</div><button class="add" disabled style="background:#cbd5e1;color:#64748b;cursor:not-allowed">غير متوفر</button>`:`<div class="stock">${isAdmin&&x.s!=null?"متوفر · العدد: "+x.s:"متوفر"}</div><button class="add" data-a="${x.id}">أضف للسلة</button>`}`:`<div class="price lock">🔒 السعر بعد تسجيل الدخول</div><div class="stock"${x.s===0?' style="color:#dc2626"':""}>${x.s===0?"غير متوفر":"متوفر"}</div><button class="add" data-needreg>سجّل الدخول لرؤية السعر</button>`}${isAdmin?`<button class="add" style="background:#334155;margin-top:6px" data-aedit2="${x.id}">✏️ تعديل المنتج</button>`:""}</div>`;
 function grid(){
   const ws=sNorm(q).split(/\s+/).filter(Boolean);
   const fv=favs();
   const l=ws.length&&window.NCAI?NCAI.search(q).list:P.filter(x=>ws.length?ws.every(w=>sNorm(x.n).includes(w)):(cat==="all"||(cat==="fav"?fv.has(x.id):x.c===cat)));
-  $("#grid").innerHTML=l.length?l.map(x=>`<div class="p" data-pid="${x.id}" tabindex="0">${favBtn(x.id,fv)}${x.m?`<div class="pic photo">${warBadge(x)}<img src="/api/img/${x.id}?v=${x.m}" alt="" loading="lazy"></div>`:PHOTO[x.c]?`<div class="pic photo">${warBadge(x)}<img src="${PHOTO[x.c]}" alt="${esc(x.n)}" loading="lazy"></div>`:`<div class="pic">${warBadge(x)}${ART[x.c]}<img class="wm" src="logo.png" alt="NC_store"></div>`}<div class="brand">${CATS[x.c]}</div><div class="name">${esc(x.n)}</div>${prof&&x.p!=null?`<div class="price">${fmt(x.p)}</div>${x.s===0?`<div class="stock" style="color:#dc2626">غير متوفر</div><button class="add" disabled style="background:#cbd5e1;color:#64748b;cursor:not-allowed">غير متوفر</button>`:`<div class="stock">${isAdmin&&x.s!=null?"متوفر · العدد: "+x.s:"متوفر"}</div><button class="add" data-a="${x.id}">أضف للسلة</button>`}`:`<div class="price lock">🔒 السعر بعد تسجيل الدخول</div><div class="stock"${x.s===0?' style="color:#dc2626"':""}>${x.s===0?"غير متوفر":"متوفر"}</div><button class="add" data-needreg>سجّل الدخول لرؤية السعر</button>`}${isAdmin?`<button class="add" style="background:#334155;margin-top:6px" data-aedit2="${x.id}">✏️ تعديل المنتج</button>`:""}</div>`).join(""):ws.length&&window.NCAI?NCAI.emptyHTML():cat==="fav"?`<div class="empty">قائمة المفضلة فارغة، اضغط ♡ على أي منتج لإضافته</div>`:`<div class="empty">لا توجد منتجات مطابقة 🔍</div>`;
+  $("#grid").innerHTML=l.length?l.map(x=>cardHTML(x,fv)).join(""):ws.length&&window.NCAI?NCAI.emptyHTML():cat==="fav"?`<div class="empty">قائمة المفضلة فارغة، اضغط ♡ على أي منتج لإضافته</div>`:`<div class="empty">لا توجد منتجات مطابقة 🔍</div>`;
 }
 function count(){ $("#count").textContent=Object.values(cart).reduce((a,b)=>a+b,0);}
 
@@ -1130,10 +1132,71 @@ function picView(src,alt){
   document.body.appendChild(v);
 }
 document.addEventListener("click",e=>{
-  const i=e.target.closest&&e.target.closest("#grid .pic.photo, .ncdetail > img");if(!i)return;
+  const i=e.target.closest&&e.target.closest("#grid .pic.photo, .dvres .pic.photo, .ncdetail > img");if(!i)return;
   const img=i.tagName==="IMG"?i:i.querySelector("img:not(.wm)");if(!img)return;
   e.stopPropagation();picView(img.currentSrc||img.src,img.alt);
 },true);
+/* ---- تعرّف على جهازك ---- */
+let dvImg="",dvBusy=false,dvRes=null,dvSeq=0;
+function dvOpen(){
+  dvImg="";dvRes=null;dvSeq++;
+  $("#panel").innerHTML=`<div class="ph">تعرّف على جهازك بالذكاء الاصطناعي<button class="x" data-close aria-label="إغلاق">×</button></div><div class="pb">
+  <div class="dvdrop" id="dvdrop">صوّر ظهر الهاتف كاملاً بإضاءة جيدة</div><img id="dvprev" alt="معاينة الصورة" hidden>
+  <div class="dvrow"><button type="button" class="main alt" data-dvpick="dvcam">📷 الكاميرا</button><button type="button" class="main alt" data-dvpick="dvgal">🖼️ من المعرض</button></div>
+  <input id="dvcam" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden><input id="dvgal" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+  <button type="button" class="main" id="dvgo" disabled>تحليل الجهاز</button>
+  <small class="dvnote">تُرسل الصورة لخدمة ذكاء اصطناعي (Anthropic) للتحليل ولا يحفظها المتجر. لا تصوّر معلومات خاصة.</small>
+  <div id="dvout" aria-live="polite"></div></div>`;
+  $("#ov").classList.add("show");
+}
+async function dvLoad(f){
+  const out=$("#dvout"),go=$("#dvgo");dvImg="";go.disabled=true;out.innerHTML="";
+  const seq=++dvSeq;
+  try{
+    if(!/^image\/(jpeg|png|webp)$/.test(f.type))throw 0;
+    let d=await readImg(f,1280,.85);if(d.length>1300000)d=await readImg(f,1000,.7);
+    if(seq!==dvSeq)return;
+    if(d.length>1400000||!d.startsWith("data:image/jpeg;base64,"))throw 0;
+    dvImg=d;const p=$("#dvprev");p.src=d;p.hidden=false;$("#dvdrop").hidden=true;go.disabled=false;
+  }catch(x){out.innerHTML='<div class="err">تعذّر قراءة الصورة. استخدم JPEG أو PNG أو WebP.</div>';}
+}
+async function dvAnalyze(){
+  if(dvBusy||!dvImg)return;dvBusy=true;const seq=dvSeq,go=$("#dvgo"),out=$("#dvout");go.disabled=true;
+  out.innerHTML='<div class="dvload"><i></i>جاري تحليل الصورة…</div>';
+  const r=await api("ai/device-recognize",{image:dvImg.split(",")[1],mimeType:"image/jpeg"});
+  dvBusy=false;
+  if(seq!==dvSeq||!out.isConnected)return;
+  go.disabled=false;
+  if(!r.ok){out.innerHTML=`<div class="err">${esc(r.error||"تعذّر التحليل")}</div>`;return;}
+  dvShow(r);
+}
+const dvManual=b=>`<div class="dvman"><input id="dvmi" maxlength="60" placeholder="أو اكتب الموديل، مثل: iPhone 13 Pro" value=""><button type="button" class="main alt" data-dvman="${esc(b||"")}">بحث</button></div>`;
+function dvShow(r){
+  dvRes=r;const out=$("#dvout");
+  if(!r.success){out.innerHTML=`<div class="ucard"><b>لم نتمكن من تحديد الموديل</b><br>${esc(r.reason||"")}<br>صوّر ظهر الجهاز أو واجهته بصورة أوضح.</div>${r.alternatives.map((x,i)=>`<button type="button" class="main alt" data-dvok="${i}">${esc(x.model)} ${esc(x.variant)}</button>`).join("")}${dvManual(r.brandHint)}`;return;}
+  out.innerHTML=`<div class="ucard"><b>تم التعرف على جهازك</b><br>الشركة: ${esc(r.brand)}<br>الموديل: ${esc(r.model)}<br>النسخة: ${esc(r.variant||"غير محددة")}<br>دقة التعرف التقديرية: ${Math.round(r.confidence*100)}%${r.reason?"<br><small>"+esc(r.reason)+"</small>":""}</div>
+  <button type="button" class="main" data-dvok="-1">✅ تأكيد: ${esc(r.model)} ${esc(r.variant)}</button>
+  ${r.alternatives.length?'<div class="dvalt">أو اختر:</div>'+r.alternatives.map((x,i)=>`<button type="button" class="main alt" data-dvok="${i}">${esc(x.model)} ${esc(x.variant)}</button>`).join(""):""}${dvManual(r.brandHint||r.brand)}`;
+}
+function dvProducts(brand,model,variant){
+  const r=NCAI.device(brand,model,variant),fv=favs(),out=$("#dvout");
+  const list=(t,l)=>l.length?`<h3 class="dvh">${t}</h3><div class="grid dvres">${l.map(x=>cardHTML(x,fv)).join("")}</div>`:"";
+  out.innerHTML=`<div class="ucard">جهازك: <b>${esc(model)} ${esc(variant)}</b></div>`+
+    (r.exact.length||r.check.length?list("المنتجات المناسبة لجهازك",r.exact)+list("⚠️ تأكد من نسخة جهازك (4G أو 5G) قبل الطلب",r.check)+'<small class="dvnote">تأكد من رقم موديل جهازك قبل الطلب، فبعض النسخ تختلف قطعها.</small>':'<div class="empty">تعرفنا على جهازك، لكن لا توجد حالياً منتجات مسجلة لهذا الموديل</div>')+
+    '<button type="button" class="main alt" data-dvback>تغيير الموديل</button>';
+}
+document.addEventListener("click",e=>{
+  const fav=e.target.closest(".dvres [data-fav]");
+  if(fav){const on=favs().has(Number(fav.dataset.fav));fav.classList.toggle("on",on);fav.setAttribute("aria-pressed",on);return;}
+  const t=e.target.closest("button");if(!t)return;const d=t.dataset;
+  if(d.dvopen!==undefined)dvOpen();
+  else if(d.dvpick){$("#"+d.dvpick).click();}
+  else if(t.id==="dvgo")dvAnalyze();
+  else if(d.dvok!==undefined){const x=+d.dvok<0?dvRes:dvRes.alternatives[+d.dvok];dvProducts(dvRes.brand||dvRes.brandHint,x.model,x.variant);}
+  else if(d.dvman!==undefined){const v=$("#dvmi").value.trim();if(v)dvProducts(d.dvman||v,v,"");}
+  else if(d.dvback!==undefined)dvShow(dvRes);
+});
+document.addEventListener("change",e=>{if(e.target.id!=="dvcam"&&e.target.id!=="dvgal")return;const f=e.target.files[0];e.target.value="";if(f)dvLoad(f);});
 addEventListener("pagehide",()=>{if(supWasOpen){supWasOpen=false;supWipe();}});
 async function chatPost(body){
   if(scBusy)return false;scBusy=true;
@@ -1416,6 +1479,29 @@ header .logo img{height:58px}
 #picview img{width:100%;height:100%;object-fit:contain;background:#fff;max-height:80vh}
 #picview button{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;width:46px;height:46px;border:0;border-radius:50%;background:#fff;color:#000;font-size:28px;cursor:pointer}
 #grid .pic.photo{cursor:zoom-in}
+header .search{position:relative}
+header .search input{padding-left:52px!important}
+#camq{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:38px;height:38px;border:0;border-radius:50%;background:#e1f3f0;color:#0b7f77;display:grid;place-items:center;cursor:pointer}
+#camq svg{width:22px;height:22px}
+.dvban{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;border:1px solid #0f9d9433;border-radius:18px;background:linear-gradient(135deg,#102842,#14506a);color:#fff;padding:12px 14px;font:800 15px Cairo,sans-serif;text-align:start}
+.dvban svg{width:30px;height:30px;flex:none;color:#E6C36A}
+.dvban small{display:block;font-weight:600;font-size:12px;opacity:.75}
+.dvdrop{border:2px dashed #0f9d9466;border-radius:16px;padding:34px 12px;text-align:center;color:#667085}
+#dvprev{display:block;width:100%;max-height:260px;object-fit:contain;border-radius:14px}
+#dvprev[hidden],.dvdrop[hidden]{display:none}
+.dvrow{display:flex;gap:8px}
+#panel .pb .main{margin-top:8px}
+.dvnote{display:block;margin-top:8px;font-size:12px;color:#667085}
+#dvout{margin-top:12px}
+.dvload{text-align:center;font-weight:700}
+.dvload i{display:block;width:38px;height:38px;margin:0 auto 8px;border-radius:50%;border:4px solid #0f9d9433;border-top-color:#0f9d94;animation:dvspin .8s linear infinite}
+@keyframes dvspin{to{transform:rotate(360deg)}}
+.dvman{display:flex;gap:8px;align-items:flex-end;margin-top:8px}
+.dvman input{flex:1;min-width:0;border:1px solid #cbd5e1;border-radius:12px;padding:12px;font:inherit;font-size:16px}
+#panel .pb .dvman .main{width:auto}
+.dvalt{margin-top:10px;font-weight:700}
+.dvh{font-size:15px;margin-top:10px}
+#panel .dvres{grid-template-columns:repeat(2,1fr)}
 .scimg{cursor:pointer;display:block;max-width:200px;max-height:240px;min-width:80px;min-height:60px;border-radius:12px}
 .scdl{border:0;background:#e6edfc;color:#12285a;border-radius:10px;padding:8px 10px;font:inherit;font-weight:700}
 #sctyping{align-self:flex-end;background:#dbe6fc;border-radius:16px;padding:10px 14px;display:flex;gap:5px;flex:none}
@@ -1515,7 +1601,7 @@ header .logo img{height:58px}
 </script>
 <script>count();</script>
 <link rel="stylesheet" href="ai-search.css">
-<script src="ai-search.js?v=2"></script>
+<script src="ai-search.js?v=3"></script>
 <style id="ncdesk">
 /* شاشة الكمبيوتر: عرض موحد ومتمركز للرأس والواجهة والمنتجات. الهاتف لا يتأثر */
 @media(min-width:900px){

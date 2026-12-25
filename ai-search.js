@@ -41,6 +41,46 @@ function search(query){
   return{list:out.map(o=>o.x),exact:out.some(o=>o.exact)};
 }
 
+/* ---------- مطابقة صارمة: الجهاز ← قطع المتجر ---------- */
+const BRANDS=[["apple",/ايفون|ايباد|ابل|iphone|ipad|apple/],["samsung",/سامسونج|سامسونك|samsung|galaxy/],["huawei",/هواوي|هونر|huawei|honou?r/],["transsion",/انفنكس|تكنو|ايتل|infinix|tecno|itel/],["realme",/ريلمي|realme/],["oppo",/اوبو|oppo/],["xiaomi",/شاومي|ريدمي|بوكو|xiaomi|redmi|poco/],["vivo",/فيفو|vivo/]];
+/* أكواد سامسونج المستعملة بأسماء المتجر */
+const CODES={A022:"A02",A025:"A02S",A035:"A03",A037:"A03S",A042:"A04E",A127:"A12",A145:"A14",A325:"A32"};
+const low=s=>String(s).toLowerCase().replace(/[أإآ]/g,"ا");
+const brandOf=s=>{const b=BRANDS.find(([,re])=>re.test(low(s)));return b?b[0]:"";};
+const isPad=s=>/ايباد|باد |ipad|\bpad\b|\btab\b/.test(low(s));
+function modelKey(seg,brand){
+  let s=low(seg).toUpperCase().replace(/\([^)]*\)/g," ").replace(/W\s*\/\s*F/g," ");
+  const net=(s.match(/\b([45])G\b/)||[])[0]||"";
+  s=s.replace(/\b[45]G\b/g," ").replace(/\b20(1|2)\d\b/g," ").replace(/[\u0600-\u06FF]+/g," ")
+    .replace(/\b(IPHONE|IPAD|GALAXY|APPLE|SAMSUNG|HUAWEI|HONOU?R|INFINIX|TECNO|REALME|OPPO|XIAOMI|VIVO|PAD|TAB|LCD|FULL|AMOLED|OLED|SOFT|INC|ORG|SUPER|SAMURAI|SEC|S-?ZONE|SZ|MONSTER|ITRUCOLOR|KIN|POTA|BOOTA|HCG|NEW|BRAND|RUBBER|H-FIX|GOLD|HICAP|GENERATION|GEN)\b/g," ")
+    .replace(/\bHD\+|\+HD\b/g," ").replace(/\bZ\s*$/," ").replace(/(\d)(ST|ND|RD|TH)\b/g,"$1").replace(/\+/g," PLUS ").replace(/\s+/g," ").trim();
+  if(brand!=="transsion")s=s.replace(/\bHD\b/g," "); // SMART 8 HD موديل مستقل عن SMART 8
+  if(brand==="samsung"){s=s.replace(/^(A\d{3})\s*[FP]?$/,(m,c)=>CODES[c]||m);}
+  s=s.replace(/[^A-Z0-9.]/g,"");
+  if(brand==="apple")s=s.replace(/^(\d+)G$/,"$1").replace(/^XG$/,"X").replace(/^([78])P$/,"$1PLUS").replace(/^XMAX$/,"XSMAX");
+  return{key:s,net};
+}
+function productModels(n){
+  const clean=String(n).replace(/\([^)]*\)/g," ").replace(/W\s*\/\s*F/gi," ");
+  let brand=brandOf(clean),pad=isPad(clean);const nameNet=(clean.match(/\b[45]G\b/i)||[""])[0].toUpperCase();
+  return clean.split("/").map(seg=>{const b=brandOf(seg)||brand;brand=b;const m=modelKey(seg,b);return{brand:b,pad,key:m.key,net:m.net,nameNet};}).filter(m=>m.brand&&m.key);
+}
+/* exact: نفس الموديل والنسخة. check: نفس الموديل لكن القطعة محددة بنسخة 4G/5G والنسخة غير معروفة */
+function device(brand,model,variant){
+  const b=brandOf(brand)||brandOf(model);if(!b)return{exact:[],check:[]};
+  const d=modelKey(model,b),net=(variant||d.net||"").toUpperCase(),pad=isPad(model+" ");
+  const rank=search(model).list,exact=[],check=[];
+  for(const x of P){
+    if(x.h||!d.key)continue;
+    const hits=productModels(x.n).filter(m=>m.brand===b&&m.pad===pad&&m.key===d.key);
+    if(!hits.length||hits.every(m=>m.net&&net&&m.net!==net))continue;
+    (hits.some(m=>!m.net||m.net===net)?exact:check).push(x);
+  }
+  const pos=x=>{const i=rank.indexOf(x);return i<0?999:i;};
+  exact.sort((x,y)=>pos(x)-pos(y));
+  return{exact,check};
+}
+
 /* ---------- الواجهة ---------- */
 let uid=0,aiOn=false;
 fetch("/api/health").then(r=>r.json()).then(j=>{aiOn=!!j.ai&&j.ai!=="none";}).catch(()=>{});
@@ -125,5 +165,5 @@ function fit(){$("#panel").style.bottom=$("#nclog")&&vv?Math.max(0,innerHeight-v
 if(vv){vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);}
 new MutationObserver(fit).observe($("#panel"),{childList:true});
 
-window.NCAI={search,loading,emptyHTML};
+window.NCAI={search,loading,emptyHTML,device};
 })();
