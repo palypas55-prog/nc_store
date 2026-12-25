@@ -199,6 +199,7 @@ async function savePhoto(env, key, rec) {
   } catch (e) { console.error("save photo failed"); }
 }
 async function deviceRecognize(env, request, b, a) {
+  if (!a) return json({ error: "سجّل الدخول لاستخدام البحث بالكاميرا" }, 401);
   const admin = !!(a && a.admin);
   // قبل التفعيل للزبائن: المدير وحده يجرّبها
   const claim = String(b.model || "").replace(/[^\p{L}\p{N} \-+/().]/gu, "").trim().slice(0, 60);

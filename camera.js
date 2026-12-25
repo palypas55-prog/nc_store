@@ -245,6 +245,7 @@ async function searchPic(p){
   busy=true;const my=job;
   const r=await api("ai/device-recognize",{image:p.data.split(",")[1],mimeType:"image/jpeg"});
   if(r.ok)p.result=r;
+  else if(!prof){close();return;} /* انتهت الجلسة: نافذة الدخول */
   if(my!==job)return;
   busy=false;
   if(!r.ok)layer("sheet","البحث بالصورة",`<p class="err">${esc(r.error||"تعذّر البحث")}</p><button type="button" class="go" data-nc="retry">إعادة المحاولة</button>${manual}`);
@@ -308,6 +309,8 @@ function onClick(e){
 }
 let opener=null,overflow="";
 function open(){
+  /* الميزة لأصحاب الحسابات فقط */
+  if(!prof&&!tok){authOpen("login");return;}
   if(!root)build();if(!root.hidden)return;
   opener=document.activeElement;if(opener&&opener.blur)opener.blur();
   overflow=document.body.style.overflow;document.body.style.overflow="hidden";
