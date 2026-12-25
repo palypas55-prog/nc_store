@@ -81,6 +81,22 @@ function device(brand,model,variant){
   return{exact,check};
 }
 
+/* ---------- ما يكتبه الزبون ← جهاز ---------- */
+/* أرقام Apple من صفحة الدعم الرسمية support.apple.com/108044 */
+const ANUM="iPhone 17e:3575,3635,3634;iPhone 17 Pro Max:3257,3525,3527,3526;iPhone 17 Pro:3256,3522,3524,3523;iPhone 17:3258,3519,3521,3520;iPhone Air:3260,3516,3518,3517;iPhone 16e:3212,3408,3410,3409;iPhone 16 Pro Max:3084,3295,3297,3296;iPhone 16 Pro:3083,3292,3294,3293;iPhone 16 Plus:3082,3289,3291,3290;iPhone 16:3081,3286,3288,3287;iPhone 15 Pro Max:2849,3105,3108,3106;iPhone 15 Pro:2848,3101,3104,3102;iPhone 15 Plus:2847,3093,3096,3094;iPhone 15:2846,3089,3092,3090;iPhone 14 Pro Max:2651,2893,2896,2895,2894;iPhone 14 Pro:2650,2889,2892,2891,2890;iPhone 14 Plus:2632,2885,2888,2887,2886;iPhone 14:2649,2881,2884,2883,2882;iPhone 13 Pro Max:2484,2641,2644,2645,2643;iPhone 13 Pro:2483,2636,2639,2640,2638;iPhone 13:2482,2631,2634,2635,2633;iPhone 13 mini:2481,2626,2629,2630,2628;iPhone 12 Pro Max:2342,2410,2412,2411;iPhone 12 Pro:2341,2406,2408,2407;iPhone 12:2172,2402,2404,2403;iPhone 12 mini:2176,2398,2400,2399;iPhone 11 Pro:2160,2217,2215;iPhone 11 Pro Max:2161,2220,2218;iPhone 11:2111,2223,2221;iPhone XS:1920,2097,2098,2099,2100;iPhone XS Max:1921,2101,2102,2103,2104;iPhone XR:1984,2105,2106,2107,2108;iPhone X:1865,1901,1902";
+const AR=[[/برو/g," pro "],[/ماكس|مكس/g," max "],[/بلس/g," plus "],[/ميني/g," mini "],[/الترا/g," ultra "],[/نوت/g," note "],[/هوت/g," hot "],[/سمارت/g," smart "],[/اكس/g," x "]];
+/* يرجع {brand,model,variant} أو {code} (يحتاج ذكاء اصطناعي) أو null (ناقص اسم الشركة) */
+function typed(text){
+  let t=String(text).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).trim();
+  const a=t.match(/\bA\s?(\d{4})\b/i);
+  if(a){const hit=ANUM.split(";").map(x=>x.split(":")).find(([,n])=>n.split(",").includes(a[1]));return hit?{brand:"Apple",model:hit[0],variant:"",number:"A"+a[1]}:{code:t};}
+  if(/\bSM-?[A-Z]\d{3}|^(CPH|RMX)\d{4}/i.test(t))return{code:t};
+  const b=brandOf(t);if(!b)return null;
+  AR.forEach(([re,v])=>t=t.replace(re,v));
+  const variant=((t.match(/\b[45]g\b/i)||[""])[0]).toUpperCase();
+  return{brand:b,model:t.replace(/\b[45]g\b/ig,"").replace(/\s+/g," ").trim(),variant};
+}
+
 /* ---------- الواجهة ---------- */
 let uid=0,aiOn=false;
 fetch("/api/health").then(r=>r.json()).then(j=>{aiOn=!!j.ai&&j.ai!=="none";}).catch(()=>{});
@@ -165,5 +181,5 @@ function fit(){$("#panel").style.bottom=$("#nclog")&&vv?Math.max(0,innerHeight-v
 if(vv){vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);}
 new MutationObserver(fit).observe($("#panel"),{childList:true});
 
-window.NCAI={search,loading,emptyHTML,device};
+window.NCAI={search,loading,emptyHTML,device,typed,bot};
 })();
