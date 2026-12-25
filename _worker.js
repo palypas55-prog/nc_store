@@ -62,6 +62,8 @@ const okImg = (s, max) => {
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(s);
   return !!m && m[2].startsWith(MAGIC[m[1]]);
 };
+// الزبون يرى رسائل آخر 24 ساعة منذ آخر خروج، والمدير يحتفظ بكل المحادثة
+const supSeen = th => { const from = Math.max(th.cut || 0, Date.now() - 86400000); return th.msgs.filter(m => m.at > from).slice(-100); };
 // مرفقات الدعم: صور وملفات محددة، حد أقصى ~2MB
 const SUP_EXT = /\.(pdf|zip|rar|docx?|xlsx?|txt)$/i;
 async function supAttach(env, phone, f) {
@@ -71,7 +73,7 @@ async function supAttach(env, phone, f) {
     if (!SUP_EXT.test(name) || data.length > 2800000 || !/^data:[^;,]*;base64,[A-Za-z0-9+/=]+$/.test(data)) return null;
   } else name = name || "صورة.jpg";
   const id = rnd(8);
-  await env.DB.put("sf:" + phone + ":" + id, JSON.stringify({ name, data }), { expirationTtl: 60 * 60 * 24 * 90 });
+  await env.DB.put("sf:" + phone + ":" + id, JSON.stringify({ name, data }));
   return { t: (img ? "📷 " : "📎 ") + name, file: { id, name, img: img ? 1 : 0 } };
 }
 function imgResp(d, cache) {
@@ -272,10 +274,11 @@ async function lyApply(env, o) {
 }
 const pendingCount = async env => soft(env.DB.list({ prefix: "p:" }).then(r => r.keys.length), 0);
 const newOrdersCount = async env => soft(env.DB.list({ prefix: "n:" }).then(r => r.keys.length), 0);
+const getFavs = async (env, phone) => JSON.parse((await env.DB.get("fv:" + phone)) || "[]");
 async function session(env, user, phone) {
   const cat = await readCatalog(env);
   const admin = phone === ADMIN_PHONE;
-  return { token: await newSession(env, phone, user.pv), profile: profile(user), prices: pricesMap(cat.items, admin), admin, pending: admin ? await pendingCount(env) : 0, orders: admin ? await newOrdersCount(env) : 0 };
+  return { favs: await getFavs(env, phone), token: await newSession(env, phone, user.pv), profile: profile(user), prices: pricesMap(cat.items, admin), admin, pending: admin ? await pendingCount(env) : 0, orders: admin ? await newOrdersCount(env) : 0 };
 }
 
 export default {
@@ -321,7 +324,7 @@ async function handle(request, env, ctx) {
         if (route === "me") {
           if (!a) return json({ error: "انتهت الجلسة" }, 401);
           const cat = await readCatalog(env);
-          return json({ profile: profile(a.user), prices: pricesMap(cat.items, a.admin), admin: a.admin, pending: a.admin ? await pendingCount(env) : 0, orders: a.admin ? await newOrdersCount(env) : 0, sup: a.admin ? await soft(env.DB.list({ prefix: "sa:" }).then(r => r.keys.length), 0) : (await env.DB.get("su:" + a.phone)) ? 1 : 0 });
+          return json({ favs: await getFavs(env, a.phone), profile: profile(a.user), prices: pricesMap(cat.items, a.admin), admin: a.admin, pending: a.admin ? await pendingCount(env) : 0, orders: a.admin ? await newOrdersCount(env) : 0, sup: a.admin ? await soft(env.DB.list({ prefix: "sa:" }).then(r => r.keys.length), 0) : (await env.DB.get("su:" + a.phone)) ? 1 : 0 });
         }
         if (route === "loyalty") {
           if (!a) return json({ error: "انتهت الجلسة" }, 401);
@@ -349,7 +352,7 @@ async function handle(request, env, ctx) {
           if (!a || a.admin) return json({ error: "غير مصرّح" }, 403);
           const th = JSON.parse((await env.DB.get("sc:" + a.phone)) || "null") || { msgs: [] };
           if (await env.DB.get("su:" + a.phone)) await soft(env.DB.delete("su:" + a.phone));
-          return json({ msgs: th.msgs.slice(-100) });
+          return json({ msgs: supSeen(th) });
         }
         if (route === "admin/resets") {
           const ks = await listAll(env, "rc:");
@@ -383,7 +386,7 @@ async function handle(request, env, ctx) {
           const ph = normPhone(route.slice(14));
           const th = JSON.parse((await env.DB.get("sc:" + ph)) || "null") || { msgs: [] };
           if (await env.DB.get("sa:" + ph)) await soft(env.DB.delete("sa:" + ph));
-          return json({ name: th.name || "", msgs: th.msgs.slice(-100) });
+          return json({ name: th.name || "", msgs: th.msgs });
         }
         if (route === "admin/batches") {
           const ks = (await listAll(env, "bl:")).slice(-100).reverse();
@@ -868,6 +871,20 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         }
         return json({ ok: true, sup });
       }
+      if (route === "favs") {
+        if (!a) return json({ error: "انتهت الجلسة" }, 401);
+        if (!Array.isArray(b.ids)) return json({ error: "طلب غير صحيح" }, 400);
+        const ids = [...new Set(b.ids.filter(x => Number.isInteger(x) && x >= 0))].slice(0, 500);
+        await env.DB.put("fv:" + a.phone, JSON.stringify(ids));
+        return json({ ok: true });
+      }
+      if (route === "support/clear") {
+        if (!a || a.admin) return json({ error: "غير مصرّح" }, 403);
+        const th = JSON.parse((await env.DB.get("sc:" + a.phone)) || "null");
+        if (th) { th.cut = Date.now(); await env.DB.put("sc:" + a.phone, JSON.stringify(th)); }
+        await env.DB.delete("su:" + a.phone);
+        return json({ ok: true });
+      }
       if (route === "support/send") {
         if (!a || a.admin) return json({ error: "غير مصرّح" }, 403);
         if (await hit(env, "sup:" + a.phone, 40, 3600)) return json({ error: "رسائل كثيرة، حاول لاحقاً" }, 429);
@@ -879,13 +896,13 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         }
         const t = att ? att.t : safe(b.t, 600); if (!t) return json({ error: "اكتب رسالتك" }, 400);
         const th = JSON.parse((await env.DB.get("sc:" + a.phone)) || "null") || { msgs: [] };
-        th.name = a.user.name; th.msgs.push({ f: "u", t, at: Date.now(), ...(att ? { file: att.file } : {}) }); th.msgs = th.msgs.slice(-200);
+        th.name = a.user.name; th.msgs.push({ f: "u", t, at: Date.now(), ...(att ? { file: att.file } : {}) }); th.msgs = th.msgs.slice(-1000);
         bg(ctx, notify(env, "💬 رسالة دعم فني من " + a.user.name + " (" + a.phone + "):\n" + t));
-        const bt = att ? "" : await aiReply(env, th, a);
+        const bt = att ? "" : await aiReply(env, { ...th, msgs: supSeen(th) }, a);
         if (bt) th.msgs.push({ f: "b", t: bt, at: Date.now() });
         await Promise.all([env.DB.put("sc:" + a.phone, JSON.stringify(th)), env.DB.put("sa:" + a.phone, "1")]);
         await bump(env);
-        return json({ ok: true, msgs: th.msgs.slice(-100) });
+        return json({ ok: true, msgs: supSeen(th) });
       }
       if (route === "admin/aitest") {
         if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
@@ -901,9 +918,9 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         const att = b.file ? await supAttach(env, ph, b.file) : null;
         if (b.file && !att) return json({ error: "الملف غير مدعوم أو أكبر من 2 ميغا" }, 400);
         const t = att ? att.t : safe(b.t, 600); if (!t) return json({ error: "اكتب الرد" }, 400);
-        th.msgs.push({ f: "a", t, at: Date.now(), ...(att ? { file: att.file } : {}) }); th.msgs = th.msgs.slice(-200);
+        th.msgs.push({ f: "a", t, at: Date.now(), ...(att ? { file: att.file } : {}) }); th.msgs = th.msgs.slice(-1000);
         await Promise.all([env.DB.put("sc:" + ph, JSON.stringify(th)), env.DB.put("su:" + ph, "1", { expirationTtl: 60 * 60 * 24 * 30 }), env.DB.delete("sa:" + ph)]);
-        return json({ ok: true, msgs: th.msgs.slice(-100) });
+        return json({ ok: true, msgs: th.msgs });
       }
       if (route === "rate") {
         if (!a) return json({ error: "انتهت الجلسة" }, 401);
