@@ -35,6 +35,8 @@
 #nccam .rm{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#000b;font-size:16px;line-height:1}
 #nccam .card p.dev{margin-top:-6px;color:#9fe8df}
 #nccam .strip p{grid-column:1/-1;margin:18px 0;text-align:center;color:#a5a5aa;font-size:13px}
+#nccam .pickalbum{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px;border-radius:12px;border:1px dashed #ffffff55}
+#nccam .pickalbum small{color:#a5a5aa;font-size:12px}
 #nccam .strip.hist{display:flex;flex-direction:column;gap:4px}
 #nccam .hist button{display:flex;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:10px;background:#232327;font-size:13px}
 #nccam .hist small{color:#a5a5aa}
@@ -51,7 +53,7 @@
 #nccam .card .hd svg{width:18px;height:18px}
 #nccam input#ncq{width:100%;height:48px;border:1px solid #ffffff40;border-radius:14px;background:#000a;color:#fff;font:inherit;font-size:16px;padding:0 14px}
 #nccam .sug,#nccam .res,#nccam .plist{display:flex;flex-direction:column;gap:6px}
-#nccam .sug button[data-nc=pick]{display:flex;flex-direction:column;align-items:flex-start;padding:8px 12px;border-radius:12px;background:#ffffff14;border:1.5px solid transparent}
+#nccam .sug button[data-nc=pick],#nccam .sug button[data-nc=pick-other]{display:flex;flex-direction:column;align-items:flex-start;padding:8px 12px;border-radius:12px;background:#ffffff14;border:1.5px solid transparent}
 #nccam .sug button[aria-pressed=true]{border-color:#3fd0c3;background:#0f9d9433}
 #nccam .sug small{color:#b4b4ba;font-size:12px}
 #nccam .go,#nccam .alt{min-height:46px;border-radius:14px;padding:8px 14px;font-weight:700;width:100%}

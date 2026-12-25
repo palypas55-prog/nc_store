@@ -150,7 +150,7 @@ async function start(){
   try{
     const s=await md.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});
     if(my!==seq||root.hidden){s.getTracks().forEach(t=>t.stop());return;}
-    stream=s;const v=q("video");v.srcObject=s;await v.play().catch(()=>{});
+    stream=s;const v=q("video");v.muted=true;v.srcObject=s;await v.play().catch(()=>{});
   }catch(e){if(my===seq)message(e&&e.name==="NotAllowedError"?"لم يُسمح باستخدام الكاميرا. فعّل الإذن من إعدادات المتصفح، أو اضغط زر التصوير أو «عرض المزيد».":"تعذّر تشغيل الكاميرا. اضغط زر التصوير لفتح كاميرا الجهاز.");}
 }
 function setLit(on){lit=on;const b=q(".flash");b.classList.toggle("off",!on);b.setAttribute("aria-pressed",on);q(".torch").classList.toggle("on",on);}
@@ -164,7 +164,7 @@ async function shot(){
   if(!stream||!v.videoWidth){q("#nccam-native").click();return;}
   const k=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement("canvas");
   c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext("2d").drawImage(v,0,0,c.width,c.height);
-  const p=addPic(c.toDataURL("image/jpeg",.85));tab="album";drawDock();preview(p);
+  const p=addPic(c.toDataURL("image/jpeg",.85));tab="album";drawDock();searchPic(p);
 }
 async function addFiles(files){
   let last=null,bad=0;
@@ -174,7 +174,7 @@ async function addFiles(files){
   if(root.hidden)return;
   tab="album";drawDock();
   if(bad)toast("تعذّرت قراءة "+(bad===1?"صورة":"بعض الصور"));
-  if(last&&files.length===1)preview(last);
+  if(last&&files.length===1)searchPic(last);
 }
 function drawDock(){
   root.querySelectorAll("[role=tab]").forEach(b=>b.setAttribute("aria-selected",b.dataset.nc===tab));
@@ -182,7 +182,7 @@ function drawDock(){
   if(tab==="album"){
     const list=album.slice();
     box.className="strip";
-    box.innerHTML=list.length?list.map((p,i)=>`<div class="cell"><button type="button" class="thumb" data-nc="pic" data-i="${i}" aria-label="صورة ${i+1}"><img src="${p.data}" alt=""></button><button type="button" class="rm" data-nc="rm" data-i="${i}" aria-label="حذف صورة ${i+1}">×</button></div>`).join(""):'<p>صورك التي تلتقطها أو تختارها تظهر هنا</p>';
+    box.innerHTML=list.length?list.map((p,i)=>`<div class="cell"><button type="button" class="thumb" data-nc="pic" data-i="${i}" aria-label="صورة ${i+1}"><img src="${p.data}" alt=""></button><button type="button" class="rm" data-nc="rm" data-i="${i}" aria-label="حذف صورة ${i+1}">×</button></div>`).join(""):'<button type="button" class="pickalbum" data-nc="more"><b>افتح ألبوم الصور</b><small>اختر صورة جهازك ليبدأ البحث</small></button>';
     box.list=list;
   }else{
     const list=hist();box.className="strip hist";box.list=list;
@@ -236,32 +236,46 @@ async function lookup(){
   if(!r.ok||!r.success){found=[];q(".sug").innerHTML=`<p class="err">${esc(r.error||r.reason||"لم نتعرف على هذا الرمز. اكتب اسم الشركة مع الموديل.")}</p>`;return;}
   found=fromAI(r);q(".sug").innerHTML='<p>نتيجة الذكاء الاصطناعي، طابقها مع جهازك قبل التأكيد:</p>'+rows();
 }
-function preview(p){
+const manual='<button type="button" class="alt" data-nc="type">اكتب رقم الموديل للجهاز</button>';
+async function searchPic(p){
+  if(busy&&cur===p)return;
   cur=p;picked=null;found=[];
-  layer("full","معاينة الصورة",`<img class="prev" src="${p.data}" alt="صورة الجهاز"><div class="res" aria-live="polite"></div><div class="acts"><button type="button" class="go" data-nc="analyze">تحليل الجهاز</button><button type="button" class="alt" data-nc="del">حذف الصورة</button></div><p class="note">عند التحليل تصل صورتك للمتجر وتُحفظ ٧ أيام، وقد تُحلّل عبر Cloudflare AI. لا تصوّر معلومات خاصة.</p>`);
-}
-async function analyze(){
-  if(busy||!cur)return;busy=true;const my=job,res=q(".res"),btn=q("[data-nc=analyze]");
-  btn.disabled=true;res.innerHTML='<p class="wait">جاري تحليل الصورة…</p>';picked=null;found=[];
-  const r=await api("ai/device-recognize",{image:cur.data.split(",")[1],mimeType:"image/jpeg"});
+  if(p.result)return showResult(p.result);
+  layer("sheet","البحث بالصورة",`<img class="prev" src="${p.data}" alt="صورة الجهاز"><p class="wait" role="status">جاري البحث…</p>`);
+  busy=true;const my=job;
+  const r=await api("ai/device-recognize",{image:p.data.split(",")[1],mimeType:"image/jpeg"});
+  if(r.ok)p.result=r;
   if(my!==job)return;
-  busy=false;btn.disabled=false;
-  const manual='<button type="button" class="alt" data-nc="type">اكتب رقم الموديل للجهاز</button>';
-  if(!r.ok){res.innerHTML=`<p class="err">${esc(r.error||"تعذّر التحليل")}</p>${manual}`;return;}
-  found=fromAI(r);if(!r.success)found.forEach(f=>f.note="احتمال");
-  res.innerHTML=found.length?`<p>${r.success?"اختر جهازك ثم أكّده:":"الصورة غير كافية للجزم. إن كان جهازك هنا فاختره:"}</p><div class="sug">${rows()}</div>${manual}`:`<p class="err">${esc(r.reason||"لم نتمكن من تحديد الموديل")}</p>${manual}`;
+  busy=false;
+  if(!r.ok)layer("sheet","البحث بالصورة",`<p class="err">${esc(r.error||"تعذّر البحث")}</p><button type="button" class="go" data-nc="retry">إعادة المحاولة</button>${manual}`);
+  else showResult(r);
+}
+/* النتيجة الواثقة تعرض قطعها فوراً مع بقية الاحتمالات للتصحيح، وغيرها يُترك للزبون */
+function showResult(r){
+  found=fromAI(r);
+  if(r.success&&found.length){
+    const d=found[0].d;
+    remember({brand:d.brand,model:d.model,variant:d.variant,code:""});if(tab==="history")drawDock();
+    const others=found.slice(1);
+    products(d,`<p>تقدير من الصورة (${Math.round((r.confidence||0)*100)}%)، تأكد أنه جهازك قبل الطلب.</p>`,
+      others.length?`<p>ليس جهازك؟</p><div class="sug">${others.map((f,i)=>`<button type="button" data-nc="pick-other" data-i="${i+1}"><b dir="auto">${esc(label(f.d))}</b></button>`).join("")}</div>`:"");
+  }else{
+    found.forEach(f=>f.note="احتمال");
+    layer("sheet","البحث بالصورة",found.length?`<p>الصورة غير كافية للجزم. إن كان جهازك هنا فاختره:</p><div class="sug">${rows()}</div>${manual}`:`<p class="err">${esc(r.reason||"لم نتعرف على الجهاز. صوّر ظهر الهاتف كاملاً بإضاءة جيدة.")}</p>${manual}`);
+  }
 }
 function choose(i){
   picked=found[i];
+  if(!q("#ncq"))return confirmDevice(picked.d,picked.code); /* من نتيجة الصورة: اختيار مباشر */
   const s=q(".sug");s.innerHTML=rows()+confirmBtn();
   const i2=q("#ncq");if(i2)i2.blur();
   s.querySelector(".go").scrollIntoView({block:"nearest"});
 }
-function products(d){
+function products(d,note,extra){
   const r=d.ids?{exact:d.ids.map(i=>PM[i]).filter(Boolean),check:[]}:NCAI.device(d.brand,d.model,d.variant);
   const card=`<p class="dev" dir="auto">${esc([d.brand,d.code].filter(Boolean).join(" · "))}</p>`;
   const list=(t,l)=>l.length?`<h3>${t}</h3>`+l.map(x=>`<button type="button" class="prod" data-nc="prod" data-id="${x.id}"><img src="${NCAI.src(x)}" alt=""><span><b>${esc(x.n)}</b><em>${NCAI.priceHTML(x)}${x.s===0?" (غير متوفر)":""}</em></span></button>`).join(""):"";
-  layer("sheet",`<span dir="auto">${esc(label(d))}</span>`,`${card}<div class="plist">${r.exact.length||r.check.length?list("المنتجات المتوافقة مع جهازك",r.exact)+list("تأكد من نسخة جهازك (4G أو 5G) قبل الطلب",r.check):"<p>لا توجد قطع متوافقة مع هذا الموديل في المتجر حالياً. تأكد من رقم الموديل.</p>"}</div><button type="button" class="alt" data-nc="type">جهاز آخر</button>`);
+  layer("sheet",`<span dir="auto">${esc(label(d))}</span>`,`${card}${note||""}<div class="plist">${r.exact.length||r.check.length?list("المنتجات المتوافقة مع جهازك",r.exact)+list("تأكد من نسخة جهازك (4G أو 5G) قبل الطلب",r.check):"<p>لا توجد قطع متوافقة مع هذا الموديل في المتجر حالياً. تأكد من رقم الموديل.</p>"}</div>${extra||""}<button type="button" class="alt" data-nc="type">جهاز آخر</button>`);
 }
 function confirmDevice(d,code){
   const clean={brand:d.brand||BR[brandGuess(d.model)]||"",model:d.model,variant:d.variant||"",code:code||d.codes&&d.codes[0]||"",ids:d.ids};
@@ -280,15 +294,15 @@ function onClick(e){
   else if(c==="back")back();
   else if(c==="more")q("#nccam-gallery").click();
   else if(c==="album"||c==="history"){tab=c;drawDock();}
-  else if(c==="pic")preview(q(".strip").list[i]);
+  else if(c==="pic")searchPic(q(".strip").list[i]);
+  else if(c==="retry"&&cur)searchPic(cur);
+  else if(c==="pick-other")confirmDevice(found[i].d);
   else if(c==="hist")products(q(".strip").list[i]);
   else if(c==="clear"){try{localStorage.removeItem("nccamh");}catch(x){}drawDock();}
   else if(c==="pick")choose(i);
   else if(c==="confirm"&&picked)confirmDevice(picked.d,picked.code);
   else if(c==="own"){const t=NCAI.typed(q("#ncq").value.trim());found=[{d:{brand:/tecno|تكنو/i.test(q("#ncq").value)?"Tecno":/itel|ايتل/i.test(q("#ncq").value)?"itel":BR[t.brand],model:t.model,variant:t.variant},code:""}];choose(0);}
   else if(c==="lookup")lookup();
-  else if(c==="analyze")analyze();
-  else if(c==="del"){delPic(cur.id);back();drawDock();}
   else if(c==="rm"){delPic(q(".strip").list[i].id);drawDock();}
   else if(c==="prod"){const id=b.dataset.id;close();NCAI.detail(id);}
 }
