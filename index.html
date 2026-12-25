@@ -1136,7 +1136,7 @@ function picView(src,alt){
   document.body.appendChild(v);
 }
 document.addEventListener("click",e=>{
-  const i=e.target.closest&&e.target.closest("#grid .pic.photo, .dvres .pic.photo, .ncdetail > img, .dvpimg");if(!i)return;
+  const i=e.target.closest&&e.target.closest("#grid .pic.photo, .ncdetail > img, .dvpimg");if(!i)return;
   const img=i.tagName==="IMG"?i:i.querySelector("img:not(.wm)");if(!img)return;
   e.stopPropagation();picView(img.currentSrc||img.src,img.alt);
 },true);
@@ -1154,107 +1154,6 @@ document.addEventListener("click",async e=>{
   t.disabled=true;const r=await api("admin/photodel",{k:t.dataset.aphdel});if(r.ok)t.closest(".ucard").remove();else t.disabled=false;
 });
 
-/* ---- تعرّف على جهازك ---- */
-let dvImg="",dvBusy=false,dvRes=null,dvSeq=0,dvOk=false,dvDev=null;
-/* مدخلا الكاميرا والمعرض خارج النافذة حتى لا يضيعا أثناء التصوير */
-document.body.insertAdjacentHTML("beforeend",'<input id="dvcam" type="file" accept="image/*" capture="environment" hidden><input id="dvgal" type="file" accept="image/*" hidden>');
-const dvBot=()=>window.NCAI&&NCAI.bot?NCAI.bot(76):"🤖";
-function dvOpen(){
-  dvImg="";dvRes=null;dvOk=false;dvDev=null;dvSeq++;
-  $("#panel").innerHTML=`<div class="ph dvph">تعرّف على جهازك<button class="x" data-close aria-label="إغلاق">×</button></div><div class="pb dv">
-  <div class="dvhero">${dvBot()}<b>مساعد NC الذكي</b><small>صوّر جهازك أو اكتب موديله</small></div>
-  <div class="dvdrop" id="dvdrop">صوّر ظهر الهاتف كاملاً بإضاءة جيدة<div class="dvrow"><button type="button" class="main" data-dvpick="dvcam">📷 الكاميرا</button><button type="button" class="main alt" data-dvpick="dvgal">🖼️ المعرض</button></div><small>إذا لم تفتح الكاميرا أو رفضت إذنها، اختر الصورة من المعرض.</small></div>
-  <div id="dvshot" hidden><img id="dvprev" alt="معاينة صورة الجهاز"><div class="dvrow"><button type="button" class="main alt" data-dvpick="dvcam">↻ إعادة التصوير</button><button type="button" class="main alt" data-dvpick="dvgal">🖼️ تغيير الصورة</button></div><button type="button" class="dvlink" data-dvdel>حذف الصورة</button></div>
-  <label class="dvlab" for="dvmi">رقم أو اسم الموديل <small>(اختياري مع الصورة)</small></label>
-  <div class="dvman"><input id="dvmi" maxlength="60" dir="auto" autocomplete="off" placeholder="iPhone 13 Pro Max أو A2638"><button type="button" class="main alt" data-dvask>تأكيد الموديل</button></div>
-  <div id="dvconf" hidden></div>
-  <button type="button" class="main" id="dvgo" disabled>تحليل الجهاز</button>
-  <small class="dvnote">عند التحليل تصل صورتك للمتجر وتُحفظ ٧ أيام، وقد تُحلّل عبر Cloudflare AI. لا تصوّر معلومات خاصة.</small>
-  <div id="dvout" aria-live="polite"></div></div>`;
-  $("#ov").classList.add("show");
-}
-const dvModel=()=>($("#dvmi")?$("#dvmi").value.trim():"");
-function dvSync(){const g=$("#dvgo");if(g)g.disabled=dvBusy||(!dvImg&&!dvModel());}
-async function dvLoad(f){
-  if(!$("#dvmi"))dvOpen();else $("#ov").classList.add("show");
-  const out=$("#dvout"),seq=++dvSeq;out.innerHTML="";
-  try{
-    if(f.type&&!/^image\//.test(f.type))throw 0;
-    let d=await readImg(f,1280,.85);if(d.length>1300000)d=await readImg(f,1000,.7);
-    if(seq!==dvSeq)return;
-    if(d.length>1400000||!d.startsWith("data:image/jpeg;base64,"))throw 0;
-    dvImg=d;$("#dvprev").src=d;$("#dvshot").hidden=false;$("#dvdrop").hidden=true;
-  }catch(x){out.innerHTML='<div class="err">تعذّر قراءة الصورة، جرّب صورة أخرى.</div>';}
-  dvSync();
-}
-function dvAsk(){
-  const v=dvModel(),box=$("#dvconf");if(!v)return;
-  const t=NCAI.typed(v);box.hidden=false;
-  if(t===null){box.innerHTML='<div class="dvbox">اكتب اسم الشركة مع الموديل، مثل: <b dir="ltr">Samsung A15</b></div>';return;}
-  const name=t.code?v:t.model+(t.variant?" "+t.variant:"");
-  box.innerHTML=`<div class="dvbox">هل تؤكد أن موديل جهازك هو هذا؟<b dir="auto">${esc(t.number?t.number+" = "+name:name)}</b><div class="dvrow"><button type="button" class="main" data-dvyes>تأكيد الموديل</button><button type="button" class="main alt" data-dvedit>تعديل الموديل</button></div></div>`;
-  box.scrollIntoView({block:"nearest",behavior:"smooth"});
-}
-const dvCard=(t,brand,model,variant,extra)=>`<div class="ucard"><b>${t}</b><br>الشركة: ${esc(brand)}<br>الموديل: ${esc(model)}<br>الإصدار: ${esc(variant||"غير محدد")}${extra||""}</div>`;
-const BR={apple:"Apple",samsung:"Samsung",huawei:"Huawei / Honor",transsion:"Infinix / Tecno",realme:"Realme",oppo:"OPPO",xiaomi:"Xiaomi",vivo:"Vivo"};
-function dvProducts(d,head){
-  const r=NCAI.device(d.brand,d.model,d.variant),fv=favs();
-  const list=(t,l)=>l.length?`<h3 class="dvh">${t}</h3><div class="grid dvres">${l.map(x=>cardHTML(x,fv)).join("")}</div>`:"";
-  $("#dvout").innerHTML=(head||"")+
-    (r.exact.length||r.check.length?list("المنتجات المتوافقة مع جهازك",r.exact)+list("⚠️ تأكد من نسخة جهازك (4G أو 5G) قبل الطلب",r.check)+'<small class="dvnote">تأكد من رقم موديل جهازك قبل الطلب، فبعض النسخ تختلف قطعها.</small>':'<div class="empty">تعرفنا على جهازك، لكن لا توجد حالياً منتجات مسجلة لهذا الموديل</div>');
-}
-const dvTyped=(d,note)=>dvProducts(d,dvCard("جهازك",BR[d.brand]||d.brand,d.model,d.variant,note?"<br><small>"+esc(note)+"</small>":""));
-function dvShow(r){
-  dvRes=r;const out=$("#dvout");
-  const alts=r.alternatives.map((x,i)=>`<button type="button" class="main alt" data-dvok="${i}">${esc(x.model)} ${esc(x.variant)}</button>`).join("");
-  if(!r.success){out.innerHTML=`<div class="ucard"><b>لم نتمكن من تحديد الموديل</b><br>${esc(r.reason||"")}<br>أعد التصوير أو اكتب الموديل في الحقل.</div>${alts}`;return;}
-  out.innerHTML=dvCard("تم التعرف على جهازك",r.brand,r.model,r.variant,`<br>دقة التعرف التقديرية: ${Math.round(r.confidence*100)}%${r.reason?"<br><small>"+esc(r.reason)+"</small>":""}`)+
-    `<button type="button" class="main" data-dvok="-1">✅ تأكيد: ${esc(r.model)} ${esc(r.variant)}</button>${alts?'<div class="dvalt">أو اختر:</div>'+alts:""}`;
-}
-async function dvAnalyze(){
-  const v=dvModel();if(dvBusy||(!dvImg&&!v))return;
-  if(v&&!dvOk){dvAsk();return;}
-  const t=v?NCAI.typed(v):null,known=t&&!t.code?t:null,out=$("#dvout");
-  if(v&&t===null){dvAsk();return;}
-  if(!dvImg&&known){dvTyped(known);out.scrollIntoView({behavior:"smooth"});return;}
-  dvBusy=true;const seq=dvSeq;dvSync();
-  out.innerHTML=`<div class="dvload"><i></i>${dvImg?"جاري تحليل الصورة…":"جاري البحث عن الموديل…"}</div>`;
-  const body={};
-  if(dvImg){body.image=dvImg.split(",")[1];body.mimeType="image/jpeg";}
-  if(v)body.model=known?known.model:t.code;
-  const r=await api("ai/device-recognize",body);
-  dvBusy=false;dvSync();
-  if(seq!==dvSeq||!out.isConnected)return;
-  if(!r.ok){
-    if(known)dvTyped(known,(r.error||"تعذّر التحليل")+" — القطع حسب الموديل الذي أكدته، دون التحقق من الصورة.");
-    else out.innerHTML=`<div class="err">${esc(r.error||"تعذّر التحليل")}</div>`;
-    return;
-  }
-  dvRes=r;
-  if(!v){dvShow(r);return;}
-  if(!dvImg){dvShow(r);return;}
-  if(!known){dvShow(r);return;}
-  if(r.matches===false){
-    dvDev=known;
-    out.innerHTML=`<div class="ucard"><b>⚠️ الصورة لا تطابق الموديل المكتوب</b><br>كتبت: ${esc(known.model)}<br>في الصورة: ${esc(r.success?r.model+" "+r.variant:"غير واضح")}</div><button type="button" class="main" data-dvmine>اعتمد ما كتبت</button>${r.success?'<button type="button" class="main alt" data-dvok="-1">اعتمد ما في الصورة</button>':""}`;
-  }else dvTyped(known,r.matches===true?"✅ الصورة متوافقة مع الموديل (تقدير الذكاء الاصطناعي)":"لم نستطع التأكد من الصورة، القطع حسب الموديل الذي أكدته.");
-}
-document.addEventListener("click",e=>{
-  const fav=e.target.closest(".dvres [data-fav]");
-  if(fav){const on=favs().has(Number(fav.dataset.fav));fav.classList.toggle("on",on);fav.setAttribute("aria-pressed",on);return;}
-  const t=e.target.closest("button");if(!t)return;const d=t.dataset;
-  if(d.dvopen!==undefined){dvOpen();if(t.id==="camq")$("#dvcam").click();}
-  else if(d.dvpick){$("#"+d.dvpick).click();}
-  else if(d.dvdel!==undefined){dvImg="";dvSeq++;$("#dvshot").hidden=true;$("#dvdrop").hidden=false;$("#dvout").innerHTML="";dvSync();}
-  else if(d.dvask!==undefined)dvAsk();
-  else if(d.dvyes!==undefined){dvOk=true;$("#dvconf").innerHTML='<div class="dvbox ok">✅ تم تأكيد الموديل، اضغط «تحليل الجهاز»</div>';dvSync();}
-  else if(d.dvedit!==undefined){dvOk=false;$("#dvconf").hidden=true;$("#dvmi").focus();}
-  else if(t.id==="dvgo")dvAnalyze();
-  else if(d.dvmine!==undefined)dvTyped(dvDev,"حسب الموديل الذي كتبته.");
-  else if(d.dvok!==undefined){const x=+d.dvok<0?dvRes:dvRes.alternatives[+d.dvok],br=dvRes.brand||dvRes.brandHint;dvProducts({brand:br,model:x.model,variant:x.variant},dvCard("جهازك",br,x.model,x.variant));}
-});
-document.addEventListener("input",e=>{if(e.target.id!=="dvmi")return;dvOk=false;dvSeq++;$("#dvconf").hidden=true;$("#dvout").innerHTML="";dvSync();});
-document.addEventListener("change",e=>{if(e.target.id!=="dvcam"&&e.target.id!=="dvgal")return;const f=e.target.files[0];e.target.value="";if(f)dvLoad(f);});
 addEventListener("pagehide",()=>{if(supWasOpen){supWasOpen=false;supWipe();}});
 async function chatPost(body){
   if(scBusy)return false;scBusy=true;
@@ -1544,42 +1443,8 @@ header .search input{padding-left:52px!important}
 .dvban{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;border:1px solid #0f9d9433;border-radius:18px;background:linear-gradient(135deg,#102842,#14506a);color:#fff;padding:12px 14px;font:800 15px Cairo,sans-serif;text-align:start}
 .dvban svg{width:30px;height:30px;flex:none;color:#E6C36A}
 .dvban small{display:block;font-weight:600;font-size:12px;opacity:.75}
-.dvdrop{border:2px dashed #0f9d9466;border-radius:16px;padding:34px 12px;text-align:center;color:#667085}
-#dvprev{display:block;width:100%;max-height:260px;object-fit:contain;border-radius:14px}
-#dvprev[hidden],.dvdrop[hidden]{display:none}
-.dvrow{display:flex;gap:8px}
 #panel .pb .main{margin-top:8px}
-.dvnote{display:block;margin-top:8px;font-size:12px;color:#667085}
-#dvout{margin-top:12px}
-.dvload{text-align:center;font-weight:700}
-.dvload i{display:block;width:38px;height:38px;margin:0 auto 8px;border-radius:50%;border:4px solid #0f9d9433;border-top-color:#0f9d94;animation:dvspin .8s linear infinite}
-@keyframes dvspin{to{transform:rotate(360deg)}}
-.dvman{display:flex;gap:8px;align-items:flex-end;margin-top:8px}
-.dvman input{flex:1;min-width:0;border:1px solid #cbd5e1;border-radius:12px;padding:12px;font:inherit;font-size:16px}
-#panel .pb .dvman .main{width:auto}
-.dvalt{margin-top:10px;font-weight:700}
-.dvh{font-size:15px;margin-top:10px}
-#panel .dvres{grid-template-columns:repeat(2,1fr)}
-#panel .dvph{background:#102842}
-.dv .dvhero{display:flex;flex-direction:column;align-items:center;gap:4px;margin:-14px -14px 12px;padding:14px;background:linear-gradient(160deg,#102842,#0f6f78);color:#fff;border-radius:0 0 26px 26px;box-shadow:0 8px 20px #10284233}
-.dv .dvhero b{font-size:16px}.dv .dvhero small{opacity:.8}
-.dv .dvhero svg{animation:dvfloat 3s ease-in-out infinite}
-@keyframes dvfloat{50%{transform:translateY(-5px)}}
 .dv .main{border-radius:16px;transition:transform .15s,opacity .25s,box-shadow .25s}
-.dv #dvgo:not(:disabled){box-shadow:0 8px 18px #0f9d9455}
-.dv .dvdrop{border-radius:20px;background:#f0fbfa}
-.dvdrop>small{display:block;margin-top:8px;font-size:12px}
-#dvshot[hidden]{display:none}
-#dvshot img{display:block;width:100%;max-height:260px;object-fit:contain;border-radius:20px;box-shadow:0 8px 22px #10284222}
-.dvlink{display:block;margin:6px auto 0;border:0;background:none;color:#b42318;font:700 13px Cairo,sans-serif}
-.dvlab{display:block;margin-top:12px;font-weight:800;color:#102842}.dvlab small{font-weight:600;color:#667085}
-.dvbox{margin-top:10px;padding:12px;border-radius:18px;background:#fff;border:1.5px solid #0f9d9455;box-shadow:0 8px 22px #10284218;text-align:center;font-weight:700;animation:dvin .25s ease}
-.dvbox b{display:block;font-size:17px;color:#102842;margin-top:4px}
-.dvbox.ok{background:#e1f3f0}
-.dvbox .main{flex:1}
-#dvout>*{animation:dvin .3s ease}
-@keyframes dvin{from{opacity:0;transform:translateY(8px)}}
-@media(prefers-reduced-motion:reduce){.dv .dvhero svg,.dvbox,#dvout>*{animation:none}}
 .dvpimg{display:block;width:100%;max-height:240px;object-fit:contain;border-radius:14px;margin-bottom:6px;cursor:zoom-in}
 .scimg{cursor:pointer;display:block;max-width:200px;max-height:240px;min-width:80px;min-height:60px;border-radius:12px}
 .scdl{border:0;background:#e6edfc;color:#12285a;border-radius:10px;padding:8px 10px;font:inherit;font-weight:700}
@@ -1680,7 +1545,9 @@ header .search input{padding-left:52px!important}
 </script>
 <script>count();</script>
 <link rel="stylesheet" href="ai-search.css">
-<script src="ai-search.js?v=4"></script>
+<link rel="stylesheet" href="camera.css?v=1">
+<script src="ai-search.js?v=5"></script>
+<script src="camera.js?v=1"></script>
 <style id="ncdesk">
 /* شاشة الكمبيوتر: عرض موحد ومتمركز للرأس والواجهة والمنتجات. الهاتف لا يتأثر */
 @media(min-width:900px){

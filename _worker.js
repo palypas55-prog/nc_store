@@ -14,7 +14,7 @@ const SEC = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Permissions-Policy": "camera=(), microphone=(), payment=(), geolocation=(self)"
+  "Permissions-Policy": "camera=(self), microphone=(), payment=(), geolocation=(self)"
 };
 const withSec = res => { const h = new Headers(res.headers); for (const k in SEC) h.set(k, SEC[k]); return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h }); };
 const BLOCKED = /^\/(?:readme|_worker|\.)|\.(?:bak|map|md|txt|zip|log|env|ya?ml)$/i;

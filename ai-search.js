@@ -181,5 +181,5 @@ function fit(){$("#panel").style.bottom=$("#nclog")&&vv?Math.max(0,innerHeight-v
 if(vv){vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);}
 new MutationObserver(fit).observe($("#panel"),{childList:true});
 
-window.NCAI={search,loading,emptyHTML,device,typed,bot};
+window.NCAI={search,loading,emptyHTML,device,typed,bot,detail,priceHTML,src,ANUM};
 })();
