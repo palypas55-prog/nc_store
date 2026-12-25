@@ -204,8 +204,6 @@ async function deviceRecognize(env, request, b, a) {
   const claim = String(b.model || "").replace(/[^\p{L}\p{N} \-+/().]/gu, "").trim().slice(0, 60);
   if (!b.image && claim) {
   if (!env.AI) return json({ error: admin ? "لم يُربط Workers AI بالمشروع (Binding باسم AI)" : "خدمة التعرف غير مفعّلة حالياً" }, 503);
-    const u = a ? a.phone : ipOf(request);
-    if (await hit(env, "dvt:" + today() + ":" + u, admin ? 30 : 8, 86400) || await hit(env, "ait:" + today(), Number(env.AI_TEXT_DAILY) || 150, 86400)) return json({ error: "انتهى حد البحث بالرمز اليوم، اكتب اسم الجهاز مع الشركة" }, 429);
     try {
       const out = visionResult(await aiModelLookup(env, claim));
       return out ? json(out) : json({ error: "لم نتعرف على هذا الرمز، اكتب اسم الجهاز مع الشركة" }, 502);
@@ -218,16 +216,14 @@ async function deviceRecognize(env, request, b, a) {
   if (!Object.hasOwn(VISION_SIG, mime)) return json({ error: "صيغة الصورة غير مدعومة" }, 400);
   if (data.length > VISION_MAX) return json({ error: "الصورة كبيرة جداً" }, 413);
   if (data.length < 100 || data.length % 4 || !data.startsWith(VISION_SIG[mime]) || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return json({ error: "ملف الصورة غير صالح" }, 400);
-  if (await hit(env, "vis:" + ipOf(request), 8, 3600)) return json({ error: "محاولات كثيرة، حاول بعد ساعة" }, 429);
-  const who = a ? a.phone : ipOf(request);
-  if (await hit(env, "visu:" + today() + ":" + who, admin ? 30 : a ? 5 : 3, 86400)) return json({ error: "وصلت حدك اليومي من التعرف على الأجهزة، حاول غداً" }, 429);
   const key = "dvp:" + Date.now() + ":" + Math.random().toString(36).slice(2, 8);
   const rec = { t: Date.now(), name: a ? String((a.user && a.user.name) || (a.admin ? "المدير" : "")).slice(0, 60) : "زائر", phone: a && !a.admin ? a.phone : "", model: claim, ai: "", img: data };
   await savePhoto(env, key, rec);
   const sent = "وصلت صورتك للمتجر. ";
   if (!env.AI) return json({ error: sent + "التعرف الآلي غير مفعّل حالياً" }, 503);
   if (env.VISION_PUBLIC !== "1" && !admin) return json({ error: sent + "التعرف الآلي قيد التجربة ويتوفر قريباً" }, 503);
-  if (await hit(env, "visd:" + today(), Number(env.AI_VISION_DAILY) || 100, 86400)) return json({ error: "انتهى حد الخدمة لليوم، حاول غداً" }, 429);
+  // لا حدود على الزبائن. للإيقاف الطارئ أضف المتغير AI_VISION_DAILY بعدد الصور المسموح للمتجر يومياً
+  if (Number(env.AI_VISION_DAILY) > 0 && await hit(env, "visd:" + today(), Number(env.AI_VISION_DAILY), 86400)) return json({ error: "انتهى حد الخدمة لليوم، حاول غداً" }, 429);
   try {
     const out = visionResult(await aiVisionCall(env, data, mime, claim));
     if (out && out.success) await savePhoto(env, key, { ...rec, ai: (out.brand + " " + out.model).slice(0, 100) });
