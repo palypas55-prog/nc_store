@@ -76,28 +76,32 @@ function say(html,me){
 }
 const cards=l=>l.slice(0,5).map(x=>`<button class="nccard" data-ncp="${x.id}"><img src="${src(x)}" alt=""><span><b>${esc(x.n)}</b><small>${esc(CATS[x.c]||"")}</small><em>${priceHTML(x)}${x.s===0?" (غير متوفر)":""}</em></span></button>`).join("");
 function chat(first){
-  asked=[];if($("#q"))$("#q").blur();
+  asked=[];busy=false;if($("#q"))$("#q").blur();
   $("#panel").innerHTML=`<div class="ph ncph">${bot(40)}<span>مساعد NC الذكي<small>${aiOn?"مدعوم بالذكاء الاصطناعي":"بحث ذكي داخل منتجات المتجر"}</small></span><button class="x" data-close aria-label="إغلاق">×</button></div><div id="nclog" aria-live="polite"></div><form class="ncform" data-ncsend><input maxlength="120" enterkeyhint="send" placeholder="اكتب اسم المنتج أو الموديل…" aria-label="رسالتك"><button type="submit">إرسال</button></form>`;
   $("#ov").classList.add("show");
   say("هلا بيك 👋 شنو المنتج اللي تدور عليه؟ اكتب اسمه أو موديل جهازك.");
   if(first)ask(first);
 }
 let busy=false;
+/* نتائج المتجر تظهر فوراً دائماً؛ الذكاء الاصطناعي يحسّنها فقط إذا رد خلال 6 ثوانٍ */
 async function ask(text){
   if(busy)return;busy=true;
-  say(esc(text),true);asked.push(text);
-  const wait=say(`<span class="ncdots"><i>.</i><i>.</i><i>.</i></span>`),log=$("#nclog");
-  let r=search(text);
-  if(!r.list.length&&asked.length>1)r=search(asked.slice(-2).join(" "));
-  let msg=r.list.length?(r.exact?"لقيت هاي المنتجات:":"ما لقيت تطابق تام، بس هاي أقرب النتائج:"):"ما لقيته بعد. اكتبلي نوع القطعة (بطارية، شاشة…) وموديل الجهاز بالضبط، مثل: بطارية آيفون 13 برو.";
-  let list=r.list;
-  if(aiOn){
-    const a=await api("ai/search",{q:asked.slice(-4).join("\n")});
-    if(a.ok){msg=a.reply;list=a.ids.map(i=>PM[i]).filter(Boolean);}
-  }else await new Promise(f=>setTimeout(f,350));
-  busy=false;
-  if(!log.isConnected)return;
-  wait.innerHTML=esc(msg)+cards(list);log.scrollTop=log.scrollHeight;
+  let wait,log;
+  try{
+    say(esc(text),true);asked.push(text);
+    log=$("#nclog");wait=say("");
+    let r=search(text);
+    if(!r.list.length&&asked.length>1)r=search(asked.slice(-2).join(" "));
+    const show=(msg,list,more)=>{if(!log||!log.isConnected)return;wait.innerHTML=esc(msg)+cards(list)+(more?`<div class="ncdots"><i>.</i><i>.</i><i>.</i></div>`:"");wait.scrollIntoView({block:"nearest"});};
+    const msg=r.list.length?(r.exact?"لقيت هاي المنتجات:":"ما لقيت تطابق تام، بس هاي أقرب النتائج:"):"ما لقيته بعد. اكتبلي نوع القطعة (بطارية، شاشة…) وموديل الجهاز بالضبط، مثل: بطارية آيفون 13 برو.";
+    show(msg,r.list,aiOn);
+    if(aiOn){
+      const a=await Promise.race([api("ai/search",{q:asked.slice(-4).join("\n")}),new Promise(f=>setTimeout(f,6000,{ok:false}))]);
+      const list=a.ok&&Array.isArray(a.ids)?a.ids.map(i=>PM[i]).filter(Boolean):[];
+      if(a.ok&&a.reply)show(a.reply,list.length?list:r.list);else show(msg,r.list);
+    }
+  }catch(e){console.error(e);if(wait)wait.textContent="صار خلل، اكتب طلبك مرة ثانية.";}
+  finally{busy=false;}
 }
 
 document.addEventListener("submit",e=>{
