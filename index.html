@@ -768,7 +768,7 @@ async function admMap(){
 }
 function admOrders(){
   const done=adm.orders.filter(o=>o.st==="done"),sales=done.reduce((a,o)=>a+(o.total||0),0);
-  const cards=adm.orders.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(new Date(o.at).toLocaleString("ar"))} <span class="tag ${o.st==="done"?"done":o.st==="cancelled"?"cx":"new"}">${o.st==="done"?"تم التسليم":o.st==="cancelled"?"ملغي":"جديد"}</span><br>👤 ${esc(o.name)}${o.sname?" · 🏪 "+esc(o.sname):""} — 📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 ${esc(o.city)}${o.area?" - "+esc(o.area):""} ${o.loc?`<a href="${esc(o.loc)}" target="_blank" rel="noopener">🗺️ الموقع</a>`:""}${o.lm?"<br>🔖 "+esc(o.lm):""}<br>${(o.items||[]).map(i=>"• "+esc(i.n)+" × "+i.q+(i.w?" 🛡️ "+fmtW(i.w):"")).join("<br>")}${o.disc?`<br>🏷️ كود ${esc(o.code)} (${o.pct}%) = -${fmt(o.disc)}`:""}<br>💰 <b>${fmt(o.total)}</b>${admRate(o)}<div class="btns">${o.st==="new"||!o.st?`<button class="main" data-aost="${esc(o.k)}|done">✔️ تم التسليم</button><button class="main alt" style="margin-top:0;color:#dc2626;border-color:#dc2626" data-aost="${esc(o.k)}|cancelled">❌ إلغاء الطلب</button>`:`<button class="main alt" style="margin-top:0" data-aost="${esc(o.k)}|new">↩️ إرجاع لجديد</button>`}<button class="main alt" style="margin-top:0;flex:none;width:auto;padding:9px 14px;color:#dc2626;border-color:#dc2626" data-aodel="${esc(o.k)}">🗑️</button></div></div>`).join("");
+  const cards=adm.orders.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(new Date(o.at).toLocaleString("ar"))} <span class="tag ${o.st==="done"?"done":o.st==="cancelled"?"cx":"new"}">${o.st==="done"?"تم التسليم":o.st==="cancelled"?"ملغي":"جديد"}</span><br>👤 ${esc(o.name)}${o.sname?" · 🏪 "+esc(o.sname):""} — 📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 ${esc(o.city)}${o.area?" - "+esc(o.area):""} ${o.loc?`<a href="${esc(o.loc)}" target="_blank" rel="noopener">🗺️ الموقع</a>`:""}${o.lm?"<br>🔖 "+esc(o.lm):""}<br>${(o.items||[]).map(i=>"• "+esc(i.n)+" × "+i.q+(i.w?" 🛡️ "+fmtW(i.w):"")).join("<br>")}${o.disc?`<br>🏷️ كود ${esc(o.code)} (${o.pct}%) = -${fmt(o.disc)}`:""}<br>💰 <b>${fmt(o.total)}</b>${admRet(o)}${admRate(o)}<div class="btns">${o.st==="new"||!o.st?`<button class="main" data-aost="${esc(o.k)}|done">✔️ تم التسليم</button><button class="main alt" style="margin-top:0;color:#dc2626;border-color:#dc2626" data-aost="${esc(o.k)}|cancelled">❌ إلغاء الطلب</button>`:`<button class="main alt" style="margin-top:0" data-aost="${esc(o.k)}|new">↩️ إرجاع لجديد</button>`}<button class="main alt" style="margin-top:0;flex:none;width:auto;padding:9px 14px;color:#dc2626;border-color:#dc2626" data-aodel="${esc(o.k)}">🗑️</button></div></div>`).join("");
   $("#panel").innerHTML=`<div class="ph">الطلبات (${adm.total})<button class="x" data-close>×</button></div><div class="pb">
   <div class="stats"><div class="stat"><b>${adm.total}</b><span>إجمالي الطلبات</span></div><div class="stat"><b>${adm.news}</b><span>جديدة</span></div><div class="stat"><b>${done.length}</b><span>مسلّمة</span></div><div class="stat"><b style="font-size:15px">${fmt(sales)}</b><span>مبيعات المسلّم</span></div></div>
   ${adm.orders.some(o=>o.st==="done"||o.st==="cancelled")?`<button class="main alt" style="margin:0 0 10px;color:#dc2626;border-color:#dc2626" data-aoclr>🗑️ حذف الطلبات المسلّمة والملغية</button>`:""}${cards||'<div class="empty">لا توجد طلبات بعد</div>'}</div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
@@ -1508,12 +1508,54 @@ async function ordersView(){
   const r=await api("myorders");
   if(!r.ok){$("#panel .pb").innerHTML=`<div class="empty">${esc(r.error||"تعذّر التحميل")}</div>`;return;}
   myOrd=r.orders;rtd={};myOrd.forEach(o=>{rtd[o.k]={r:{...o.rt},note:o.note||""};});
-  $("#panel .pb").innerHTML=myOrd.map(o=>{
-    const done=o.st==="done",tag=done?'<span class="tag done">تم التسليم</span>':o.st==="cancelled"?'<span class="tag cx">ملغي</span>':'<span class="tag new">قيد التجهيز</span>';
-    const rows=o.items.map(i=>{const v=rtd[o.k].r[i.id]||0;return `<div class="row" style="padding:6px 0"><div class="i">${esc(i.n)} × ${i.q}</div>${done?`<button class="qbtn ${v===1?"nc-on":""}" data-ncrt="${esc(o.k)}|${i.id}|1" aria-label="أعجبني">👍</button><button class="qbtn ${v===-1?"nc-on":""}" data-ncrt="${esc(o.k)}|${i.id}|-1" aria-label="لم يعجبني">👎</button>`:""}</div>`;}).join("");
-    return `<div class="ucard" data-nco="${esc(o.k)}"><b>#${esc(o.no)}</b> · <small>${esc(new Date(o.at).toLocaleDateString("ar"))}</small> ${tag}<br>${rows}<div style="margin-top:4px">💰 <b>${fmt(o.total)}</b></div>${done?`<textarea class="nc-ta" data-ncnote="${esc(o.k)}" maxlength="300" placeholder="اكتب ملاحظتك عن الطلب (اختياري)" style="margin-top:8px">${esc(o.note||"")}</textarea><button class="main" data-ncrs="${esc(o.k)}" style="margin-top:8px">إرسال التقييم</button>`:""}</div>`;
-  }).join("")||'<div class="empty">ما عندك طلبات بعد. الطلبات الجديدة تظهر هنا، وتگدر تقيّمها بعد التسليم.</div>';
+  ordList();
 }
+function ordHead(t,back){return `<div class="ph">${back?'<button class="x" data-oback style="margin-left:8px">‹</button>':""}${t}<button class="x" data-close>×</button></div>`;}
+function ordList(open){
+  $("#panel").innerHTML=ordHead("طلباتي")+`<div class="pb">${myOrd.map(o=>{
+    const done=o.st==="done",isNew=o.st==="new",show=open===o.k;
+    const tag=done?'<span class="tag done">تم التسليم</span>':o.st==="cancelled"?'<span class="tag cx">ملغي</span>':'<span class="tag new">قيد التجهيز</span>';
+    const rows=o.items.map(i=>{const v=rtd[o.k].r[i.id]||0;return `<div class="row" style="padding:6px 0"><div class="i">${esc(i.n)} × ${i.q}<small>${fmt((i.p||0)*i.q)}</small></div>${done?`<button class="qbtn ${v===1?"nc-on":""}" data-ncrt="${esc(o.k)}|${i.id}|1" aria-label="أعجبني">👍</button><button class="qbtn ${v===-1?"nc-on":""}" data-ncrt="${esc(o.k)}|${i.id}|-1" aria-label="لم يعجبني">👎</button>`:""}</div>`;}).join("");
+    const det=`<div data-odet ${show?"":"hidden"}>${rows}${o.disc?`<small>الخصم: -${fmt(o.disc)}</small><br>`:""}<small>${esc(o.city||"")}${o.lm?" - "+esc(o.lm):""}</small>${done?`<textarea class="nc-ta" data-ncnote="${esc(o.k)}" maxlength="300" placeholder="اكتب ملاحظتك عن الطلب (اختياري)" style="margin-top:8px">${esc(rtd[o.k].note)}</textarea><button class="main" data-ncrs="${esc(o.k)}" style="margin-top:8px">إرسال التقييم</button>`:""}</div>`;
+    return `<div class="ucard" data-nco="${esc(o.k)}"><b>#${esc(o.no)}</b> · <small>${esc(new Date(o.at).toLocaleDateString("ar"))}</small> ${tag}<div style="margin:4px 0">💰 <b>${fmt(o.total)}</b></div><button class="main alt" data-odt style="margin-top:6px">${show?"إخفاء التفاصيل":"عرض تفاصيل الطلب"}</button>${det}${isNew?`<button class="main" data-oed="${esc(o.k)}" style="margin-top:6px">تعديل الطلب</button>`:""}${isNew?`<button class="main alt" data-ocx="${esc(o.k)}" style="margin-top:6px">إلغاء الطلب</button>`:""}</div>`;
+  }).join("")||'<div class="empty">ما عندك طلبات بعد. الطلبات الجديدة تظهر هنا، وتگدر تقيّمها بعد التسليم.</div>'}</div>`;
+}
+let oed=null;
+function oedDraw(){
+  const tot=oed.items.reduce((s,i)=>s+i.p*i.q,0);
+  $("#panel").innerHTML=ordHead("تعديل الطلب #"+esc(oed.no),1)+`<div class="pb">${oed.items.map(i=>`<div class="row" style="padding:6px 0"><div class="i">${esc(i.n)}<small>${fmt(i.p)}</small></div><button class="qbtn" data-oq="${i.id}|-1" aria-label="تقليل">−</button><b style="padding:0 8px">${i.q}</b><button class="qbtn" data-oq="${i.id}|1" aria-label="زيادة">+</button></div>`).join("")||'<div class="empty">أضف منتجاً واحداً على الأقل</div>'}
+  <button class="main alt" data-oadd style="margin-top:10px">➕ إضافة منتجات</button>
+  <div data-opick ${oed.pick?"":"hidden"}><input class="nc-ta" data-ofind placeholder="ابحث عن منتج" style="margin-top:8px"><div data-ores></div></div>
+  <div style="margin:10px 0">المجموع قبل الخصم: <b>${fmt(tot)}</b></div><div class="err" data-oerr></div><button class="main" data-osave ${oed.items.length?"":"disabled"}>حفظ التعديل</button></div>`;
+  if(oed.pick)oedFind("");
+}
+function oedFind(v){
+  const q=v.trim().toLowerCase();
+  const l=Object.entries(PM).filter(([,x])=>x&&!x.h&&x.s!==0&&String(x.n).toLowerCase().includes(q)).slice(0,20);
+  $("[data-ores]").innerHTML=l.map(([id,x])=>`<div class="row" style="padding:6px 0"><div class="i">${esc(x.n)}<small>${fmt(x.p)}</small></div><button class="qbtn" data-opk="${id}" style="width:auto;padding:0 12px">إضافة</button></div>`).join("")||'<div class="empty">ما لگينا منتج بهذا الاسم</div>';
+}
+document.addEventListener("input",e=>{if(e.target.dataset&&e.target.dataset.ofind!==undefined)oedFind(e.target.value);});
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("button");if(!t)return;const d=t.dataset;
+  if(d.odt!==undefined){const x=t.parentElement.querySelector("[data-odet]");x.hidden=!x.hidden;t.textContent=x.hidden?"عرض تفاصيل الطلب":"إخفاء التفاصيل";}
+  else if(d.oback!==undefined)ordList();
+  else if(d.oed){const o=myOrd.find(x=>x.k===d.oed);oed={k:o.k,no:o.no,items:o.items.map(i=>({...i})),pick:false};oedDraw();}
+  else if(d.oq){const [id,v]=d.oq.split("|");const i=oed.items.find(x=>x.id===+id);i.q=Math.min(99,i.q+ +v);if(i.q<1)oed.items=oed.items.filter(x=>x!==i);oedDraw();}
+  else if(d.oadd!==undefined){oed.pick=!oed.pick;oedDraw();}
+  else if(d.opk){const id=+d.opk,i=oed.items.find(x=>x.id===id);if(i)i.q=Math.min(99,i.q+1);else oed.items.push({id,n:PM[id].n,p:PM[id].p,q:1});oed.pick=false;oedDraw();}
+  else if(d.osave!==undefined){t.disabled=true;const r=await api("order/edit",{k:oed.k,items:oed.items.map(i=>({id:i.id,q:i.q}))});if(r.ok){toast("تم تعديل الطلب");ordersView();}else{t.disabled=false;$("[data-oerr]").textContent=r.error||"تعذّر الحفظ";}}
+  else if(d.ocx){
+    const o=myOrd.find(x=>x.k===d.ocx);
+    $("#panel").innerHTML=ordHead("إلغاء الطلب #"+esc(o.no),1)+`<div class="pb"><textarea class="nc-ta" data-cwhy maxlength="500" placeholder="اكتب تفاصيل الإلغاء (مطلوب)"></textarea><div class="err" data-oerr></div><button class="main" data-csend="${esc(o.k)}" style="margin-top:8px">تأكيد إلغاء الطلب</button></div>`;
+  }
+  else if(d.csend){
+    const why=$("[data-cwhy]").value.trim(),er=$("[data-oerr]");
+    if(why.length<5){er.textContent="اكتب تفاصيل الإلغاء (5 أحرف على الأقل)";return;}
+    t.disabled=true;const r=await api("order/cancel",{k:d.csend,why});
+    if(r.ok){toast("تم إلغاء الطلب");ordersView();}else{t.disabled=false;er.textContent=r.error||"تعذّر الإلغاء";}
+  }
+});
+function admRet(o){return (o.edited?'<div><span class="tag new">عدّله الزبون</span></div>':"")+(o.byUser&&o.st==="cancelled"?'<div><span class="tag cx">ألغاه الزبون</span><br>📝 '+esc(o.why||"")+'</div>':"");}
 function admRate(o){const e=Object.entries(o.rt||{});if(!e.length&&!o.note)return "";const nm=id=>((o.items||[]).find(i=>String(i.id)===String(id))||{}).n||id;return `<div style="margin-top:6px;padding:6px 8px;background:#f1f5f9;border-radius:10px;font-size:13px">⭐ تقييم الزبون:${e.map(([id,v])=>"<br>"+(v===1?"👍 ":"👎 ")+esc(nm(id))).join("")}${o.note?"<br>📝 "+esc(o.note):""}</div>`;}
 
 document.addEventListener("input",e=>{const k=e.target.dataset&&e.target.dataset.ncnote;if(k&&rtd[k])rtd[k].note=e.target.value;});

@@ -547,7 +547,7 @@ async function handle(request, env, ctx) {
           if (!a) return json({ error: "انتهت الجلسة" }, 401);
           const pre = "uo:" + a.phone + ":";
           const ks = (await listAll(env, pre)).slice(-20).reverse();
-          const orders = (await Promise.all(ks.map(async k => { const key = k.slice(pre.length); const r = await env.DB.get(key); if (!r) return null; const o = JSON.parse(r); return { k: key, no: o.no, at: o.at, st: o.st || "new", total: o.total, items: (o.items || []).map(i => ({ id: i.id, n: i.n, q: i.q })), rt: o.rt || {}, note: o.note || "" }; }))).filter(Boolean);
+          const orders = (await Promise.all(ks.map(async k => { const key = k.slice(pre.length); const r = await env.DB.get(key); if (!r) return null; const o = JSON.parse(r); return { k: key, no: o.no, at: o.at, st: o.st || "new", total: o.total, items: (o.items || []).map(i => ({ id: i.id, n: i.n, q: i.q, p: i.p })), disc: o.disc || 0, city: o.city || "", lm: o.lm || "", rt: o.rt || {}, note: o.note || "" }; }))).filter(Boolean);
           return json({ orders });
         }
         if (route.startsWith("support/file/")) {
@@ -1056,6 +1056,12 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         const raw = await env.DB.get(k);
         if (!raw) return json({ error: "الطلب غير موجود" }, 404);
         const o = JSON.parse(raw); o.st = st;
+        if (o.stockBack && st !== "cancelled") { // إعادة فتح طلب ألغاه الزبون: نخصم المخزون من جديد
+          const cat = await getCatalog(env);
+          for (const i of o.items) { const x = cat.items.find(p => p.id === i.id); if (x && typeof x.s === "number") x.s = Math.max(0, x.s - i.q); }
+          await saveCatalog(env, cat);
+          delete o.stockBack; delete o.byUser; delete o.why;
+        }
         await lyApply(env, o);
         if (o.code) {
           const d = await getCoupon(env, o.code);
@@ -1171,6 +1177,73 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         bg(ctx, notify(env, "⭐ تقييم الطلب #" + o.no + " من " + o.name + "\n" + Object.entries(rt).map(([id, v]) => (v === 1 ? "👍 " : "👎 ") + nm(id)).join("\n") + (o.note ? "\n📝 " + o.note : "")));
         return json({ ok: true });
       }
+      if (route === "order/edit" || route === "order/cancel") {
+        if (!a) return json({ error: "انتهت الجلسة، سجّل الدخول من جديد" }, 401);
+        if (await hit(env, "oed:" + a.phone, 20, 3600)) return json({ error: "محاولات كثيرة، حاول لاحقاً" }, 429);
+        const k = String(b.k || "");
+        if (!/^o:\d+-\d+$/.test(k) || !(await env.DB.get("uo:" + a.phone + ":" + k))) return json({ error: "الطلب غير موجود" }, 404);
+        const raw = await env.DB.get(k);
+        if (!raw) return json({ error: "الطلب غير موجود" }, 404);
+        const o = JSON.parse(raw);
+        const list = Array.isArray(b.items) ? b.items.slice(0, 80) : [];
+        const want = new Map();
+        for (const it of list) {
+          const id = Number(it.id), q = Number(it.q);
+          if (!Number.isInteger(q) || q < 1 || q > 99 || want.has(id)) return json({ error: "الكمية غير صحيحة" }, 400);
+          want.set(id, q);
+        }
+        if (route === "order/edit" && !want.size) return json({ error: "اختر منتجاً واحداً على الأقل" }, 400);
+        if (route === "order/cancel") {
+          if (o.st && o.st !== "new") return json({ error: "الإلغاء متاح قبل تسليم الطلب فقط" }, 400);
+          const why = clean(b.why, 500).trim();
+          if (why.length < 5) return json({ error: "اكتب تفاصيل الإلغاء" }, 400);
+          o.st = "cancelled"; o.byUser = 1; o.why = why;
+          const cat = await getCatalog(env);
+          for (const i of o.items) { const x = cat.items.find(p => p.id === i.id); if (x && typeof x.s === "number") x.s += i.q; }
+          o.stockBack = 1;
+          await lyApply(env, o);
+          if (o.code) {
+            const d = await getCoupon(env, o.code);
+            if (d && d.ph && !o.lyBack) { d.on = 1; d.used = 0; o.lyBack = 1; await env.DB.put("d:" + d.code, JSON.stringify(d)); }
+          }
+          await env.DB.put(k, JSON.stringify(o));
+          await saveCatalog(env, cat);
+          await env.DB.delete("n:" + k);
+          await bump(env);
+          bg(ctx, notify(env, `❌ الزبون ألغى الطلب #${o.no}\n👤 ${o.name}\n📞 ${a.phone}\n💰 ${fmt(o.total)}\n📝 ${why}`));
+          return json({ ok: true });
+        }
+        if (o.st && o.st !== "new") return json({ error: "لا يمكن تعديل الطلب بعد تسليمه أو إلغائه" }, 400);
+        const cat = await getCatalog(env);
+        const byId = new Map(cat.items.map(x => [x.id, x]));
+        const old = new Map();
+        for (const i of o.items) old.set(i.id, (old.get(i.id) || 0) + i.q);
+        const saved = [];
+        for (const [id, q] of want) {
+          const x = byId.get(id), had = old.get(id) || 0, line = o.items.find(i => i.id === id);
+          if (q > had) {
+            if (!x || x.h) return json({ error: "بعض المنتجات لم تعد متوفرة" }, 400);
+            if (typeof x.s === "number" && q - had > x.s) return json({ error: `«${x.n}» الكمية المطلوبة غير متوفرة` }, 400);
+          }
+          saved.push(line ? { ...line, q } : { id, n: x.n, q, p: x.p, w: x.w || 0 });
+        }
+        for (const id of new Set([...old.keys(), ...want.keys()])) {
+          const x = byId.get(id);
+          if (x && typeof x.s === "number") x.s = Math.max(0, x.s + (old.get(id) || 0) - (want.get(id) || 0));
+        }
+        o.items = saved;
+        o.sub = saved.reduce((s, i) => s + i.p * i.q, 0);
+        o.disc = Math.round(o.sub * (o.pct || 0) / 100);
+        o.total = o.sub - o.disc;
+        o.edited = new Date().toISOString();
+        await env.DB.put(k, JSON.stringify(o));
+        await saveCatalog(env, cat);
+        await env.DB.put("n:" + k, "1");
+        await bump(env);
+        bg(ctx, notify(env, `✏️ تعديل على الطلب #${o.no}\n👤 ${o.name}\n📞 ${a.phone}\n\n${saved.map(i => `• ${i.n} × ${i.q} = ${fmt(i.p * i.q)}`).join("\n")}\n\n💰 المجموع الجديد: ${fmt(o.total)}`));
+        return json({ ok: true, total: o.total });
+      }
+
       if (route === "order") {
         if (!a) return json({ error: "انتهت الجلسة، سجّل الدخول من جديد" }, 401);
         if (await hit(env, "ord:" + a.phone, 20, 3600)) { secLog(env, ctx, "order_flood", { ip: ipOf(request), phone: a.phone }, true); return json({ error: "عدد الطلبات كبير خلال ساعة، حاول لاحقاً أو تواصل معنا" }, 429); }
