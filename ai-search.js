@@ -56,9 +56,10 @@ function modelKey(seg,brand){
     .replace(/\bHD\+|\+HD\b/g," ").replace(/\bZ\s*$/," ").replace(/(\d)(ST|ND|RD|TH)\b/g,"$1").replace(/\+/g," PLUS ").replace(/\s+/g," ").trim();
   if(brand!=="transsion")s=s.replace(/\bHD\b/g," "); // SMART 8 HD موديل مستقل عن SMART 8
   if(brand==="samsung"){s=s.replace(/^(A\d{3})\s*[FP]?$/,(m,c)=>CODES[c]||m);}
+  const label=s.replace(/\//g," ").replace(/\s+/g," ").trim();
   s=s.replace(/[^A-Z0-9.]/g,"");
   if(brand==="apple")s=s.replace(/^(\d+)G$/,"$1").replace(/^XG$/,"X").replace(/^([78])P$/,"$1PLUS").replace(/^XMAX$/,"XSMAX");
-  return{key:s,net};
+  return{key:s,net,label};
 }
 function productModels(n){
   const clean=String(n).replace(/\([^)]*\)/g," ").replace(/W\s*\/\s*F/gi," ");
@@ -79,6 +80,54 @@ function device(brand,model,variant){
   const pos=x=>{const i=rank.indexOf(x);return i<0?999:i;};
   exact.sort((x,y)=>pos(x)-pos(y));
   return{exact,check};
+}
+
+/* ---------- ما يكتبه الزبون ← جهاز ---------- */
+/* أرقام Apple من صفحة الدعم الرسمية support.apple.com/108044 */
+const ANUM="iPhone 17e:3575,3635,3634;iPhone 17 Pro Max:3257,3525,3527,3526;iPhone 17 Pro:3256,3522,3524,3523;iPhone 17:3258,3519,3521,3520;iPhone Air:3260,3516,3518,3517;iPhone 16e:3212,3408,3410,3409;iPhone 16 Pro Max:3084,3295,3297,3296;iPhone 16 Pro:3083,3292,3294,3293;iPhone 16 Plus:3082,3289,3291,3290;iPhone 16:3081,3286,3288,3287;iPhone 15 Pro Max:2849,3105,3108,3106;iPhone 15 Pro:2848,3101,3104,3102;iPhone 15 Plus:2847,3093,3096,3094;iPhone 15:2846,3089,3092,3090;iPhone 14 Pro Max:2651,2893,2896,2895,2894;iPhone 14 Pro:2650,2889,2892,2891,2890;iPhone 14 Plus:2632,2885,2888,2887,2886;iPhone 14:2649,2881,2884,2883,2882;iPhone 13 Pro Max:2484,2641,2644,2645,2643;iPhone 13 Pro:2483,2636,2639,2640,2638;iPhone 13:2482,2631,2634,2635,2633;iPhone 13 mini:2481,2626,2629,2630,2628;iPhone 12 Pro Max:2342,2410,2412,2411;iPhone 12 Pro:2341,2406,2408,2407;iPhone 12:2172,2402,2404,2403;iPhone 12 mini:2176,2398,2400,2399;iPhone 11 Pro:2160,2217,2215;iPhone 11 Pro Max:2161,2220,2218;iPhone 11:2111,2223,2221;iPhone XS:1920,2097,2098,2099,2100;iPhone XS Max:1921,2101,2102,2103,2104;iPhone XR:1984,2105,2106,2107,2108;iPhone X:1865,1901,1902";
+const AR=[[/برو/g," pro "],[/ماكس|مكس/g," max "],[/بلس/g," plus "],[/ميني/g," mini "],[/الترا/g," ultra "],[/نوت/g," note "],[/هوت/g," hot "],[/سمارت/g," smart "],[/اكس/g," x "]];
+/* رموز شائعة؛ ما ليس هنا يُبحث عنه بالذكاء الاصطناعي */
+const SM="A015:A01 A022:A02 A025:A02s A035:A03 A037:A03s A042:A04e A045:A04 A047:A04s A055:A05 A057:A05s A065:A06 A105:A10 A107:A10s A115:A11 A125:A12 A127:A12 A135:A13:4G A137:A13:4G A136:A13:5G A145:A14:4G A146:A14:5G A155:A15:4G A156:A15:5G A165:A16:4G A166:A16:5G A205:A20 A207:A20s A217:A21s A225:A22:4G A226:A22:5G A235:A23:4G A236:A23:5G A245:A24:4G A256:A25:5G A305:A30 A307:A30s A315:A31 A325:A32:4G A326:A32:5G A336:A33:5G A346:A34:5G A356:A35:5G A505:A50 A507:A50s A515:A51 A525:A52:4G A526:A52:5G A528:A52s:5G A536:A53:5G A546:A54:5G A556:A55:5G A705:A70 A715:A71 A725:A72 A736:A73:5G M127:M12 M236:M23:5G G970:S10e G973:S10 G975:S10+ G980:S20 G981:S20:5G G985:S20+ G988:S20_Ultra G780:S20_FE G991:S21 G996:S21+ G998:S21_Ultra G990:S21_FE S901:S22 S906:S22+ S908:S22_Ultra S711:S23_FE S911:S23 S916:S23+ S918:S23_Ultra S721:S24_FE S921:S24 S926:S24+ S928:S24_Ultra S931:S25 S936:S25+ S938:S25_Ultra N960:Note_9 N970:Note_10 N975:Note_10+ N980:Note_20 N981:Note_20:5G N985:Note_20_Ultra N986:Note_20_Ultra:5G";
+const EXTRA=[["CK6","Tecno","Camon 20"],["CK6n","Tecno","Camon 20"],["CK7n","Tecno","Camon 20 Pro"],["CK8n","Tecno","Camon 20 Pro","5G"],["CK9n","Tecno","Camon 20 Premier","5G"],["2312DRA50C","Xiaomi","Redmi Note 13 Pro","5G"],["2312DRA50G","Xiaomi","Redmi Note 13 Pro","5G"],["2312DRA50I","Xiaomi","Redmi Note 13 Pro","5G"]];
+const MAKE=[["Apple",/ايفون|ايباد|iphone|ipad/],["Samsung",/سامسونج|سامسونك|samsung/],["Honor",/هونر|honou?r/],["Huawei",/هواوي|huawei/],["Infinix",/انفنكس|infinix/],["Tecno",/تكنو|tecno/],["iTel",/ايتل|itel/],["Realme",/ريلمي|realme/],["OPPO",/اوبو|oppo/],["Xiaomi",/شاومي|ريدمي|بوكو|xiaomi|redmi|poco/],["Vivo",/فيفو|vivo/]];
+const makeOf=s=>(MAKE.find(([,re])=>re.test(low(s)))||[""])[0];
+const squash=t=>{t=String(t).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));t=low(t);[[/ايفون/g,"iphone"],[/ايباد/g,"ipad"],[/سامسونج|سامسونك/g,"samsung"],[/هواوي/g,"huawei"],[/هونر/g,"honor"],[/انفنكس/g,"infinix"],[/تكنو/g,"tecno"],[/ايتل/g,"itel"],[/ريلمي/g,"realme"],[/اوبو/g,"oppo"],[/شاومي/g,"xiaomi"],[/ريدمي/g,"redmi"],[/بوكو/g,"poco"],[/فيفو/g,"vivo"],[/بلس/g,"plus"],[/\+/g,"plus"],...AR].forEach(([re,v])=>t=t.replace(re,v));return t.replace(/[^a-z0-9]/g,"");};
+const pretty=m=>m.replace(/(\d)(PRO|MAX|PLUS|MINI)/g,"$1 $2").replace(/\b(XS|X)(MAX)\b/g,"$1 $2");
+function index(){
+  const out=[],seen=new Set();
+  const add=(brand,model,variant,code)=>{const k=(brand+model+variant+code).toLowerCase().replace(/[^a-z0-9]/g,"");if(!seen.has(k)){seen.add(k);out.push({brand,model,variant,code});}};
+  ANUM.split(";").forEach(x=>{const[m,n]=x.split(":");n.split(",").forEach(c=>add("Apple",m,"","A"+c));});
+  SM.split(" ").forEach(x=>{const[c,m,v]=x.split(":");add("Samsung","Galaxy "+m.replace(/_/g," "),v||"","SM-"+c);});
+  EXTRA.forEach(([c,b,m,v])=>add(b,m,v||"",c));
+  /* كل موديلات قطع المتجر */
+  for(const x of P){
+    if(x.h)continue;let make="";
+    for(const seg of String(x.n).replace(/\([^)]*\)/g," ").replace(/W\s*\/\s*F/gi," ").split("/")){
+      make=makeOf(seg)||make;const b=brandOf(make||seg);if(!b||!make)continue;
+      const m=modelKey(seg,b);let l=pretty(m.label);
+      if(!/\d|^X[RS]?\b/.test(l)||l.length<2)continue;
+      if(b==="apple")l=(isPad(x.n)?"iPad ":"iPhone ")+l.replace(/^(\d+)G$/,"$1");
+      add(make,l,m.net,"");
+    }
+  }
+  return out;
+}
+/* اقتراحات فورية: بالرمز أو بالاسم */
+function suggest(text){
+  let q=squash(text);if(q.length<2)return[];
+  q=q.replace(/^(?:apple)?(?:iphone|ipad)(a\d{4})$/,"$1").replace(/^samsung(?=sm)/,"");
+  const hits=[];
+  for(const d of index()){
+    const code=squash(d.code),name=squash(d.model),full=squash(d.brand)+name;
+    let r=-1;
+    if(code&&code===q)r=0;else if(name===q||full===q)r=1;else if(code&&(code.startsWith(q)||(q.startsWith(code)&&code.length>3)))r=2;
+    else if(name.startsWith(q)||full.startsWith(q))r=3;else if((full+code).includes(q))r=4;
+    if(r>=0)hits.push([r,full.length,d]);
+  }
+  hits.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const seen=new Set(),out=[];
+  for(const[r,,d]of hits){const k=squash(d.brand+d.model+d.variant)+(r<3?d.code:"");const n=squash(d.brand+d.model+d.variant);if(seen.has(n))continue;seen.add(n);seen.add(k);out.push({...d,exact:r===0});if(out.length>=8)break;}
+  return out;
 }
 
 /* ---------- الواجهة ---------- */
@@ -165,5 +214,5 @@ function fit(){$("#panel").style.bottom=$("#nclog")&&vv?Math.max(0,innerHeight-v
 if(vv){vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);}
 new MutationObserver(fit).observe($("#panel"),{childList:true});
 
-window.NCAI={search,loading,emptyHTML,device};
+window.NCAI={search,loading,emptyHTML,device,suggest};
 })();

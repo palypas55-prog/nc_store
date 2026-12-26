@@ -713,6 +713,8 @@ function admHome(){
 <button class="main alt" data-nctries>🔑 محاولات الرمز</button>
 <button class="main alt" data-ncresets>🔁 استعادة الرمز</button>
   <button class="main alt" data-ncasup>💬 الدعم الفني${supN?" ("+supN+" جديد)":""}</button>
+  <button class="main alt" data-aparts>🔩 قاعدة القطع</button>
+  <button class="main alt" data-aphoto>📷 صور أجهزة الزبائن</button>
   <button class="main alt" data-aprod>📦 المنتجات (${adm.items.length})</button>
   <button class="main alt" data-abatch>🗂️ القوائم المضافة</button>
   <button class="main alt" data-atrash>🗑️ المحذوفات</button></div>`;
@@ -1135,71 +1137,239 @@ function picView(src,alt){
   document.body.appendChild(v);
 }
 document.addEventListener("click",e=>{
-  const i=e.target.closest&&e.target.closest("#grid .pic.photo, .dvres .pic.photo, .ncdetail > img");if(!i)return;
+  const i=e.target.closest&&e.target.closest("#grid .pic.photo, .dvres .pic.photo, .ncdetail > img, .dvpimg");if(!i)return;
   const img=i.tagName==="IMG"?i:i.querySelector("img:not(.wm)");if(!img)return;
   e.stopPropagation();picView(img.currentSrc||img.src,img.alt);
 },true);
-/* ---- تعرّف على جهازك ---- */
-let dvImg="",dvBusy=false,dvRes=null,dvSeq=0;
-function dvOpen(){
-  dvImg="";dvRes=null;dvSeq++;
-  $("#panel").innerHTML=`<div class="ph">تعرّف على جهازك بالذكاء الاصطناعي<button class="x" data-close aria-label="إغلاق">×</button></div><div class="pb">
-  <div class="dvdrop" id="dvdrop">صوّر ظهر الهاتف كاملاً بإضاءة جيدة</div><img id="dvprev" alt="معاينة الصورة" hidden>
-  <div class="dvrow"><button type="button" class="main alt" data-dvpick="dvcam">📷 الكاميرا</button><button type="button" class="main alt" data-dvpick="dvgal">🖼️ من المعرض</button></div>
-  <input id="dvcam" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden><input id="dvgal" type="file" accept="image/jpeg,image/png,image/webp" hidden>
-  <button type="button" class="main" id="dvgo" disabled>تحليل الجهاز</button>
-  <small class="dvnote">تُرسل الصورة لخدمة ذكاء اصطناعي (Cloudflare) للتحليل ولا يحفظها المتجر. لا تصوّر معلومات خاصة.</small>
-  <div id="dvout" aria-live="polite"></div></div>`;
-  $("#ov").classList.add("show");
+/* ---- قاعدة القطع (للمدير) ---- */
+let ptList=[];
+const ptBack=(a,t)=>`<div class="pf"><button class="skip" ${a} style="margin:0 auto">${t}</button></div>`;
+async function admParts(){
+  $("#panel").innerHTML=`<div class="ph">🔩 قاعدة القطع<button class="x" data-close>×</button></div><div class="pb"><div class="empty">جاري التحميل…</div></div>${ptBack("data-ahome","رجوع للوحة التحكم")}`;
+  const r=await api("admin/parts"),box=$("#panel .pb");
+  if(!r.ok){box.innerHTML=`<div class="empty">${esc(r.error||"تعذّر التحميل")}</div>`;return;}
+  ptList=r.parts;
+  box.innerHTML=`<small style="color:var(--mute)">الذكاء المدفوع: ${r.paid?"مفعّل":"طافي"} · البحث الخارجي: ${r.search?"مفعّل":"طافي"}</small><button class="main" data-ptedit="-1">➕ إضافة قطعة</button>`+
+    (r.asked.length?`<div class="ucard"><b>أرقام بحث عنها الزبائن ولم توجد:</b><br>${r.asked.map(n=>`<button class="dvalt-n" data-ptnew="${esc(n)}" dir="ltr">${esc(n)}</button>`).join(" ")}</div>`:"")+
+    ptList.map((p,i)=>`<div class="ucard"><b>${esc(p.name)}</b> · <span dir="ltr">${esc(p.number)}</span><br>${DVST[p.status]}<button class="main alt" data-ptedit="${i}">✏️ تعديل</button></div>`).join("");
 }
+function admPart(p){
+  const f=(id,l,v,area)=>`<label style="display:block;margin-top:8px;font-weight:700">${l}${area?`<textarea id="${id}" rows="2" style="width:100%">${esc(v||"")}</textarea>`:`<input id="${id}" value="${esc(v||"")}" style="width:100%">`}</label>`;
+  const items=P.map(x=>`<option value="${x.id}" ${x.id===p.pid?"selected":""}>${esc(x.n)}</option>`).join("");
+  $("#panel").innerHTML=`<div class="ph">بيانات القطعة<button class="x" data-close>×</button></div><div class="pb"><div class="f">${f("ptn","رقم القطعة",p.number)}${f("ptm","اسم القطعة",p.name)}${f("ptt","النوع",p.type)}${f("ptf","الوظيفة",p.func,1)}${f("ptd","الأجهزة المتوافقة (كل جهاز بسطر)",(p.devices||[]).join("\n"),1)}${f("pta","البدائل المؤكدة: أرقام قطع (كل رقم بسطر)",(p.alts||[]).join("\n"),1)}
+  <label style="display:block;margin-top:8px;font-weight:700">حالة التوافق<select id="pts" style="width:100%">${Object.entries(DVST).map(([k,v])=>`<option value="${k}" ${k===(p.status||"unverified")?"selected":""}>${v}</option>`).join("")}</select></label>
+  <label style="display:block;margin-top:8px;font-weight:700">منتج المتجر (للصورة والسعر)<select id="ptp" style="width:100%"><option value="0">بدون</option>${items}</select></label>${f("pto","ملاحظة التحقق (لك فقط)",p.note,1)}</div>
+  <small style="color:var(--mute)">البدائل تظهر للزبون فقط إذا كانت الحالة «مؤكد».</small><div class="err" id="pterr"></div><button class="main" data-ptsave>حفظ</button><button class="main alt" data-ptcheck>🔎 تحقق بالبحث الخارجي</button><div id="ptres"></div>${p.number?'<button class="main alt" data-ptdel style="color:#dc2626;border-color:#dc2626">🗑️ حذف</button>':""}</div>${ptBack("data-aparts","رجوع لقاعدة القطع")}`;
+}
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("[data-aparts],[data-ptedit],[data-ptnew],[data-ptsave],[data-ptcheck],[data-ptdel]");if(!t)return;const d=t.dataset;
+  if(d.aparts!==undefined)return admParts();
+  if(d.ptedit!==undefined)return admPart(ptList[+d.ptedit]||{});
+  if(d.ptnew!==undefined)return admPart({number:d.ptnew});
+  const v=id=>$("#"+id).value,er=$("#pterr");er.textContent="";
+  if(d.ptcheck!==undefined){
+    t.disabled=true;const r=await api("admin/partcheck",{number:v("ptn")});t.disabled=false;
+    if(!r.ok){er.textContent=r.error||"تعذّر البحث";return;}
+    $("#ptres").innerHTML=`<div class="ucard">${esc(r.summary||"لا يوجد ملخص")}<br><small>${r.sources.map(s=>esc(s.site+": "+s.title)).join("<br>")}</small><br><b>راجعها قبل ما تحفظها كمؤكدة.</b></div>`;return;
+  }
+  if(d.ptdel!==undefined&&!t.dataset.sure){t.dataset.sure="1";t.textContent="تأكيد الحذف؟";return;}
+  t.disabled=true;
+  const r=await api("admin/part",d.ptdel!==undefined?{number:v("ptn"),remove:true}:{number:v("ptn"),name:v("ptm"),type:v("ptt"),func:v("ptf"),devices:v("ptd"),alts:v("pta"),status:v("pts"),pid:v("ptp"),note:v("pto")});
+  if(!r.ok){t.disabled=false;er.textContent=r.error||"فشل الحفظ";return;}
+  admParts();
+});
+
+/* ---- صور أجهزة الزبائن (للمدير) ---- */
+async function admPhotos(){
+  $("#panel").innerHTML=`<div class="ph">📷 صور أجهزة الزبائن<button class="x" data-close>×</button></div><div class="pb"><div class="empty">جاري التحميل…</div></div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
+  const r=await api("admin/photos"),box=$("#panel .pb");
+  if(!r.ok){box.innerHTML=`<div class="empty">${esc(r.error||"تعذّر التحميل")}</div>`;return;}
+  box.innerHTML='<small style="color:var(--mute)">تنحذف تلقائياً بعد ٧ أيام. اضغط على الصورة لتكبيرها.</small>'+(r.list.map(x=>`<div class="ucard"><img class="dvpimg" src="data:image/jpeg;base64,${/^[A-Za-z0-9+/=]+$/.test(x.img)?x.img:""}" alt="صورة جهاز زبون"><b>${esc(x.name)}</b>${x.phone?` · <a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>`:""}<br><small>${esc(new Date(x.t).toLocaleString("ar-IQ"))}</small>${x.model?"<br>كتب: "+esc(x.model):""}${x.ai?"<br>الذكاء: "+esc(x.ai):""}<button class="main alt" data-aphdel="${esc(x.k)}" style="color:#dc2626;border-color:#dc2626">🗑️ حذف</button></div>`).join("")||'<div class="empty">لا توجد صور</div>');
+}
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("[data-aphoto],[data-aphdel]");if(!t)return;
+  if(t.dataset.aphoto!==undefined)return admPhotos();
+  if(!t.dataset.sure){t.dataset.sure="1";t.textContent="تأكيد الحذف؟";return;}
+  t.disabled=true;const r=await api("admin/photodel",{k:t.dataset.aphdel});if(r.ok)t.closest(".ucard").remove();else t.disabled=false;
+});
+
+/* ---- كاميرا التعرف على الجهاز ---- */
+let dvImg="",dvBusy=false,dvRes=null,dvSeq=0,dvStream=null,dvTorch=false,dvPick=null,dvPhotos=[],dvTab="album",dvFrom="";
+const IC={x:'<path d="M6 6l12 12M18 6L6 18"/>',scan:'<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M7 12h10"/>',flash:'<path d="M13 3L6 13h5l-1 8 7-10h-5z"/><path d="M4 4l16 16"/>',torch:'<path d="M7 3h10M7 6h10v2l-2 3v10H9V11L7 8zM12 13v2"/>',search:'<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>'};
+const svg=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+document.body.insertAdjacentHTML("beforeend",`<div id="cam" hidden role="dialog" aria-label="التعرف على الجهاز">
+<video id="camv" playsinline muted autoplay></video><img id="camshot" alt="الصورة المختارة" hidden><div id="camframe" hidden></div>
+<div id="camoff" hidden><p></p><button type="button" data-cam="native">فتح كاميرا الهاتف</button></div>
+<div class="camtools"><button type="button" data-cam="frame" aria-label="إطار التوجيه">${svg("scan")}</button><button type="button" data-cam="torch" aria-label="الفلاش">${svg("flash")}</button></div>
+<button type="button" class="camx" data-cam="close" aria-label="إغلاق">${svg("x")}</button>
+<div class="camlive">
+<button type="button" class="camlamp" data-cam="torch">${svg("torch")}<span>إضاءة ضوء الكشاف</span></button>
+<button type="button" class="camshut" data-cam="shoot" aria-label="التقاط الصورة"><i>${svg("search")}</i></button>
+<div class="camseg"><button type="button" class="on" data-cam="live">البحث بالصورة</button><button type="button" data-cam="model">اكتب رقم الموديل للجهاز</button></div>
+<div class="camsheet"><div class="camtabs"><button type="button" class="on" data-cam="album">الألبوم</button><button type="button" data-cam="hist">محفوظات البحث</button><button type="button" class="more" data-cam="more">عرض المزيد<b>⌃</b></button></div><div id="camgrid"></div></div>
+</div>
+<div id="campre" hidden><b>لأدق نتيجة صوّر شاشة «حول الهاتف» أو ملصق العلبة، بدون رقم IMEI.</b><small>عند التحليل تصل صورتك للمتجر وتُحفظ ٧ أيام، وقد تُحلّل بخدمة ذكاء اصطناعي خارجية (Cloudflare أو Anthropic).</small><button type="button" id="dvgo" data-cam="analyze">تحليل الجهاز</button><div><button type="button" data-cam="live">رجوع للكاميرا</button><button type="button" data-cam="del">حذف الصورة</button></div></div>
+<div id="camres" hidden><div class="camrh"><b></b><button type="button" data-cam="live" aria-label="رجوع للكاميرا">×</button></div><div id="dvout" aria-live="polite"></div></div>
+<div id="cammod" hidden><div class="camcard"><div class="camrh"><b>الموديل أو اسم القطعة</b><button type="button" data-cam="modx" aria-label="إغلاق">×</button></div>
+<input id="dvmi" maxlength="60" dir="auto" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="مثال: A2638 أو شاشة A12"><div id="camsug"></div><button type="button" id="camok" data-cam="confirm" hidden>تأكيد الجهاز</button></div></div>
+<input id="dvcam" type="file" accept="image/*" capture="environment" hidden><input id="dvgal" type="file" accept="image/*" hidden></div>`);
+
+/* الألبوم: صور اختارها المستخدم داخل المتجر فقط، محفوظة على جهازه */
+const dvDb=()=>new Promise((ok,no)=>{const r=indexedDB.open("nc_dv",1);r.onupgradeneeded=()=>r.result.createObjectStore("p",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=no;});
+async function dvStore(fn){try{const db=await dvDb(),tx=db.transaction("p","readwrite"),st=tx.objectStore("p"),q=fn(st);return await new Promise((ok,no)=>{tx.oncomplete=()=>ok(q&&q.result);tx.onerror=tx.onabort=no;});}catch(e){return null;}}
+async function dvAlbum(){const l=await dvStore(st=>st.getAll());if(l)dvPhotos=l.sort((a,b)=>b.id-a.id);dvGrid();}
+async function dvKeep(img){
+  if(dvPhotos.some(x=>x.img===img))return;
+  const rec={id:Date.now(),img};dvPhotos.unshift(rec);const old=dvPhotos.splice(24);
+  await dvStore(st=>{st.put(rec);old.forEach(x=>st.delete(x.id));});dvGrid();
+}
+const dvHist=()=>{try{const l=JSON.parse(localStorage.getItem("nc_dvh")||"[]");return Array.isArray(l)?l:[];}catch(e){return[];}};
+function dvRemember(d){const k=x=>x.brand+x.model+x.variant;try{localStorage.setItem("nc_dvh",JSON.stringify([{brand:d.brand,model:d.model,variant:d.variant||""},...dvHist().filter(x=>k(x)!==k(d))].slice(0,15)));}catch(e){}dvGrid();}
+function dvGrid(){
+  const g=$("#camgrid");g.className=dvTab;
+  if(dvTab==="album")g.innerHTML=dvPhotos.map(x=>`<button type="button" data-cam="photo" data-id="${x.id}" style="background-image:url(${x.img})" aria-label="صورة سابقة"></button>`).join("")||'<p>صورك تظهر هنا. اضغط «عرض المزيد» لاختيار صورة.</p>';
+  else g.innerHTML=dvHist().map((x,i)=>`<button type="button" data-cam="old" data-i="${i}">${esc(x.brand)} · ${esc(x.model)} ${esc(x.variant)}</button>`).join("")||"<p>لا توجد عمليات بحث محفوظة.</p>";
+}
+
+function dvStop(){if(dvStream)dvStream.getTracks().forEach(t=>t.stop());dvStream=null;dvTorch=false;$("#camv").srcObject=null;$("#cam").classList.remove("lit");}
+async function dvStart(){
+  if(dvStream)return;const seq=dvSeq,off=$("#camoff");off.hidden=true;
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});
+    if($("#cam").hidden||dvStream){st.getTracks().forEach(t=>t.stop());return;}
+    dvStream=st;$("#camv").srcObject=st;$("#camv").play().catch(()=>{});
+  }catch(e){
+    if($("#cam").hidden)return;
+    off.querySelector("p").textContent=e&&e.name==="NotAllowedError"?"رفضت إذن الكاميرا. فعّله من إعدادات المتصفح، أو استخدم كاميرا الهاتف، أو اختر صورة من «عرض المزيد».":"تعذّر تشغيل الكاميرا هنا. استخدم كاميرا الهاتف أو اختر صورة من «عرض المزيد».";off.hidden=false;
+  }
+}
+/* واجهة واحدة في كل مرة: live | pre | res */
+function dvView(v){
+  $("#cam").dataset.v=v;$(".camlive").hidden=v!=="live";$("#campre").hidden=v!=="pre";$("#camres").hidden=v!=="res";$("#cammod").hidden=true;
+  if(v==="live"){dvSeq++;dvBusy=false;dvImg="";dvFrom="";$("#camshot").hidden=true;$("#dvout").innerHTML="";dvStart();}
+}
+function dvOpen(){$("#cam").hidden=false;document.body.classList.add("camon");dvTab="album";dvTabs();dvView("live");dvAlbum();}
+function dvClose(){dvSeq++;dvBusy=false;$("#cam").hidden=true;document.body.classList.remove("camon");dvStop();}
+function dvTabs(){document.querySelectorAll("#cam .camtabs button:not(.more)").forEach(b=>b.classList.toggle("on",b.dataset.cam===dvTab));dvGrid();}
+function dvPreview(img,from){dvView("pre");dvImg=img;dvFrom=from;const s=$("#camshot");s.src=img;s.hidden=false;const g=$("#dvgo");g.disabled=false;g.textContent="تحليل الجهاز";}
 async function dvLoad(f){
-  const out=$("#dvout"),go=$("#dvgo");dvImg="";go.disabled=true;out.innerHTML="";
   const seq=++dvSeq;
   try{
-    if(!/^image\/(jpeg|png|webp)$/.test(f.type))throw 0;
+    if(f.type&&!/^image\//.test(f.type))throw 0;
     let d=await readImg(f,1280,.85);if(d.length>1300000)d=await readImg(f,1000,.7);
     if(seq!==dvSeq)return;
     if(d.length>1400000||!d.startsWith("data:image/jpeg;base64,"))throw 0;
-    dvImg=d;const p=$("#dvprev");p.src=d;p.hidden=false;$("#dvdrop").hidden=true;go.disabled=false;
-  }catch(x){out.innerHTML='<div class="err">تعذّر قراءة الصورة. استخدم JPEG أو PNG أو WebP.</div>';}
+    dvKeep(d);dvPreview(d,"file");
+  }catch(x){toast("تعذّر قراءة الصورة، جرّب صورة أخرى");}
 }
-async function dvAnalyze(){
-  if(dvBusy||!dvImg)return;dvBusy=true;const seq=dvSeq,go=$("#dvgo"),out=$("#dvout");go.disabled=true;
-  out.innerHTML='<div class="dvload"><i></i>جاري تحليل الصورة…</div>';
-  const r=await api("ai/device-recognize",{image:dvImg.split(",")[1],mimeType:"image/jpeg"});
-  dvBusy=false;
-  if(seq!==dvSeq||!out.isConnected)return;
-  go.disabled=false;
-  if(!r.ok){out.innerHTML=`<div class="err">${esc(r.error||"تعذّر التحليل")}</div>`;return;}
-  dvShow(r);
+function dvShoot(){
+  const v=$("#camv");
+  if(!dvStream||!v.videoWidth){$("#dvcam").click();return;}
+  const draw=(max,q)=>{const k=Math.min(1,max/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement("canvas");c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext("2d").drawImage(v,0,0,c.width,c.height);return c.toDataURL("image/jpeg",q);};
+  let d=draw(1280,.85);if(d.length>1300000)d=draw(1000,.7);
+  dvKeep(d);dvPreview(d,"shot");
 }
-const dvManual=b=>`<div class="dvman"><input id="dvmi" maxlength="60" placeholder="أو اكتب الموديل، مثل: iPhone 13 Pro" value=""><button type="button" class="main alt" data-dvman="${esc(b||"")}">بحث</button></div>`;
-function dvShow(r){
-  dvRes=r;const out=$("#dvout");
-  if(!r.success){out.innerHTML=`<div class="ucard"><b>لم نتمكن من تحديد الموديل</b><br>${esc(r.reason||"")}<br>صوّر ظهر الجهاز أو واجهته بصورة أوضح.</div>${r.alternatives.map((x,i)=>`<button type="button" class="main alt" data-dvok="${i}">${esc(x.model)} ${esc(x.variant)}</button>`).join("")}${dvManual(r.brandHint)}`;return;}
-  out.innerHTML=`<div class="ucard"><b>تم التعرف على جهازك</b><br>الشركة: ${esc(r.brand)}<br>الموديل: ${esc(r.model)}<br>النسخة: ${esc(r.variant||"غير محددة")}<br>دقة التعرف التقديرية: ${Math.round(r.confidence*100)}%${r.reason?"<br><small>"+esc(r.reason)+"</small>":""}</div>
-  <button type="button" class="main" data-dvok="-1">✅ تأكيد: ${esc(r.model)} ${esc(r.variant)}</button>
-  ${r.alternatives.length?'<div class="dvalt">أو اختر:</div>'+r.alternatives.map((x,i)=>`<button type="button" class="main alt" data-dvok="${i}">${esc(x.model)} ${esc(x.variant)}</button>`).join(""):""}${dvManual(r.brandHint||r.brand)}`;
+async function dvFlash(){
+  const t=dvStream&&dvStream.getVideoTracks()[0],cap=t&&t.getCapabilities?t.getCapabilities():{};
+  if(!cap.torch){toast("الفلاش غير مدعوم في هذا المتصفح");return;}
+  try{await t.applyConstraints({advanced:[{torch:!dvTorch}]});dvTorch=!dvTorch;$("#cam").classList.toggle("lit",dvTorch);}catch(e){toast("تعذّر تشغيل الفلاش");}
 }
-function dvProducts(brand,model,variant){
-  const r=NCAI.device(brand,model,variant),fv=favs(),out=$("#dvout");
+function dvSheet(title,html){dvView("res");$("#camres .camrh b").textContent=title;$("#dvout").innerHTML=html;$("#camres").scrollTop=0;}
+function dvProducts(d){
+  const r=NCAI.device(d.brand,d.model,d.variant),fv=favs();
   const list=(t,l)=>l.length?`<h3 class="dvh">${t}</h3><div class="grid dvres">${l.map(x=>cardHTML(x,fv)).join("")}</div>`:"";
-  out.innerHTML=`<div class="ucard">جهازك: <b>${esc(model)} ${esc(variant)}</b></div>`+
-    (r.exact.length||r.check.length?list("المنتجات المناسبة لجهازك",r.exact)+list("⚠️ تأكد من نسخة جهازك (4G أو 5G) قبل الطلب",r.check)+'<small class="dvnote">تأكد من رقم موديل جهازك قبل الطلب، فبعض النسخ تختلف قطعها.</small>':'<div class="empty">تعرفنا على جهازك، لكن لا توجد حالياً منتجات مسجلة لهذا الموديل</div>')+
-    '<button type="button" class="main alt" data-dvback>تغيير الموديل</button>';
+  dvRemember(d);
+  dvSheet(d.brand+" "+d.model+(d.variant?" "+d.variant:""),r.exact.length||r.check.length?list("المنتجات المتوافقة",r.exact)+list("⚠️ تأكد من نسخة جهازك (4G أو 5G) قبل الطلب",r.check)+'<small class="dvnote">تأكد من رقم موديل جهازك قبل الطلب، فبعض النسخ تختلف قطعها.</small>':'<div class="empty">تعرفنا على جهازك، لكن لا توجد حالياً منتجات مسجلة لهذا الموديل</div>');
+}
+const dvToModel='<button type="button" class="main alt" data-cam="model">اكتب رقم الموديل للجهاز</button>';
+async function dvAnalyze(){
+  if(dvBusy||!dvImg)return;
+  dvBusy=true;const seq=dvSeq,g=$("#dvgo");g.disabled=true;g.textContent="جاري تحليل الصورة…";
+  const r=await api("ai/device-recognize",{image:dvImg.split(",")[1],mimeType:"image/jpeg"});
+  if(seq!==dvSeq||$("#cam").hidden)return;
+  dvBusy=false;
+  if(!r.ok){dvSheet("تعذّر التحليل",`<div class="err">${esc(r.error||"تعذّر التحليل")}</div>${dvToModel}`);return;}
+  dvRes=r;
+  if(r.partNumbers&&r.partNumbers.length){dvSheet(r.partName||"قطعة غيار",`<div class="ucard">قرأنا هذه الأرقام من الصورة. اختر الرقم المطابق للمكتوب على قطعتك:</div>${r.partNumbers.map(n=>`<button type="button" class="main alt" data-cam="part" data-n="${esc(n)}" dir="ltr">${esc(n)}</button>`).join("")}${dvToModel}`);return;}
+  if(r.kind==="part"){dvSheet(r.partName||"قطعة غيار",'<div class="ucard">لم نستطع قراءة رقم القطعة. صوّرها أقرب بإضاءة جيدة، أو اكتب الرقم.</div>'+dvToModel);return;}
+  /* رمز مقروء من الصورة وموجود بجدولنا: الاسم من الجدول لا من تخمين الشكل */
+  const hit=r.modelCode?NCAI.suggest(r.modelCode).find(x=>x.exact):null;
+  if(hit){dvPick=hit;dvSheet("هل هذا جهازك؟",`<div class="ucard">الرمز المقروء من الصورة: <b dir="ltr">${esc(r.modelCode)}</b><br><b dir="ltr">${esc(hit.brand+" "+hit.model+(hit.variant?" "+hit.variant:""))}</b><br><small>طابق الرمز مع المكتوب بجهازك قبل التأكيد.</small></div><button type="button" class="main" data-cam="confirm">تأكيد الجهاز</button>${dvToModel}`);return;}
+  const br=r.brand||r.brandHint,alts=r.alternatives.map((x,i)=>`<button type="button" class="main alt" data-cam="alt" data-i="${i}">${esc(x.model)} ${esc(x.variant)}</button>`).join("");
+  if(!r.success){dvSheet("لم نتمكن من تحديد الموديل",`<div class="ucard">${esc(r.reason||"أعد التصوير أو اكتب رقم الموديل.")}</div>${alts}${dvToModel}`);return;}
+  dvSheet("هل هذا جهازك؟",`<div class="ucard"><b dir="auto">${esc(br+" "+r.model+" "+r.variant)}</b><br>دقة التعرف التقديرية: ${Math.round(r.confidence*100)}%${r.reason?"<br><small>"+esc(r.reason)+"</small>":""}</div><button type="button" class="main" data-cam="alt" data-i="-1">تأكيد الجهاز</button>${alts?'<div class="dvalt">أو اختر:</div>'+alts:""}${dvToModel}`);
+}
+const DVST={confirmed:"✅ مؤكد",likely:"🟡 محتمل",unverified:"⚪ غير متحقق"};
+async function dvPart(n){
+  const seq=++dvSeq;dvSheet(n,'<div class="empty">جاري البحث…</div>');
+  const r=await api("parts/lookup",{number:n});
+  if(seq!==dvSeq||$("#cam").hidden)return;
+  if(!r.ok){$("#dvout").innerHTML=`<div class="err">${esc(r.error||"تعذّر البحث")}</div>`;return;}
+  if(!r.found){$("#dvout").innerHTML=`<div class="ucard"><b>⚪ غير متحقق</b><br>الرقم <span dir="ltr">${esc(n)}</span> غير موجود بقاعدة المتجر بعد. لا تطلب قطعة قبل التأكد من الدعم الفني.</div>${dvToModel}`;return;}
+  const p=r.part,x=P.find(x=>x.id===p.pid&&!x.h),row=(t,v)=>v?`<br><b>${t}:</b> ${v}`:"";
+  $("#dvout").innerHTML=`<div class="ucard"><b>${esc(p.name)}</b>${row("رقم القطعة",`<span dir="ltr">${esc(p.number)}</span>`)}${row("النوع",esc(p.type))}${row("الوظيفة",esc(p.func))}${row("الأجهزة المتوافقة",p.devices.map(esc).join("، "))}${row("البدائل المؤكدة",p.alts.map(a=>`<button type="button" class="dvalt-n" data-cam="part" data-n="${esc(a.number)}" dir="ltr">${esc(a.number)}</button>${esc(a.name)}`).join("، "))}${row("حالة التوافق",DVST[p.status]||DVST.unverified)}${row("التعرف","مطابقة تامة لرقم القطعة")}</div>${x?`<div class="grid dvres">${cardHTML(x,favs())}</div>`:""}`;
+}
+async function dvPartAi(q){
+  const seq=++dvSeq;dvSheet(q,'<div class="empty">جاري البحث…</div>');
+  const r=await api("parts/ai",{q});
+  if(seq!==dvSeq||$("#cam").hidden)return;
+  /* كل كلمة لازم تكون باسم المنتج، ورموز الموديل تطابق كاملة (A12 ليست 12PRO) */
+  const words=q.toUpperCase().split(/\s+/).filter(Boolean),fv=favs();
+  const mine=P.filter(x=>{const n=x.n.toUpperCase(),tk=n.split(/[^A-Z0-9]+/);return !x.h&&words.every(w=>/^[A-Z0-9]+$/.test(w)?tk.includes(w):n.includes(w));}).slice(0,12);
+  const store=mine.length?`<h3 class="dvh">من منتجات المتجر</h3><div class="grid dvres">${mine.map(x=>cardHTML(x,fv)).join("")}</div>`:"";
+  const row=(t,v)=>v&&v.length?`<br><b>${t}:</b> <span dir="auto">${Array.isArray(v)?v.map(esc).join("، "):esc(v)}</span>`:"";
+  $("#dvout").innerHTML=(r.ok?`<div class="ucard"><b>🟡 محتمل — اقتراح الذكاء الاصطناعي، غير مؤكد</b>${row("القطعة",r.part)}${row("الوظيفة",r.func)}${row("ترهم على",r.devices)}${row("البدائل المحتملة",r.alts)}${row("ملاحظة",r.note)}${r.devices.length||r.alts.length?"":"<br>ما عنده معلومة أكيدة عن هذه القطعة."}<br><small>اسأل الدعم الفني قبل الطلب.</small></div>`:`<div class="err">${esc(r.error||"تعذّر البحث")}</div>`)+store;
+}
+/* نافذة رقم الموديل */
+let dvSug=[];
+function dvModelOpen(){const m=$("#cammod");m.hidden=false;const i=$("#dvmi");i.value="";dvSuggest();i.focus();}
+function dvSuggest(){
+  const v=$("#dvmi").value.trim();dvPick=null;$("#camok").hidden=true;dvSug=NCAI.suggest(v);
+  const look=v.length>=3&&!dvSug.some(x=>x.exact);
+  $("#camsug").innerHTML=dvSug.map((x,i)=>`<button type="button" data-cam="sug" data-i="${i}"><b dir="ltr">${esc(x.brand+" "+x.model+(x.variant?" "+x.variant:""))}</b><small dir="ltr">${esc(x.code)}</small></button>`).join("")+(v.replace(/[^a-z0-9]/ig,"").length>=4&&/\d/.test(v)&&!dvSug.some(x=>x.exact)?`<button type="button" class="look" data-cam="part" data-n="${esc(v)}">🔩 ابحث كرقم قطعة: «${esc(v)}»</button>`:"")+(v.length>=3?`<button type="button" class="look" data-cam="partai" data-n="${esc(v)}">🧩 قطعة؟ شنو يرهم على «${esc(v)}»</button>`:"")+(look?`<button type="button" class="look" data-cam="lookup">🔎 ابحث عن «${esc(v)}» بالذكاء الاصطناعي</button>`:"");
+}
+function dvChoose(d,el){dvPick=d;document.querySelectorAll("#camsug button").forEach(b=>b.classList.toggle("on",b===el));const ok=$("#camok");ok.hidden=false;ok.scrollIntoView({block:"nearest"});$("#dvmi").blur();}
+async function dvLookup(el){
+  const v=$("#dvmi").value.trim(),seq=dvSeq;el.disabled=true;el.textContent="جاري البحث…";
+  const r=await api("ai/device-recognize",{model:v});
+  if(seq!==dvSeq||!el.isConnected)return;
+  const br=r.brand||r.brandHint;
+  if(!r.ok||!r.success||!br){el.textContent=r.error||"لم نتعرف عليه، اكتب اسم الشركة مع الموديل";return;}
+  el.disabled=false;el.dataset.cam="picked";el.innerHTML=`<b dir="ltr">${esc(br+" "+r.model+" "+r.variant)}</b><small>اقتراح الذكاء الاصطناعي، تأكد منه</small>`;
+  dvChoose({brand:br,model:r.model,variant:r.variant},el);
 }
 document.addEventListener("click",e=>{
   const fav=e.target.closest(".dvres [data-fav]");
   if(fav){const on=favs().has(Number(fav.dataset.fav));fav.classList.toggle("on",on);fav.setAttribute("aria-pressed",on);return;}
-  const t=e.target.closest("button");if(!t)return;const d=t.dataset;
-  if(d.dvopen!==undefined)dvOpen();
-  else if(d.dvpick){$("#"+d.dvpick).click();}
-  else if(t.id==="dvgo")dvAnalyze();
-  else if(d.dvok!==undefined){const x=+d.dvok<0?dvRes:dvRes.alternatives[+d.dvok];dvProducts(dvRes.brand||dvRes.brandHint,x.model,x.variant);}
-  else if(d.dvman!==undefined){const v=$("#dvmi").value.trim();if(v)dvProducts(d.dvman||v,v,"");}
-  else if(d.dvback!==undefined)dvShow(dvRes);
+  if(e.target.closest("#camres [data-a]")&&!prof){dvClose();return;}
+  if(e.target.closest("[data-dvopen]")){dvOpen();return;}
+  const t=e.target.closest("[data-cam]");if(!t)return;const d=t.dataset,c=d.cam;
+  if(c==="close")dvClose();
+  else if(c==="live")dvView("live");
+  else if(c==="shoot")dvShoot();
+  else if(c==="torch")dvFlash();
+  else if(c==="frame")$("#camframe").hidden=!$("#camframe").hidden;
+  else if(c==="native")$("#dvcam").click();
+  else if(c==="more")$("#dvgal").click();
+  else if(c==="album"||c==="hist"){dvTab=c;dvTabs();}
+  else if(c==="photo"){const x=dvPhotos.find(x=>x.id===+d.id);if(x)dvPreview(x.img,"album");}
+  else if(c==="old"){const x=dvHist()[+d.i];if(x)dvProducts(x);}
+  else if(c==="analyze")dvAnalyze();
+  else if(c==="del"){const img=dvImg,gone=dvPhotos.filter(x=>x.img===img);dvPhotos=dvPhotos.filter(x=>x.img!==img);dvStore(st=>{gone.forEach(x=>st.delete(x.id));});dvGrid();dvView("live");}
+  else if(c==="alt"){const x=+d.i<0?dvRes:dvRes.alternatives[+d.i];dvProducts({brand:dvRes.brand||dvRes.brandHint,model:x.model,variant:x.variant});}
+  else if(c==="part")dvPart(d.n);
+  else if(c==="partai")dvPartAi(d.n);
+  else if(c==="model")dvModelOpen();
+  else if(c==="modx")$("#cammod").hidden=true;
+  else if(c==="sug")dvChoose(dvSug[+d.i],t);
+  else if(c==="picked")dvChoose(dvPick,t);
+  else if(c==="lookup")dvLookup(t);
+  else if(c==="confirm"&&dvPick)dvProducts(dvPick);
 });
+document.addEventListener("input",e=>{if(e.target.id==="dvmi")dvSuggest();});
 document.addEventListener("change",e=>{if(e.target.id!=="dvcam"&&e.target.id!=="dvgal")return;const f=e.target.files[0];e.target.value="";if(f)dvLoad(f);});
+/* أوقف الكاميرا عند مغادرة الصفحة */
+document.addEventListener("visibilitychange",()=>{if($("#cam").hidden)return;if(document.hidden)dvStop();else if($("#cam").dataset.v==="live")dvStart();});
 addEventListener("pagehide",()=>{if(supWasOpen){supWasOpen=false;supWipe();}});
 async function chatPost(body){
   if(scBusy)return false;scBusy=true;
@@ -1489,22 +1659,73 @@ header .search input{padding-left:52px!important}
 .dvban{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;border:1px solid #0f9d9433;border-radius:18px;background:linear-gradient(135deg,#102842,#14506a);color:#fff;padding:12px 14px;font:800 15px Cairo,sans-serif;text-align:start}
 .dvban svg{width:30px;height:30px;flex:none;color:#E6C36A}
 .dvban small{display:block;font-weight:600;font-size:12px;opacity:.75}
-.dvdrop{border:2px dashed #0f9d9466;border-radius:16px;padding:34px 12px;text-align:center;color:#667085}
-#dvprev{display:block;width:100%;max-height:260px;object-fit:contain;border-radius:14px}
-#dvprev[hidden],.dvdrop[hidden]{display:none}
-.dvrow{display:flex;gap:8px}
-#panel .pb .main{margin-top:8px}
+body.camon{overflow:hidden}
+#cam{position:fixed;inset:0;z-index:19;background:#000;color:#fff;overflow:hidden;font-family:Cairo,sans-serif;--sb:env(safe-area-inset-bottom);-webkit-user-select:none;user-select:none}
+#cam [hidden]{display:none!important}
+#cam button{font-family:Cairo,sans-serif;cursor:pointer;color:inherit;-webkit-tap-highlight-color:transparent}
+#camv,#camshot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#camshot{object-fit:contain;background:#000}
+#camframe{position:absolute;left:14%;right:14%;top:20%;height:36%;border:2px solid #fffc;border-radius:18px;box-shadow:0 0 0 100vmax #0005;pointer-events:none}
+#camoff{position:absolute;left:24px;right:24px;top:15%;text-align:center;line-height:1.8}
+#camoff button{border:0;border-radius:99px;background:#0f9d94;padding:10px 20px;font-weight:800}
+.camtools,.camx{position:absolute;top:calc(env(safe-area-inset-top) + 8px);height:40px;background:#e6ebf266;border:1px solid #ffffff73;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);z-index:2}
+.camtools{left:18px;width:100px;border-radius:20px;display:flex;direction:ltr}
+.camtools button{flex:1;border:0;background:none;padding:0;display:grid;place-items:center;color:#10131c!important}
+.camx{right:19px;width:40px;border-radius:50%;display:grid;place-items:center;padding:0}
+.camtools svg{width:23px;height:23px}.camx svg{width:25px;height:25px}
+#cam.lit .camtools [data-cam=torch]{color:#ffd54a!important}#cam.lit .camtools [data-cam=torch] path+path{display:none}
+.camlive{position:absolute;inset:0;pointer-events:none}
+.camlive>*{pointer-events:auto}
+.camlamp{position:absolute;bottom:calc(var(--sb) + 351px);left:50%;transform:translateX(-50%);border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;text-shadow:0 1px 4px #000a;white-space:nowrap;padding:0}
+.camlamp svg{width:28px;height:28px}
+#cam.lit .camlamp{color:#ffd54a!important}
+.camshut{position:absolute;bottom:calc(var(--sb) + 270px);left:50%;transform:translateX(-50%);width:62px;height:62px;border-radius:50%;border:3px solid #fff;background:none;padding:3px}
+.camshut i{display:block;width:100%;height:100%;border-radius:50%;background:#fff;display:grid;place-items:center;color:#777;transition:transform .12s}
+.camshut:active i{transform:scale(.9)}
+.camshut svg{width:25px;height:25px}
+.camseg{position:absolute;bottom:calc(var(--sb) + 216px);left:50%;transform:translateX(-50%);display:flex;background:#14161ccc;border-radius:99px;padding:2px;white-space:nowrap}
+.camseg button{border:0;background:none;border-radius:99px;padding:0 13px;height:31px;font-size:13px;font-weight:700}
+.camseg button.on{background:#f1f2f4;color:#111!important}
+.camsheet{position:absolute;left:0;right:0;bottom:0;height:calc(var(--sb) + 193px);background:#151517eb;border-radius:14px 14px 0 0;display:flex;flex-direction:column}
+.camtabs{display:flex;gap:15px;align-items:center;padding:0 12px;height:47px;flex:none}
+.camtabs button{border:0;background:none;padding:6px 0;font-size:13px;font-weight:700;color:#ffffff66!important;border-bottom:2px solid transparent}
+.camtabs button.on{color:#fff!important;border-bottom-color:#fff}
+.camtabs button.more{margin-inline-start:auto;color:#fff!important;font-weight:600}
+.camtabs .more b{margin-inline-start:3px}
+#camgrid{flex:1;overflow-y:auto;padding:0 13px calc(var(--sb) + 8px);display:grid;grid-template-columns:repeat(4,1fr);gap:4px;align-content:start}
+#camgrid.album button{aspect-ratio:1;border:0;border-radius:9px;background:#2a2a2e center/cover no-repeat;padding:0}
+#camgrid.hist{grid-template-columns:1fr}
+#camgrid.hist button{border:0;border-radius:10px;background:#ffffff14;padding:9px 12px;text-align:start;font-size:13px;direction:ltr}
+#camgrid p{grid-column:1/-1;text-align:center;color:#aaa;font-size:12px;margin:26px 0}
+#campre{position:absolute;left:0;right:0;bottom:0;padding:14px 18px calc(var(--sb) + 16px);background:#151517eb;border-radius:18px 18px 0 0;text-align:center;animation:dvin .25s ease}
+#campre b{display:block;font-size:13px;margin-bottom:6px;line-height:1.6}
+#campre small{display:block;color:#bbb;font-size:11px;margin-bottom:8px}
+#dvgo{width:100%;border:0;border-radius:99px;background:#0f9d94;padding:13px;font-size:16px;font-weight:800}
+#dvgo:disabled{opacity:.7}
+#campre div{display:flex;gap:10px;margin-top:9px}
+#campre div button{flex:1;border:1px solid #ffffff55;border-radius:99px;background:none;padding:8px;font-weight:700}
+#camres{position:absolute;left:0;right:0;bottom:0;max-height:74%;overflow-y:auto;overscroll-behavior:contain;background:#fff;color:#102842;border-radius:22px 22px 0 0;padding:0 14px calc(var(--sb) + 18px);animation:dvin .25s ease;-webkit-user-select:auto;user-select:auto}
+.camrh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0 8px;font-size:16px}
+#camres .camrh{position:sticky;top:0;background:#fff;z-index:3}
+.camrh button{border:0;width:34px;height:34px;border-radius:50%;background:#8883;font-size:20px;flex:none}
+#cammod{position:absolute;inset:0;background:#0008;padding:calc(env(safe-area-inset-top) + 58px) 14px 14px;z-index:4}
+.camcard{background:#1b1d22f2;border:1px solid #ffffff2e;border-radius:22px;padding:0 14px 14px;max-height:62vh;max-height:62dvh;display:flex;flex-direction:column;animation:dvin .25s ease;box-shadow:0 16px 40px #0008}
+#dvmi{width:100%;box-sizing:border-box;border:1px solid #ffffff3d;border-radius:14px;background:#ffffff14;color:#fff;padding:12px;font:16px Cairo,sans-serif;flex:none}
+#camsug{overflow-y:auto;min-height:0}
+#camsug button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;border:0;border-bottom:1px solid #ffffff17;background:none;padding:10px 6px;font-size:13px;text-align:start}
+#camsug button.on{background:#0f9d9455;border-radius:12px}
+#camsug button.look{color:#7fe0d8;font-weight:700}
+#camsug small{color:#aaa}
+#camok{flex:none;margin-top:10px;border:0;border-radius:99px;background:#0f9d94;padding:12px;font-weight:800;font-size:15px}
+.dvalt-n{border:0;background:#0f9d9422;border-radius:8px;padding:2px 8px;margin-inline-end:4px;color:#0b7f77!important;font-weight:800}
 .dvnote{display:block;margin-top:8px;font-size:12px;color:#667085}
-#dvout{margin-top:12px}
-.dvload{text-align:center;font-weight:700}
-.dvload i{display:block;width:38px;height:38px;margin:0 auto 8px;border-radius:50%;border:4px solid #0f9d9433;border-top-color:#0f9d94;animation:dvspin .8s linear infinite}
-@keyframes dvspin{to{transform:rotate(360deg)}}
-.dvman{display:flex;gap:8px;align-items:flex-end;margin-top:8px}
-.dvman input{flex:1;min-width:0;border:1px solid #cbd5e1;border-radius:12px;padding:12px;font:inherit;font-size:16px}
-#panel .pb .dvman .main{width:auto}
 .dvalt{margin-top:10px;font-weight:700}
 .dvh{font-size:15px;margin-top:10px}
-#panel .dvres{grid-template-columns:repeat(2,1fr)}
+@keyframes dvin{from{opacity:0;transform:translateY(12px)}}
+#camoff:not([hidden])~.camlive .camlamp{display:none}
+@media(max-height:620px){.camlamp{display:none}}
+@media(prefers-reduced-motion:reduce){#campre,#camres,.camcard{animation:none}}
+.dvpimg{display:block;width:100%;max-height:240px;object-fit:contain;border-radius:14px;margin-bottom:6px;cursor:zoom-in}
 .scimg{cursor:pointer;display:block;max-width:200px;max-height:240px;min-width:80px;min-height:60px;border-radius:12px}
 .scdl{border:0;background:#e6edfc;color:#12285a;border-radius:10px;padding:8px 10px;font:inherit;font-weight:700}
 #sctyping{align-self:flex-end;background:#dbe6fc;border-radius:16px;padding:10px 14px;display:flex;gap:5px;flex:none}
@@ -1604,7 +1825,7 @@ header .search input{padding-left:52px!important}
 </script>
 <script>count();</script>
 <link rel="stylesheet" href="ai-search.css">
-<script src="ai-search.js?v=3"></script>
+<script src="ai-search.js?v=5"></script>
 <style id="ncdesk">
 /* شاشة الكمبيوتر: عرض موحد ومتمركز للرأس والواجهة والمنتجات. الهاتف لا يتأثر */
 @media(min-width:900px){
