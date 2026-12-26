@@ -162,14 +162,15 @@ async function flash(){
 async function shot(){
   const v=q("video");
   if(!stream||!v.videoWidth){q("#nccam-native").click();return;}
-  const k=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement("canvas");
+  const k=Math.min(1,1600/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement("canvas");
   c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext("2d").drawImage(v,0,0,c.width,c.height);
-  const p=addPic(c.toDataURL("image/jpeg",.85));tab="album";drawDock();searchPic(p);
+  let data=c.toDataURL("image/jpeg",.85);if(data.length>1300000)data=c.toDataURL("image/jpeg",.65);
+  const p=addPic(data);tab="album";drawDock();searchPic(p);
 }
 async function addFiles(files){
   let last=null,bad=0;
   for(const f of files.slice(0,12)){
-    try{let d=await readImg(f,1280,.85);if(d.length>1300000)d=await readImg(f,1000,.7);last=addPic(d);tab="album";drawDock();}catch(e){bad++;}
+    try{let d=await readImg(f,1600,.85);if(d.length>1300000)d=await readImg(f,1000,.7);last=addPic(d);tab="album";drawDock();}catch(e){bad++;}
   }
   if(root.hidden)return;
   tab="album";drawDock();
@@ -251,18 +252,27 @@ async function searchPic(p){
   if(!r.ok)layer("sheet","البحث بالصورة",`<p class="err">${esc(r.error||"تعذّر البحث")}</p><button type="button" class="go" data-nc="retry">إعادة المحاولة</button>${manual}`);
   else showResult(r);
 }
+const tip='<p>للدقة: صوّر شاشة «الإعدادات ← حول الهاتف» من موبايل ثاني، أو ملصق العلبة حيث يظهر رقم الموديل.</p>';
 /* النتيجة الواثقة تعرض قطعها فوراً مع بقية الاحتمالات للتصحيح، وغيرها يُترك للزبون */
 function showResult(r){
   found=fromAI(r);
-  if(r.success&&found.length){
+  /* رمز موديل مقروء وموجود بدليلنا أدق من تخمين الذكاء الاصطناعي */
+  const hit=r.code?suggest(r.code).filter(f=>f.score===100):[];
+  if(hit.length===1){
+    const d=hit[0].d;
+    remember({brand:d.brand,model:d.model,variant:d.variant,code:hit[0].code});if(tab==="history")drawDock();
+    return products({...d,code:hit[0].code},"<p>تعرفنا عليه من رمز الموديل الظاهر بالصورة.</p>");
+  }
+  /* العرض المباشر فقط إذا الاسم مكتوب بالصورة، أما الشكل فيختار الزبون */
+  if(r.success&&r.evidence==="text"&&r.confidence>=.8&&found.length){
     const d=found[0].d;
     remember({brand:d.brand,model:d.model,variant:d.variant,code:""});if(tab==="history")drawDock();
     const others=found.slice(1);
-    products(d,`<p>تقدير من الصورة (${Math.round((r.confidence||0)*100)}%)، تأكد أنه جهازك قبل الطلب.</p>`,
+    products(d,`<p>قراءة من الصورة (${Math.round((r.confidence||0)*100)}%)، تأكد أنه جهازك قبل الطلب.</p>`,
       others.length?`<p>ليس جهازك؟</p><div class="sug">${others.map((f,i)=>`<button type="button" data-nc="pick-other" data-i="${i+1}"><b dir="auto">${esc(label(f.d))}</b></button>`).join("")}</div>`:"");
   }else{
     found.forEach(f=>f.note="احتمال");
-    layer("sheet","البحث بالصورة",found.length?`<p>الصورة غير كافية للجزم. إن كان جهازك هنا فاختره:</p><div class="sug">${rows()}</div>${manual}`:`<p class="err">${esc(r.reason||"لم نتعرف على الجهاز. صوّر ظهر الهاتف كاملاً بإضاءة جيدة.")}</p>${manual}`);
+    layer("sheet","البحث بالصورة",found.length?`<p>الشكل وحده ما يكفي للجزم. إذا جهازك هنا فاختره:</p><div class="sug">${rows()}</div>${tip}${manual}`:`<p class="err">${esc(r.reason||"لم نتعرف على الجهاز. صوّر ظهر الهاتف كاملاً بإضاءة جيدة.")}</p>${tip}${manual}`);
   }
 }
 function choose(i){
