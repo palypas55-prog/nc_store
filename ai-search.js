@@ -126,7 +126,7 @@ function suggest(text){
   }
   hits.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
   const seen=new Set(),out=[];
-  for(const[r,,d]of hits){const k=squash(d.brand+d.model+d.variant)+(r<3?d.code:"");const n=squash(d.brand+d.model+d.variant);if(seen.has(n))continue;seen.add(n);seen.add(k);out.push({...d,exact:r===0});if(out.length>=8)break;}
+  for(const[r,,d]of hits){const k=squash(d.brand+d.model+d.variant)+(r<3?d.code:"");const n=squash(d.brand+d.model+d.variant);if(seen.has(n))continue;seen.add(n);seen.add(k);out.push({...d,exact:r<=1});if(out.length>=8)break;}
   return out;
 }
 
