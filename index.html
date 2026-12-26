@@ -1216,13 +1216,13 @@ document.body.insertAdjacentHTML("beforeend",`<div id="cam" hidden role="dialog"
 <button type="button" class="camlamp" data-cam="torch">${svg("torch")}<span>إضاءة ضوء الكشاف</span></button>
 <button type="button" class="camshut" data-cam="shoot" aria-label="التقاط الصورة"><i>${svg("search")}</i></button>
 <div class="camseg"><button type="button" class="on" data-cam="live">البحث بالصورة</button><button type="button" data-cam="model">اكتب رقم الموديل للجهاز</button></div>
-<div class="camsheet"><div class="camtabs"><button type="button" class="on" data-cam="album">الألبوم</button><button type="button" data-cam="hist">محفوظات البحث</button><button type="button" class="more" data-cam="more">عرض المزيد<b>⌃</b></button></div><div id="camgrid"></div></div>
+<div class="camsheet"><div class="camtabs"><button type="button" class="on" data-cam="album">الألبوم</button><button type="button" data-cam="hist">محفوظات البحث</button><button type="button" class="more" data-cam="more">🖼️ مكتبة الصور</button></div><div id="camgrid"></div></div>
 </div>
 <div id="campre" hidden><b>لأدق نتيجة صوّر شاشة «حول الهاتف» أو ملصق العلبة، بدون رقم IMEI.</b><small>عند التحليل تصل صورتك للمتجر وتُحفظ ٧ أيام، وقد تُحلّل بخدمة ذكاء اصطناعي خارجية (Cloudflare أو Anthropic).</small><button type="button" id="dvgo" data-cam="analyze">تحليل الجهاز</button><div><button type="button" data-cam="live">رجوع للكاميرا</button><button type="button" data-cam="del">حذف الصورة</button></div></div>
 <div id="camres" hidden><div class="camrh"><b></b><button type="button" data-cam="live" aria-label="رجوع للكاميرا">×</button></div><div id="dvout" aria-live="polite"></div></div>
 <div id="cammod" hidden><div class="camcard"><div class="camrh"><b>الموديل أو اسم القطعة</b><button type="button" data-cam="modx" aria-label="إغلاق">×</button></div>
 <input id="dvmi" enterkeyhint="search" maxlength="60" dir="auto" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="مثال: A2638 أو شاشة A12"><div id="camsug"></div><button type="button" id="camok" data-cam="confirm" hidden>تأكيد الجهاز</button></div></div>
-<input id="dvcam" type="file" accept="image/*" capture="environment" hidden><input id="dvgal" type="file" accept="image/*" hidden></div>`);
+<input id="dvcam" type="file" accept="image/*" capture="environment" hidden><input id="dvgal" type="file" accept="image/*" multiple hidden></div>`);
 
 /* الألبوم: صور اختارها المستخدم داخل المتجر فقط، محفوظة على جهازه */
 const dvDb=()=>new Promise((ok,no)=>{const r=indexedDB.open("nc_dv",1);r.onupgradeneeded=()=>r.result.createObjectStore("p",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=no;});
@@ -1230,14 +1230,14 @@ async function dvStore(fn){try{const db=await dvDb(),tx=db.transaction("p","read
 async function dvAlbum(){const l=await dvStore(st=>st.getAll());if(l)dvPhotos=l.sort((a,b)=>b.id-a.id);dvGrid();}
 async function dvKeep(img){
   if(dvPhotos.some(x=>x.img===img))return;
-  const rec={id:Date.now(),img};dvPhotos.unshift(rec);const old=dvPhotos.splice(24);
+  const rec={id:Math.max(Date.now(),(dvPhotos[0]?.id||0)+1),img};dvPhotos.unshift(rec);const old=dvPhotos.splice(24);
   await dvStore(st=>{st.put(rec);old.forEach(x=>st.delete(x.id));});dvGrid();
 }
 const dvHist=()=>{try{const l=JSON.parse(localStorage.getItem("nc_dvh")||"[]");return Array.isArray(l)?l:[];}catch(e){return[];}};
 function dvRemember(d){const k=x=>x.brand+x.model+x.variant;try{localStorage.setItem("nc_dvh",JSON.stringify([{brand:d.brand,model:d.model,variant:d.variant||""},...dvHist().filter(x=>k(x)!==k(d))].slice(0,15)));}catch(e){}dvGrid();}
 function dvGrid(){
   const g=$("#camgrid");g.className=dvTab;
-  if(dvTab==="album")g.innerHTML=dvPhotos.map(x=>`<button type="button" data-cam="photo" data-id="${x.id}" style="background-image:url(${x.img})" aria-label="صورة سابقة"></button>`).join("")||'<p>صورك تظهر هنا. اضغط «عرض المزيد» لاختيار صورة.</p>';
+  if(dvTab==="album")g.innerHTML=dvPhotos.map(x=>`<button type="button" data-cam="photo" data-id="${x.id}" style="background-image:url(${x.img})" aria-label="صورة سابقة"></button>`).join("")||'<p>صورك تظهر هنا. اضغط «مكتبة الصور» وحدّد آخر صورك.</p>';
   else g.innerHTML=dvHist().map((x,i)=>`<button type="button" data-cam="old" data-i="${i}">${esc(x.brand)} · ${esc(x.model)} ${esc(x.variant)}</button>`).join("")||"<p>لا توجد عمليات بحث محفوظة.</p>";
 }
 
@@ -1250,7 +1250,7 @@ async function dvStart(){
     dvStream=st;$("#camv").srcObject=st;$("#camv").play().catch(()=>{});
   }catch(e){
     if($("#cam").hidden)return;
-    off.querySelector("p").textContent=e&&e.name==="NotAllowedError"?"رفضت إذن الكاميرا. فعّله من إعدادات المتصفح، أو استخدم كاميرا الهاتف، أو اختر صورة من «عرض المزيد».":"تعذّر تشغيل الكاميرا هنا. استخدم كاميرا الهاتف أو اختر صورة من «عرض المزيد».";off.hidden=false;
+    off.querySelector("p").textContent=e&&e.name==="NotAllowedError"?"رفضت إذن الكاميرا. فعّله من إعدادات المتصفح، أو استخدم كاميرا الهاتف، أو اختر صورة من «مكتبة الصور».":"تعذّر تشغيل الكاميرا هنا. استخدم كاميرا الهاتف أو اختر صورة من «مكتبة الصور».";off.hidden=false;
   }
 }
 /* واجهة واحدة في كل مرة: live | pre | res */
@@ -1262,15 +1262,22 @@ function dvOpen(){$("#cam").hidden=false;document.body.classList.add("camon");dv
 function dvClose(){dvSeq++;dvBusy=false;$("#cam").hidden=true;document.body.classList.remove("camon");dvStop();}
 function dvTabs(){document.querySelectorAll("#cam .camtabs button:not(.more)").forEach(b=>b.classList.toggle("on",b.dataset.cam===dvTab));dvGrid();}
 function dvPreview(img,from){dvView("pre");dvImg=img;dvFrom=from;const s=$("#camshot");s.src=img;s.hidden=false;const g=$("#dvgo");g.disabled=false;g.textContent="تحليل الجهاز";dvAnalyze();}
+async function dvRead(f){
+  if(f.type&&!/^image\//.test(f.type))throw 0;
+  let d=await readImg(f,1600,.9);if(d.length>1300000)d=await readImg(f,1280,.8);if(d.length>1300000)d=await readImg(f,1000,.7);
+  if(d.length>1400000||!d.startsWith("data:image/jpeg;base64,"))throw 0;
+  return d;
+}
 async function dvLoad(f){
   const seq=++dvSeq;
-  try{
-    if(f.type&&!/^image\//.test(f.type))throw 0;
-    let d=await readImg(f,1600,.9);if(d.length>1300000)d=await readImg(f,1280,.8);if(d.length>1300000)d=await readImg(f,1000,.7);
-    if(seq!==dvSeq)return;
-    if(d.length>1400000||!d.startsWith("data:image/jpeg;base64,"))throw 0;
-    dvKeep(d);dvPreview(d,"file");
-  }catch(x){toast("تعذّر قراءة الصورة، جرّب صورة أخرى");}
+  try{const d=await dvRead(f);if(seq!==dvSeq)return;dvKeep(d);dvPreview(d,"file");}
+  catch(x){toast("تعذّر قراءة الصورة، جرّب صورة أخرى");}
+}
+/* أكثر من صورة: تُضاف للألبوم أسفل الشاشة والمستخدم يختار منها */
+async function dvAdd(files){
+  dvTab="album";dvTabs();let bad=0;
+  for(const f of files.slice(0,24).reverse()){try{await dvKeep(await dvRead(f));}catch(x){bad++;}}
+  if(bad)toast("تعذّرت قراءة بعض الصور");
 }
 function dvShoot(){
   const v=$("#camv");
@@ -1396,7 +1403,7 @@ document.addEventListener("keydown",e=>{
   const hit=dvSug.find(x=>x.exact);
   if(hit)dvProducts(hit);else if(/^[\x20-\x7e]+$/.test(v)&&/\d/.test(v)&&!v.includes(" "))dvPart(v);else dvPartAi(v);
 });
-document.addEventListener("change",e=>{if(e.target.id!=="dvcam"&&e.target.id!=="dvgal")return;const f=e.target.files[0];e.target.value="";if(f)dvLoad(f);});
+document.addEventListener("change",e=>{if(e.target.id!=="dvcam"&&e.target.id!=="dvgal")return;const l=[...e.target.files];e.target.value="";if(l.length>1)dvAdd(l);else if(l[0])dvLoad(l[0]);});
 /* أوقف الكاميرا عند مغادرة الصفحة */
 document.addEventListener("visibilitychange",()=>{if($("#cam").hidden)return;if(document.hidden)dvStop();else if($("#cam").dataset.v==="live")dvStart();});
 addEventListener("pagehide",()=>{if(supWasOpen){supWasOpen=false;supWipe();}});
