@@ -1876,6 +1876,38 @@ body.camon{overflow:hidden}
   pn.addEventListener("touchend",end);pn.addEventListener("touchcancel",end);
 })();
 </script>
+<style>
+/*NCSTICKY: الشريط السفلي بشكله القديم يبقى ظاهراً مع كل القوائم*/
+#bnav{z-index:25}
+.panel{padding-bottom:var(--navh,80px)}
+.panel .pf{padding-bottom:12px!important}
+body.camon #bnav,body.nckb #bnav,body:has(#reg.show) #bnav{display:none}
+body.nckb .panel{padding-bottom:0}
+</style>
+<script>
+/*NCSTICKY*/
+(function(){
+  var nav=document.getElementById("bnav"),ov=document.getElementById("ov");if(!nav||!ov)return;
+  var btns=[].slice.call(nav.querySelectorAll("button[data-ncnav]")),want="home";
+  function paint(){
+    var key=ov.classList.contains("show")?want:"home";
+    btns.forEach(function(b){var on=b.dataset.ncnav===key;if(b.classList.contains("on")!==on)b.classList.toggle("on",on);});
+    if(nav.offsetHeight)document.documentElement.style.setProperty("--navh",nav.offsetHeight+"px");
+  }
+  nav.addEventListener("click",function(e){
+    var b=e.target.closest("button[data-ncnav]");if(!b)return;
+    want=b.dataset.ncnav;if(want==="home")ov.classList.remove("show");
+    setTimeout(paint,0);
+  });
+  var mo=new MutationObserver(paint);
+  mo.observe(ov,{attributes:true,attributeFilter:["class"]});
+  btns.forEach(function(b){mo.observe(b,{attributes:true,attributeFilter:["class"]});});
+  /* إخفاء الشريط أثناء الكتابة داخل القوائم حتى لا يغطي حقل الإدخال */
+  ov.addEventListener("focusin",function(e){if(e.target.matches("textarea,input:not([type=checkbox]):not([type=radio]):not([type=file])"))document.body.classList.add("nckb");});
+  ov.addEventListener("focusout",function(){setTimeout(function(){if(!ov.contains(document.activeElement)||!document.activeElement.matches("input,textarea"))document.body.classList.remove("nckb");},100);});
+  paint();
+})();
+</script>
 <script>count();</script>
 <link rel="stylesheet" href="ai-search.css">
 <script src="ai-search.js?v=6"></script>
