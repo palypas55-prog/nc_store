@@ -1208,7 +1208,7 @@ let dvImg="",dvBusy=false,dvRes=null,dvSeq=0,dvStream=null,dvTorch=false,dvPick=
 const IC={x:'<path d="M6 6l12 12M18 6L6 18"/>',scan:'<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M7 12h10"/>',flash:'<path d="M13 3L6 13h5l-1 8 7-10h-5z"/><path d="M4 4l16 16"/>',torch:'<path d="M7 3h10M7 6h10v2l-2 3v10H9V11L7 8zM12 13v2"/>',search:'<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>'};
 const svg=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 document.body.insertAdjacentHTML("beforeend",`<div id="cam" hidden role="dialog" aria-label="التعرف على الجهاز">
-<video id="camv" playsinline muted autoplay></video><img id="camshot" alt="الصورة المختارة" hidden><div id="camframe" hidden></div>
+<video id="camv" playsinline muted autoplay></video><img id="camshot" alt="الصورة المختارة" hidden><div id="camframe" hidden></div><div id="camscan" aria-hidden="true"><i></i><i></i><i></i><i></i><u></u></div>
 <div id="camoff" hidden><p></p><button type="button" data-cam="native">فتح كاميرا الهاتف</button></div>
 <div class="camtools"><button type="button" data-cam="frame" aria-label="إطار التوجيه">${svg("scan")}</button><button type="button" data-cam="torch" aria-label="الفلاش">${svg("flash")}</button></div>
 <button type="button" class="camx" data-cam="close" aria-label="إغلاق">${svg("x")}</button>
@@ -1218,12 +1218,12 @@ document.body.insertAdjacentHTML("beforeend",`<div id="cam" hidden role="dialog"
 <div class="camseg"><button type="button" class="on" data-cam="live">البحث بالصورة</button><button type="button" data-cam="model">اكتب رقم الموديل للجهاز</button></div>
 <div class="camsheet"><div class="camtabs"><button type="button" class="on" data-cam="album">الألبوم</button><button type="button" data-cam="hist">محفوظات البحث</button><button type="button" class="more" data-cam="more">🖼️ مكتبة الصور</button></div><div id="camgrid"></div></div>
 </div>
-<div id="campre" hidden><div class="prex"><button type="button" data-cam="live" aria-label="إغلاق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div id="campre" hidden><div id="scanst" role="status"><b></b><div class="scanbar"><s></s><s></s><s></s></div></div><div class="prex"><button type="button" data-cam="live" aria-label="إغلاق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="precard"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/></svg></i><p><b>صورة جهازك</b><span>نتعرف على الموديل ونعرض القطع المتوافقة</span></p></div>
 <button type="button" id="dvgo" data-cam="analyze"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.5 11h10L20 7H6"/><circle cx="9" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/></svg><span>تحليل الجهاز</span></button>
 <div class="preacts"><button type="button" data-cam="live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-2.5h6L17 7h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg>رجوع للكاميرا</button><button type="button" data-cam="del"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>حذف الصورة</button></div>
 <small>لأدق نتيجة صوّر شاشة «حول الهاتف» أو ملصق العلبة، بدون رقم IMEI.</small></div>
-<div id="camres" hidden><div class="camrh"><b></b><button type="button" data-cam="live" aria-label="رجوع للكاميرا">×</button></div><div id="dvout" aria-live="polite"></div></div>
+<div id="camres" hidden><div class="camrh"><img id="resthumb" alt="" hidden><b></b><button type="button" data-cam="live" aria-label="رجوع للكاميرا">×</button></div><div id="dvout" aria-live="polite"></div></div>
 <div id="cammod" hidden><div class="camcard"><div class="camrh"><b>الموديل أو اسم القطعة</b><button type="button" data-cam="modx" aria-label="إغلاق">×</button></div>
 <input id="dvmi" enterkeyhint="search" maxlength="60" dir="auto" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="مثال: A2638 أو شاشة A12"><div id="camsug"></div><button type="button" id="camok" data-cam="confirm" hidden>تأكيد الجهاز</button></div></div>
 <input id="dvcam" type="file" accept="image/*" capture="environment" hidden><input id="dvgal" type="file" accept="image/*" multiple hidden></div>`);
@@ -1258,7 +1258,7 @@ async function dvStart(){
   }
 }
 /* واجهة واحدة في كل مرة: live | pre | res */
-function dvView(v){
+function dvView(v){dvScan(false);
   $("#cam").dataset.v=v;$(".camsheet").classList.remove("full");$(".camlive").hidden=v!=="live";$("#campre").hidden=v!=="pre";$("#camres").hidden=v!=="res";$("#cammod").hidden=true;
   if(v==="live"){dvSeq++;dvBusy=false;dvImg="";dvFrom="";$("#camshot").hidden=true;$("#dvout").innerHTML="";dvStart();}
 }
@@ -1295,7 +1295,17 @@ async function dvFlash(){
   if(!cap.torch){toast("الفلاش غير مدعوم في هذا المتصفح");return;}
   try{await t.applyConstraints({advanced:[{torch:!dvTorch}]});dvTorch=!dvTorch;$("#cam").classList.toggle("lit",dvTorch);}catch(e){toast("تعذّر تشغيل الفلاش");}
 }
-function dvSheet(title,html){dvView("res");$("#camres .camrh b").textContent=title;$("#dvout").innerHTML=html;$("#camres").scrollTop=0;}
+let scanT=0;
+function dvScan(on){
+  clearInterval(scanT);$("#cam").classList.toggle("scanning",on);
+  if(!on)return;
+  $("#cam").style.setProperty("--prh",$("#campre").offsetHeight+"px");
+  const steps=["نفحص صورة الجهاز…","نقرأ الموديل…","نطابق القطع بالمتجر…"],bars=document.querySelectorAll("#scanst s");let n=0;
+  const show=()=>{$("#scanst b").textContent=steps[n];bars.forEach((s,i)=>s.classList.toggle("on",i<=n));};
+  show();scanT=setInterval(()=>{if(n<steps.length-1){n++;show();}},1600);
+  $("#cam").style.setProperty("--prh",$("#campre").offsetHeight+"px");
+}
+function dvSheet(title,html){const th=$("#resthumb");th.hidden=!dvImg;if(dvImg)th.src=dvImg;dvView("res");$("#camres .camrh b").textContent=title;$("#dvout").innerHTML=html;$("#camres").scrollTop=0;}
 function dvProducts(d,head){
   const r=NCAI.device(d.brand,d.model,d.variant),fv=favs();
   const list=(t,l)=>l.length?`<h3 class="dvh">${t}</h3><div class="grid dvres">${l.map(x=>cardHTML(x,fv)).join("")}</div>`:"";
@@ -1305,10 +1315,10 @@ function dvProducts(d,head){
 const dvToModel='<button type="button" class="main alt" data-cam="model">اكتب رقم الموديل للجهاز</button>';
 async function dvAnalyze(){
   if(dvBusy||!dvImg)return;
-  dvBusy=true;const seq=dvSeq,g=$("#dvgo");g.disabled=true;g.querySelector("span").textContent="جاري تحليل الصورة…";
+  dvBusy=true;const seq=dvSeq,g=$("#dvgo");g.disabled=true;g.querySelector("span").textContent="جاري تحليل الصورة…";dvScan(true);
   const r=await api("ai/device-recognize",{image:dvImg.split(",")[1],mimeType:"image/jpeg"});
   if(seq!==dvSeq||$("#cam").hidden)return;
-  dvBusy=false;
+  dvBusy=false;dvScan(false);
   if(!r.ok){dvSheet("تعذّر التحليل",`<div class="err">${esc(r.error||"تعذّر التحليل")}</div>${dvToModel}`);return;}
   dvRes=r;
   const nums=r.partNumbers||[];
@@ -1860,6 +1870,21 @@ body.camon{overflow:hidden}
 #camres button.main.alt[data-cam=alt],#camres button.main.alt[data-cam=model]{display:block;width:100%;min-height:46px;margin:11px 0 0;border:1.5px solid #4aa83a;border-radius:15px;background:#fff;box-shadow:none;color:#3f8f2f!important;font-size:17px;font-weight:800}
 #camres button.main.alt[data-cam=model]{border-color:#2a5ce8;color:#1d52e0!important;font-size:15.5px}
 #camres .dvh{color:#10245c;font-size:16px;font-weight:800;margin:11px 0 9px}
+#camscan,#scanst{display:none}
+#cam.scanning .precard,#cam.scanning #dvgo,#cam.scanning #campre small,#cam[data-v=pre] #camoff{display:none!important}
+#cam.scanning #camshot{height:calc(100% - var(--prh,200px));background:#06121f}
+#cam.scanning #camscan{display:block;position:absolute;left:9%;right:9%;top:calc(env(safe-area-inset-top) + 64px);bottom:calc(var(--prh,200px) + 22px);border:1px solid #ffffff30;border-radius:26px;box-shadow:0 0 0 100vmax #06121f66,0 0 34px #22c3b655;pointer-events:none;overflow:hidden}
+#camscan i{position:absolute;width:38px;height:38px;border:4px solid #35e0d2}
+#camscan i:nth-child(1){top:0;left:0;border-width:4px 0 0 4px;border-radius:26px 0 0 0}
+#camscan i:nth-child(2){top:0;right:0;border-width:4px 4px 0 0;border-radius:0 26px 0 0;border-color:#4d8dff}
+#camscan i:nth-child(3){bottom:0;left:0;border-width:0 0 4px 4px;border-radius:0 0 0 26px;border-color:#4d8dff}
+#camscan i:nth-child(4){bottom:0;right:0;border-width:0 4px 4px 0;border-radius:0 0 26px 0}
+#camscan u{position:absolute;left:0;right:0;top:0;height:90px;background:linear-gradient(#35e0d200,#35e0d244);border-bottom:2px solid #7ffff2;animation:scan 2.2s ease-in-out infinite alternate}
+@keyframes scan{from{top:-90px}to{top:calc(100% - 90px)}}
+#cam.scanning #scanst{display:block;text-align:center;margin-bottom:12px;font-weight:800;font-size:15px}
+.scanbar{display:flex;gap:6px;margin-top:8px}.scanbar s{flex:1;height:5px;border-radius:9px;background:#e6ebf2}.scanbar s.on{background:linear-gradient(90deg,#1d5fbf,#22c3b6)}
+#resthumb{width:52px;height:52px;border-radius:14px;object-fit:cover;border:2px solid #35e0d2;flex:none;margin-inline-end:10px}
+@media(prefers-reduced-motion:reduce){#camscan u{animation:none;display:none}}
 @media(prefers-reduced-motion:reduce){#campre,#camres,.camcard{animation:none}}
 .dvpimg{display:block;width:100%;max-height:240px;object-fit:contain;border-radius:14px;margin-bottom:6px;cursor:zoom-in}
 .scimg{cursor:pointer;display:block;max-width:200px;max-height:240px;min-width:80px;min-height:60px;border-radius:12px}
