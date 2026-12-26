@@ -1149,7 +1149,7 @@ async function admParts(){
   const r=await api("admin/parts"),box=$("#panel .pb");
   if(!r.ok){box.innerHTML=`<div class="empty">${esc(r.error||"تعذّر التحميل")}</div>`;return;}
   ptList=r.parts;
-  box.innerHTML=`<small style="color:var(--mute)">الذكاء المدفوع: ${r.paid?"مفعّل":"طافي"} · البحث الخارجي: ${r.search?"مفعّل":"طافي"}</small><button class="main" data-ptedit="-1">➕ إضافة قطعة</button>`+
+  box.innerHTML=`<small style="color:var(--mute)">الذكاء المدفوع: ${r.paid?"مفعّل":"طافي"} · البحث الخارجي: ${r.search?"مفعّل":"طافي"} · المحرك: ${esc(r.engine||"ماكو")}</small><button class="main" data-ptedit="-1">➕ إضافة قطعة</button>`+
     (r.asked.length?`<div class="ucard"><b>أرقام بحث عنها الزبائن ولم توجد:</b><br>${r.asked.map(n=>`<button class="dvalt-n" data-ptnew="${esc(n)}" dir="ltr">${esc(n)}</button>`).join(" ")}</div>`:"")+
     ptList.map((p,i)=>`<div class="ucard"><b>${esc(p.name)}</b> · <span dir="ltr">${esc(p.number)}</span><br>${DVST[p.status]}<button class="main alt" data-ptedit="${i}">✏️ تعديل</button></div>`).join("");
 }
@@ -1180,7 +1180,7 @@ document.addEventListener("click",async e=>{
   if(d.ptcheck!==undefined){
     t.disabled=true;const r=await api("admin/partcheck",{number:v("ptn")});t.disabled=false;
     if(!r.ok){er.textContent=r.error||"تعذّر البحث";return;}
-    $("#ptres").innerHTML=`<div class="ucard">${esc(r.summary||"لا يوجد ملخص")}<br><small>${r.sources.map(s=>esc(s.site+": "+s.title)).join("<br>")}</small><br><b>راجعها قبل ما تحفظها كمؤكدة.</b></div>`;return;
+    $("#ptres").innerHTML=`<div class="ucard">${esc(r.summary||"لا يوجد ملخص")}<br><small>${r.sources.map(s=>esc(s.site+": "+s.title)).join("<br>")}</small><br><b>راجعها قبل ما تحفظها كمؤكدة.</b><br><small>المحرك المستخدم: ${esc(r.engine||"")}${r.engineError?" (السبب: "+esc(r.engineError)+")":""}</small></div>`;return;
   }
   if(d.ptdel!==undefined&&!t.dataset.sure){t.dataset.sure="1";t.textContent="تأكيد الحذف؟";return;}
   t.disabled=true;
