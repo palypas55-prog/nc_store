@@ -1255,7 +1255,7 @@ async function dvStart(){
 }
 /* واجهة واحدة في كل مرة: live | pre | res */
 function dvView(v){
-  $("#cam").dataset.v=v;$(".camlive").hidden=v!=="live";$("#campre").hidden=v!=="pre";$("#camres").hidden=v!=="res";$("#cammod").hidden=true;
+  $("#cam").dataset.v=v;$(".camsheet").classList.remove("full");$(".camlive").hidden=v!=="live";$("#campre").hidden=v!=="pre";$("#camres").hidden=v!=="res";$("#cammod").hidden=true;
   if(v==="live"){dvSeq++;dvBusy=false;dvImg="";dvFrom="";$("#camshot").hidden=true;$("#dvout").innerHTML="";dvStart();}
 }
 function dvOpen(){$("#cam").hidden=false;document.body.classList.add("camon");dvTab="album";dvTabs();dvView("live");dvAlbum();}
@@ -1406,9 +1406,27 @@ document.addEventListener("keydown",e=>{
 (function(){
   const cam=$("#cam"),res=$("#camres"),mod=$("#cammod");
   cam.addEventListener("click",e=>{
-    if(!["cam","camv","camshot","camframe","cammod"].includes(e.target.id))return;
-    if(!mod.hidden)mod.hidden=true;else if(!res.hidden)dvView("live");
+    if(!["cam","camv","camshot","camframe","camoff","cammod"].includes(e.target.id))return;
+    if(!mod.hidden)mod.hidden=true;else if(!res.hidden)dvView("live");else $("#camframe").hidden=true;
   });
+  /* سحب الألبوم لفوق يملأ الشاشة، ولتحت يرجعه */
+  const sh=cam.querySelector(".camsheet"),gr=$("#camgrid");
+  let sy=0,sx=0,sd=0,h=0,s=false;
+  sh.addEventListener("touchstart",e=>{s=e.touches.length===1;sd=0;sx=e.touches[0].clientX;sy=e.touches[0].clientY;h=sh.offsetHeight;},{passive:true});
+  sh.addEventListener("touchmove",e=>{
+    if(!s)return;const t=e.touches[0],d=t.clientY-sy,full=sh.classList.contains("full");
+    if(!sh.classList.contains("drag")){
+      if(Math.abs(d)<8&&Math.abs(t.clientX-sx)<8)return;
+      if(Math.abs(t.clientX-sx)>Math.abs(d)||(full?d<0||(gr.contains(e.target)&&gr.scrollTop>0):d>0)){s=false;return;}
+      sh.classList.add("drag");
+    }
+    if(e.cancelable)e.preventDefault();sd=d;sh.style.height=Math.min(cam.offsetHeight,h-d)+"px";
+  },{passive:false});
+  const stop=e=>{
+    s=false;if(!sh.classList.contains("drag"))return;sh.classList.remove("drag");sh.style.height="";
+    if(e.type==="touchend"&&Math.abs(sd)>60){sh.classList.toggle("full",sd<0);if(sd>0)gr.scrollTop=0;}
+  };
+  sh.addEventListener("touchend",stop);sh.addEventListener("touchcancel",stop);
   let y=0,x=0,dy=0,on=false;
   res.addEventListener("touchstart",e=>{on=e.touches.length===1&&res.scrollTop<=0;dy=0;x=e.touches[0].clientX;y=e.touches[0].clientY;},{passive:true});
   res.addEventListener("touchmove",e=>{
@@ -1744,6 +1762,9 @@ body.camon{overflow:hidden}
 .camtabs button.on{color:#fff!important;border-bottom-color:#fff}
 .camtabs button.more{margin-inline-start:auto;color:#fff!important;font-weight:600}
 .camtabs .more b{margin-inline-start:3px}
+.camsheet{transition:height .25s ease}.camsheet.drag{transition:none}.camsheet.full{height:100%!important;z-index:3;border-radius:0;padding-top:env(safe-area-inset-top);background:#151517}.camsheet.drag{z-index:3}
+.camtabs{touch-action:none}#camgrid{overscroll-behavior:contain}
+@media(prefers-reduced-motion:reduce){.camsheet{transition:none}}
 #camgrid{flex:1;overflow-y:auto;padding:0 13px calc(var(--sb) + 8px);display:grid;grid-template-columns:repeat(4,1fr);gap:4px;align-content:start}
 #camgrid.album button{aspect-ratio:1;border:0;border-radius:9px;background:#2a2a2e center/cover no-repeat;padding:0}
 #camgrid.hist{grid-template-columns:1fr}
