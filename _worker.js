@@ -333,13 +333,14 @@ async function deviceRecognize(env, request, b, a) {
   if (data.length > VISION_MAX) return json({ error: "الصورة كبيرة جداً" }, 413);
   if (data.length < 100 || data.length % 4 || !data.startsWith(VISION_SIG[mime]) || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return json({ error: "ملف الصورة غير صالح" }, 400);
   const who = a ? a.phone : ipOf(request);
-  if (!admin && await hit(env, "visu:" + today() + ":" + who, admin ? 30 : a ? 5 : 3, 86400)) return json({ error: "وصلت حدك اليومي من التعرف على الأجهزة، حاول غداً" }, 429);
+  if (!admin && await hit(env, "visu:" + today() + ":" + who, admin ? 30 : a ? 10 : 3, 86400)) return json({ error: "وصلت حدك اليومي من التعرف على الأجهزة، حاول غداً" }, 429);
   const key = "dvp:" + Date.now() + ":" + Math.random().toString(36).slice(2, 8);
   const rec = { t: Date.now(), name: a ? String((a.user && a.user.name) || (a.admin ? "المدير" : "")).slice(0, 60) : "زائر", phone: a && !a.admin ? a.phone : "", model: claim, ai: "", img: data };
   await savePhoto(env, key, rec);
   const sent = "وصلت صورتك للمتجر. ";
   if (!env.AI) return json({ error: sent + "التعرف الآلي غير مفعّل حالياً" }, 503);
-  if (env.VISION_PUBLIC !== "1" && !admin) return json({ error: sent + "التعرف الآلي قيد التجربة ويتوفر قريباً" }, 503);
+  // مفعّل لكل المشتركين. VISION_PUBLIC=1 يفتحه للزوار أيضاً، و 0 يوقفه عن الجميع عدا المدير
+  if (!admin && (env.VISION_PUBLIC === "0" || (!a && env.VISION_PUBLIC !== "1"))) return json({ error: sent + (a ? "التعرف الآلي متوقف حالياً" : "التعرف الآلي للمشتركين، سجّل الدخول") }, 503);
   if (!admin && await hit(env, "visd:" + today(), Number(env.AI_VISION_DAILY) || 100, 86400)) return json({ error: "انتهى حد الخدمة لليوم، حاول غداً" }, 429);
   try {
     let out = null, freeErr = null;
@@ -505,7 +506,7 @@ async function handle(request, env, ctx) {
       if (!img) return new Response("Not found", { status: 404 });
       return new Response(Uint8Array.from(atob(img.data), c => c.charCodeAt(0)), { headers: { "Content-Type": img.mime, "Cache-Control": "no-store" } });
     }
-    if (route === "health") return json({ ok: true, ai: env.AI ? "workers-ai" : "none", vision: !!env.AI && env.VISION_PUBLIC === "1" });
+    if (route === "health") return json({ ok: true, ai: env.AI ? "workers-ai" : "none", vision: !!env.AI && env.VISION_PUBLIC !== "0" });
     if (!env.DB) return json({ error: "الخادم غير مهيّأ: قاعدة البيانات DB غير مربوطة" }, 500);
     try {
       if (request.method === "GET") {
