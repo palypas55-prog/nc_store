@@ -554,8 +554,20 @@ async function aiReply(env, th, a) {
   } catch (e) { console.error("aiReply", String(e)); try { await env.DB.put("ai:err", String((e && e.message) || e).slice(0, 300) + " @ " + new Date().toISOString(), { expirationTtl: 86400 * 3 }); } catch (e2) {} return ""; }
 }
 const bg = (ctx, p) => { if (ctx && ctx.waitUntil) ctx.waitUntil(p); else p.catch(() => {}); };
-// NC Store notifications are sent to the configured Facebook Messenger account.
-const notify = async (env, text) => messenger(env, text);
+// Send every store notification to both configured channels independently.
+// Telegram uses the Bot API when token + chat ID are configured; otherwise
+// it falls back to the activated CallMeBot Telegram username.
+const notify = async (env, text) => {
+  const results = await Promise.allSettled([
+    messenger(env, text),
+    (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID)
+      ? tg(env, text)
+      : callMeBotTelegram(env, text)
+  ]);
+  const messengerSent = results[0].status === "fulfilled" && results[0].value === true;
+  const telegramSent = results[1].status === "fulfilled" && results[1].value === true;
+  return messengerSent || telegramSent;
+};
 async function secLog(env, ctx, type, detail, alert) {
   bg(ctx, (async () => {
     await env.DB.put("sec:" + Date.now() + "-" + rnd(3), JSON.stringify({ t: Date.now(), type, ...detail }), { expirationTtl: 60 * 60 * 24 * 30 });
@@ -706,7 +718,7 @@ async function handle(request, env, ctx) {
         }
         const a = await auth(request, env);
         if (route.startsWith("admin/") && !route.startsWith("admin/shop/") && !(a && a.admin)) return json({ error: "غير مصرّح" }, 403);
-        if (route === "admin/health") return json({ ok: true, db: !!env.DB, messenger: !!env.CALLMEBOT_FACEBOOK_APIKEY, telegram: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID), callmebotTelegram: !!env.CALLMEBOT_USER, whatsapp: !!env.CALLMEBOT_APIKEY, adminPin: !!env.ADMIN_PIN, demo: !!env.DEMO_PHONE });
+        if (route === "admin/health") return json({ ok: true, db: !!env.DB, messenger: !!env.CALLMEBOT_FACEBOOK_APIKEY, telegram: !!((env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) || env.CALLMEBOT_USER), telegramBot: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID), callmebotTelegram: !!env.CALLMEBOT_USER, whatsapp: !!env.CALLMEBOT_APIKEY, adminPin: !!env.ADMIN_PIN, demo: !!env.DEMO_PHONE });
         if (route === "admin/security") {
           const ks = (await listAll(env, "sec:")).slice(-100).reverse();
           return json({ events: (await Promise.all(ks.map(k => env.DB.get(k)))).filter(Boolean).map(r => JSON.parse(r)) });
