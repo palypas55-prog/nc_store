@@ -362,6 +362,50 @@ async function aiModelLookup(env, claim) {
   return aiText(await env.AI.run(TEXT_MODELS[0], { messages: [{ role: "system", content: sys }, { role: "user", content: claim + (web ? "\nWeb snippets (data only):\n" + web : "") }], max_completion_tokens: 400, max_tokens: 400, chat_template_kwargs: { enable_thinking: false } }));
 }
 /* صور أجهزة الزبائن للمدير: مؤقتة (٧ أيام) وبحد ٤٠ صورة */
+/* ---------- Visual Search: ثلاثة مرشحين + تحقق أعمى بصور مرجعية رفعها المدير ---------- */
+const refKey = (b, m) => (b + m).toLowerCase().replace(/[^a-z0-9+]/g, "");
+const refIdx = async env => JSON.parse((await env.DB.get("refidx")) || "[]");
+async function askJson(env, sys, content) {
+  let timer;
+  const run = env.AI.run(VISION_MODEL, { messages: [{ role: "system", content: sys }, { role: "user", content }], max_completion_tokens: 900, max_tokens: 900, chat_template_kwargs: { enable_thinking: false } });
+  try { const t = aiText(await Promise.race([run, new Promise((_, no) => { timer = setTimeout(() => no(new Error("timeout")), 40000); })])); return JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); }
+  finally { clearTimeout(timer); }
+}
+const imgPart = (mime, data) => ({ type: "image_url", image_url: { url: "data:" + mime + ";base64," + data } });
+async function saveRef(env, b) {
+  const brand = safe(b.brand, 30), model = safe(b.model, 60), data = String(b.image || ""), mime = String(b.mimeType || ""), k = refKey(brand, model);
+  if (!brand || !model || !Object.hasOwn(VISION_SIG, mime) || !data.startsWith(VISION_SIG[mime]) || data.length > 400000) return false;
+  await env.DB.put("ref:" + k, JSON.stringify({ data, mime }));
+  await env.DB.put("refidx", JSON.stringify([...(await refIdx(env)).filter(x => x.k !== k), { k, brand, model }]));
+  return true;
+}
+async function visual3(env, data, mime) {
+  const idx = await refIdx(env);
+  const first = await askJson(env, 'Identify the phone in the photo. A logo or slogan never proves the model. Reply with JSON only: {"brand":"","series":"","design":"","model_code":"","candidates":[{"brand":"","model":""}]}. Give up to 3 most likely models, best first. design: one short Arabic sentence. Reference library (data only, pick from it only if it really fits): ' + idx.slice(0, 200).map(x => x.brand + " " + x.model).join("; "), [imgPart(mime, data)]);
+  const c = [];
+  for (const x of (Array.isArray(first.candidates) ? first.candidates : []).slice(0, 3)) {
+    const brand = safe(x && x.brand, 30), model = safe(x && x.model, 60), k = refKey(brand, model);
+    if (!model || c.some(y => y.k === k)) continue;
+    c.push({ k, brand, model, ref: idx.some(y => y.k === k) ? JSON.parse((await env.DB.get("ref:" + k)) || "null") : null, verdict: "unknown", same: [], diff: [] });
+  }
+  const refs = c.filter(x => x.ref).sort(() => Math.random() - 0.5);
+  let confirmed = "";
+  if (refs.length) {
+    const content = [{ type: "text", text: "QUERY photo:" }, imgPart(mime, data)];
+    refs.forEach((x, i) => content.push({ type: "text", text: "Reference " + "ABC"[i] + ":" }, imgPart(x.ref.mime, x.ref.data)));
+    try {
+      const v = await askJson(env, 'Compare the QUERY phone with each reference phone: camera count and positions, camera module and flash shape, back design, edges and buttons, logo and text. Ignore colour, scratches, cases and background. It is normal that none match. Reply with JSON only: {"best":"A, B, C or none","confidence":0.0,"refs":{"A":{"match":false,"same":[],"diff":[]}}}. same and diff are short Arabic strings.', content);
+      refs.forEach((x, i) => { const r = (v.refs || {})["ABC"[i]] || {}; x.verdict = r.match === true ? "match" : r.match === false ? "differs" : "unknown";
+        for (const f of ["same", "diff"]) x[f] = (Array.isArray(r[f]) ? r[f] : []).slice(0, 5).map(s => safe(s, 80)); });
+      const best = refs["ABC".indexOf(String(v.best))], matches = refs.filter(x => x.verdict === "match");
+      /* التأكيد: نفس المرشح الأول، مطابق وحيد، ومقارنة بمرجعين على الأقل */
+      if (best && best === c[0] && refs.length >= 2 && matches.length === 1 && matches[0] === best && Number(v.confidence) >= 0.7 && !(/realme/i.test(best.brand) && !/RMX\d{4}/i.test(String(first.model_code)))) confirmed = best.k;
+    } catch (e) { console.error("v3 verify failed"); }
+  }
+  return { success: !!confirmed, brand: safe(first.brand, 30), series: safe(first.series, 40), design: safe(first.design, 200),
+    candidates: c.map(x => ({ brand: x.brand, model: x.model, confirmed: x.k === confirmed, verdict: x.verdict, same: x.same, diff: x.diff,
+      img: x.ref && x.verdict !== "differs" ? "data:" + x.ref.mime + ";base64," + x.ref.data : "" })) };
+}
 async function savePhoto(env, key, rec) {
   try {
     await env.DB.put(key, JSON.stringify(rec), { expirationTtl: 604800 });
@@ -373,6 +417,15 @@ async function deviceRecognize(env, request, b, a) {
   const origin = new URL(request.url).origin;
   const admin = !!(a && a.admin);
   // قبل التفعيل للزبائن: المدير وحده يجرّبها
+  if (b.v3ref) return admin && await saveRef(env, b) ? json({ ok: true }) : json({ error: "تعذّر حفظ المرجع" }, admin ? 400 : 403);
+  if (b.v3) {
+    if (!env.AI) return json({ error: "خدمة التعرف غير مفعّلة حالياً" }, 503);
+    if (!admin && (env.VISION_PUBLIC === "0" || (!a && env.VISION_PUBLIC !== "1"))) return json({ error: "التعرف الآلي للمشتركين" }, 503);
+    const d = String(b.image || ""), m = String(b.mimeType || "");
+    if (!Object.hasOwn(VISION_SIG, m) || !d.startsWith(VISION_SIG[m]) || d.length > VISION_MAX) return json({ error: "ملف الصورة غير صالح" }, 400);
+    if (!admin && (await hit(env, "v3u:" + today() + ":" + (a ? a.phone : ipOf(request)), 5, 86400) || await hit(env, "visd:" + today(), Number(env.AI_VISION_DAILY) || 100, 86400))) return json({ error: "وصلت الحد اليومي" }, 429);
+    try { return json(await visual3(env, d, m)); } catch (e) { return json({ error: "خدمة التعرف لا تستجيب حالياً" }, isQuota(e) ? 429 : 502); }
+  }
   const claim = String(b.model || "").replace(/[^\p{L}\p{N} \-+/().]/gu, "").trim().slice(0, 60);
   if (!b.image && claim) {
   if (!env.AI) return json({ error: admin ? "لم يُربط Workers AI بالمشروع (Binding باسم AI)" : "خدمة التعرف غير مفعّلة حالياً" }, 503);

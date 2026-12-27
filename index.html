@@ -1305,7 +1305,17 @@ function dvScan(on){
   show();scanT=setInterval(()=>{if(n<steps.length-1){n++;show();}},1600);
   $("#cam").style.setProperty("--prh",$("#campre").offsetHeight+"px");
 }
-function dvSheet(title,html){const th=$("#resthumb");th.hidden=!dvImg;if(dvImg)th.src=dvImg;dvView("res");$("#camres .camrh b").textContent=title;$("#dvout").innerHTML=html;$("#camres").scrollTop=0;}
+function dvSheet(title,html){const th=$("#resthumb");th.hidden=!dvImg;if(dvImg)th.src=dvImg;dvView("res");$("#camres .camrh b").textContent=title;$("#dvout").innerHTML=html+(html.includes('data-cam="v3')||!html?"":dv3Btns());$("#camres").scrollTop=0;}
+let dvSent="",dv3=null;
+const dv3Btns=()=>!dvSent||!dvImg?"":'<button type="button" class="main alt" data-cam="v3">فحص بالصور (3 موديلات)</button>'+(isAdmin?'<button type="button" class="main alt" data-cam="v3ref">حفظ الصورة كمرجع لموديل</button>':"");
+async function dv3Run(){const seq=dvSeq;dvSheet("جاري المقارنة…","");const r=await api("ai/device-recognize",{v3:1,image:dvSent.split(",")[1],mimeType:"image/jpeg"});if(seq!==dvSeq)return;
+  if(!r.ok){dvSheet("تعذّر الفحص",`<div class="err">${esc(r.error||"حاول لاحقاً")}</div>${dvToModel}`);return;}dv3=r;dv3List();}
+const dv3Img=c=>c.img?`<img src="${esc(c.img)}" alt="" style="width:96px;border-radius:12px">`:"<small>لا توجد صورة مرجعية مطابقة</small>";
+function dv3List(){dvSheet(dv3.success?"تطابق مرجّح":`${dv3.brand} ${dv3.series}`,`<div class="ucard">${dv3.success?"اتفق الفحصان. تأكد قبل الطلب.":"لم يُحسم الموديل. أضف صورة أوضح أو اكتب رقم الموديل."}<br>${esc(dv3.design)}</div>${dv3.candidates.map((c,i)=>`<button type="button" class="main alt" data-cam="v3open" data-i="${i}">${esc(c.brand+" "+c.model)}${c.confirmed?" ✓":""}</button><div class="ucard">${dv3Img(c)}</div>`).join("")}${dvToModel}`);}
+function dv3Open(i){const c=dv3.candidates[i],l=a=>a.map(esc).join("، ")||"—";dvSheet(c.brand+" "+c.model,`<div class="ucard">${dv3Img(c)}<br>التشابه: ${l(c.same)}<br>الاختلاف: ${l(c.diff)}</div>${c.confirmed?`<button type="button" class="main" data-cam="v3use" data-i="${i}">اعتماد الموديل</button>`:'<div class="ucard">غير مؤكد، لا يمكن اعتماده من الصورة.</div>'+dvToModel}<button type="button" class="main alt" data-cam="v3back">رجوع</button>`);}
+async function dv3Ref(){const t=(prompt("الشركة ثم الموديل، مثال: Tecno Spark 8 Pro")||"").trim().split(/\s+/);if(t.length<2)return;
+  const im=new Image();im.src=dvSent;await im.decode();const k=Math.min(1,640/Math.max(im.width,im.height)),cv=document.createElement("canvas");cv.width=im.width*k;cv.height=im.height*k;cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);
+  const r=await api("ai/device-recognize",{v3ref:1,brand:t[0],model:t.slice(1).join(" "),image:cv.toDataURL("image/jpeg",.8).split(",")[1],mimeType:"image/jpeg"});alert(r.ok?"تم حفظ المرجع":r.error||"تعذّر الحفظ");}
 function dvProducts(d,head){
   const r=NCAI.device(d.brand,d.model,d.variant),fv=favs();
   const list=(t,l)=>l.length?`<h3 class="dvh">${t}</h3><div class="grid dvres">${l.map(x=>cardHTML(x,fv)).join("")}</div>`:"";
@@ -1323,7 +1333,7 @@ async function dvAnalyze(){
     if(box){$("#cam").classList.add("framed");PhoneFrame.show(shot,box);const c=PhoneFrame.crop(shot,box);if(c.length<1400000)send=c;await new Promise(f=>setTimeout(f,700));}
   }catch(e){console.error("frame",e);}
   if(seq!==dvSeq||$("#cam").hidden)return;
-  const r=await api("ai/device-recognize",{image:send.split(",")[1],mimeType:"image/jpeg"});
+  dvSent=send;const r=await api("ai/device-recognize",{image:send.split(",")[1],mimeType:"image/jpeg"});
   if(seq!==dvSeq||$("#cam").hidden)return;
   dvBusy=false;dvScan(false);
   if(!r.ok){dvSheet("تعذّر التحليل",`<div class="err">${esc(r.error||"تعذّر التحليل")}</div>${dvToModel}`);return;}
@@ -1409,6 +1419,11 @@ document.addEventListener("click",e=>{
   else if(c==="analyze")dvAnalyze();
   else if(c==="del"){const img=dvImg,gone=dvPhotos.filter(x=>x.img===img);dvPhotos=dvPhotos.filter(x=>x.img!==img);dvStore(st=>{gone.forEach(x=>st.delete(x.id));});dvGrid();dvView("live");}
   else if(c==="alt"){const x=+d.i<0?dvRes:dvRes.alternatives[+d.i];dvProducts({brand:dvRes.brand||dvRes.brandHint,model:x.model,variant:x.variant});}
+  else if(c==="v3")dv3Run();
+  else if(c==="v3ref")dv3Ref();
+  else if(c==="v3open")dv3Open(+d.i);
+  else if(c==="v3back")dv3List();
+  else if(c==="v3use"){const x=dv3.candidates[+d.i];dvProducts({brand:x.brand,model:x.model,variant:""});}
   else if(c==="part")dvPart(d.n);
   else if(c==="partai")dvPartAi(d.n);
   else if(c==="model")dvModelOpen();
