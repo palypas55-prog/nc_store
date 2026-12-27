@@ -693,6 +693,7 @@ function miModels(n, c) {
     s = s.toUpperCase().replace(/[^A-Z0-9+ ]/g, " ").replace(/\b(REDMI|POCO|OPPO|VIVO|REALME|ITEL|INFINIX|TECNO|LCD|OLED|AMOLED|ORG|INCELL|HD\+?|GOLD|FIX|H FIX)(?=\s|$)/g, " ").replace(/(\d)(PRO|PLUS|MAX|ULTRA|MINI)\b/g, "$1 $2").replace(/\s+/g, " ").trim();
     s = s.replace(/\b(SOFT|SZ|S ZONE|INC|HCG|KIN (POTA|BOOTA)|ITRUCOLOR|NEW BRAND|RUBBER|Z|W)(?=\s|$)|\s\+(?=\s|$)/g, " ").replace(/(A\d{3}) [PF]\b/, "$1").replace(/\b([78])P\b/, "$1 PLUS").replace(/\s+/g, " ").trim();
     if (brand === "Apple iPhone") s = s.replace(/\b(\d{1,2})G\b/g, "$1").replace(/XMAX/, "XS MAX");
+    if (brand === "Samsung Galaxy") s = s.replace(/^A(025|022|035|037|042|127|145|325)F?\b/, (x, c) => ({ "025": "A02S", "022": "A02", "035": "A03", "037": "A03S", "042": "A04E", 127: "A12", 145: "A14", 325: "A32" })[c]);
     const w = s.match(/^(HOT|NOTE|SPARK|CAMON|POVA|POP|SMART|ZERO|NARZO|RENO)\b/); if (w) series = w[1]; else if (series && /^\d/.test(s)) s = series + " " + s;
     if (brand && (/\d/.test(s) || /^(X|XR|XS|XS MAX)$/.test(s)) && s.length < 30) out.push(brand + " " + s);
   }
@@ -725,7 +726,7 @@ async function miScreen(env, model) {
   return x ? { url: x.image, by: String(x.source || "").slice(0, 80) } : null;
 }
 async function miResolve(env, model) {
-  const k = "mi:" + miKey(model), old = JSON.parse((await env.DB.get(k)) || "null");
+  const k = "mi2:" + miKey(model), old = JSON.parse((await env.DB.get(k)) || "null");
   if (old && (old.scr || !env.SCREEN_FEED_URL || old.feed)) return old;
   const rec = { model, dev: old?.dev || null, scr: null, feed: !!env.SCREEN_FEED_URL, at: Date.now() };
   try { if (!rec.dev) rec.dev = await miDevice(model); rec.scr = await miScreen(env, model); }
