@@ -145,6 +145,18 @@ async function callMeBotTelegram(env, text) {
     return /successful|success/i.test(body);
   } catch (e) { return false; }
 }
+
+// CallMeBot Facebook Messenger notifications. Store the key as a Cloudflare secret.
+async function messenger(env, text) {
+  const apikey = String(env.CALLMEBOT_FACEBOOK_APIKEY || "").trim();
+  if (!apikey) return false;
+  try {
+    const qs = new URLSearchParams({ apikey, text: String(text || "") });
+    const r = await fetch("https://api.callmebot.com/facebook/send.php?" + qs.toString());
+    const body = await r.text();
+    return r.ok && /message\s+sent/i.test(body);
+  } catch (e) { return false; }
+}
 // الذكاء الاصطناعي كله عبر Cloudflare Workers AI (بدون أي خدمة مدفوعة خارجية)
 const VISION_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const TEXT_MODELS = ["@cf/google/gemma-4-26b-a4b-it", "@cf/qwen/qwen3-30b-a3b-fp8"];
@@ -542,7 +554,8 @@ async function aiReply(env, th, a) {
   } catch (e) { console.error("aiReply", String(e)); try { await env.DB.put("ai:err", String((e && e.message) || e).slice(0, 300) + " @ " + new Date().toISOString(), { expirationTtl: 86400 * 3 }); } catch (e2) {} return ""; }
 }
 const bg = (ctx, p) => { if (ctx && ctx.waitUntil) ctx.waitUntil(p); else p.catch(() => {}); };
-const notify = async (env, text) => { const r = await Promise.all([tg(env, text), wa(env, text), callMeBotTelegram(env, text)]); return r.some(Boolean); };
+// NC Store notifications are sent to the configured Facebook Messenger account.
+const notify = async (env, text) => messenger(env, text);
 async function secLog(env, ctx, type, detail, alert) {
   bg(ctx, (async () => {
     await env.DB.put("sec:" + Date.now() + "-" + rnd(3), JSON.stringify({ t: Date.now(), type, ...detail }), { expirationTtl: 60 * 60 * 24 * 30 });
@@ -693,7 +706,7 @@ async function handle(request, env, ctx) {
         }
         const a = await auth(request, env);
         if (route.startsWith("admin/") && !route.startsWith("admin/shop/") && !(a && a.admin)) return json({ error: "غير مصرّح" }, 403);
-        if (route === "admin/health") return json({ ok: true, db: !!env.DB, telegram: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID), callmebotTelegram: !!env.CALLMEBOT_USER, whatsapp: !!env.CALLMEBOT_APIKEY, adminPin: !!env.ADMIN_PIN, demo: !!env.DEMO_PHONE });
+        if (route === "admin/health") return json({ ok: true, db: !!env.DB, messenger: !!env.CALLMEBOT_FACEBOOK_APIKEY, telegram: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID), callmebotTelegram: !!env.CALLMEBOT_USER, whatsapp: !!env.CALLMEBOT_APIKEY, adminPin: !!env.ADMIN_PIN, demo: !!env.DEMO_PHONE });
         if (route === "admin/security") {
           const ks = (await listAll(env, "sec:")).slice(-100).reverse();
           return json({ events: (await Promise.all(ks.map(k => env.DB.get(k)))).filter(Boolean).map(r => JSON.parse(r)) });
