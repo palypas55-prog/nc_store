@@ -1316,6 +1316,7 @@ function dv3Open(i){const c=dv3.candidates[i],l=a=>a.map(esc).join("، ")||"—"
 async function dv3Ref(){const t=(prompt("الشركة ثم الموديل، مثال: Tecno Spark 8 Pro")||"").trim().split(/\s+/);if(t.length<2)return;
   const im=new Image();im.src=dvSent;await im.decode();const k=Math.min(1,640/Math.max(im.width,im.height)),cv=document.createElement("canvas");cv.width=im.width*k;cv.height=im.height*k;cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);
   const r=await api("ai/device-recognize",{v3ref:1,brand:t[0],model:t.slice(1).join(" "),image:cv.toDataURL("image/jpeg",.8).split(",")[1],mimeType:"image/jpeg"});alert(r.ok?"تم حفظ المرجع":r.error||"تعذّر الحفظ");}
+function dvGL(r){dvSheet(r.success?r.brand+" "+r.model:r.brandHint||"غير محسوم",`<div class="ucard">${esc(r.reason)}</div>${r.gl.map(c=>`<div class="ucard"><b dir="ltr">${esc(c.model)}</b><br>${c.img?`<img src="${esc(c.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()" style="width:96px;border-radius:12px"><br>`:""}${c.sources.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title||s.url)}</a>`).join("<br>")||"<small>لا يوجد مصدر ويب يذكره</small>"}</div>`).join("")}${r.success?'<button type="button" class="main" data-cam="glok">اعتماد الموديل</button>':""}${dvToModel}`);}
 function dvProducts(d,head){
   const r=NCAI.device(d.brand,d.model,d.variant),fv=favs();
   const list=(t,l)=>l.length?`<h3 class="dvh">${t}</h3><div class="grid dvres">${l.map(x=>cardHTML(x,fv)).join("")}</div>`:"";
@@ -1338,6 +1339,7 @@ async function dvAnalyze(){
   dvBusy=false;dvScan(false);
   if(!r.ok){dvSheet("تعذّر التحليل",`<div class="err">${esc(r.error||"تعذّر التحليل")}</div>${dvToModel}`);return;}
   dvRes=r;
+  if(r.gl){dvGL(r);return;}
   const nums=r.partNumbers||[];
   if(nums.length===1){dvPart(nums[0]);return;}
   if(nums.length){dvSheet(r.partName||"قطعة غيار",`<div class="ucard">بالصورة أكثر من رقم، اختر رقم قطعتك:</div>${nums.map(n=>`<button type="button" class="main alt" data-cam="part" data-n="${esc(n)}" dir="ltr">${esc(n)}</button>`).join("")}${dvToModel}`);return;}
@@ -1419,6 +1421,7 @@ document.addEventListener("click",e=>{
   else if(c==="analyze")dvAnalyze();
   else if(c==="del"){const img=dvImg,gone=dvPhotos.filter(x=>x.img===img);dvPhotos=dvPhotos.filter(x=>x.img!==img);dvStore(st=>{gone.forEach(x=>st.delete(x.id));});dvGrid();dvView("live");}
   else if(c==="alt"){const x=+d.i<0?dvRes:dvRes.alternatives[+d.i];dvProducts({brand:dvRes.brand||dvRes.brandHint,model:x.model,variant:x.variant});}
+  else if(c==="glok")dvProducts({brand:dvRes.brand,model:dvRes.model,variant:""});
   else if(c==="v3")dv3Run();
   else if(c==="v3ref")dv3Ref();
   else if(c==="v3open")dv3Open(+d.i);
