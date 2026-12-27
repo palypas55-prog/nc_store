@@ -54,6 +54,10 @@ button{font-family:inherit;cursor:pointer}
 .cpb .qty{display:flex;align-items:center;gap:8px;flex:none}
 .cpb .qty button{width:38px;height:40px;border:0;border-radius:11px;background:#d5f3f1;color:#0b5f5a;font-size:20px;font-weight:800}
 .cpb .qty b{min-width:14px;text-align:center;font-size:19px}
+.cpb .cthumb,.cthumb,.oimg{position:relative}
+.cthumb img,.oimg img{position:absolute;top:5px;left:5px;width:calc(100% - 10px);height:calc(100% - 10px);object-fit:contain}
+.wtag{display:inline-flex;align-items:center;gap:4px;margin:4px 0;padding:2px 9px;border-radius:8px;background:#4f9a64;color:#fff;font-size:11px;font-weight:700;line-height:1.7}
+.wtag svg{width:13px;height:13px}
 </style>
 </head>
 <body>
@@ -568,6 +572,7 @@ function grid(){
 }
 function count(){ $("#count").textContent=Object.values(cart).reduce((a,b)=>a+b,0);}
 
+const wTag=d=>`<span class="wtag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/></svg>ضمان ${fmtW(d)}</span>`;
 function thumb(id){
   const x=PM[id],src=x&&x.m?`/api/img/${x.id}?v=${x.m}`:x&&PHOTO[x.c]?PHOTO[x.c]:"",ic=x&&ICON[x.c]||"📦";
   return `<span class="cthumb">${src?`<img src="${src}" alt="" loading="lazy" onerror="this.replaceWith('${ic}')">`:ic}</span>`;
@@ -575,7 +580,7 @@ function thumb(id){
 function cartView(){
   const ids=Object.keys(cart);
   $("#panel").innerHTML=`<div class="ph">🛒 سلة المشتريات<button class="x" data-close>×</button></div>
-  <div class="pb cpb">${ids.length?ids.map(id=>{const x=PM[id];return `<div class="row">${thumb(id)}<div class="i">${esc(x.n)}<small>${fmt(x.p)}${x.w?" · 🛡️ ضمان "+fmtW(x.w):""}</small></div><div class="qty"><button data-m="${id}">−</button><b>${cart[id]}</b><button data-p="${id}">+</button></div></div>`}).join(""):`<div class="empty" style="padding:50px 0">السلة فارغة</div>`}</div>
+  <div class="pb cpb">${ids.length?ids.map(id=>{const x=PM[id];return `<div class="row">${thumb(id)}<div class="i">${esc(x.n)}<small>${fmt(x.p)}</small>${x.w?wTag(x.w):""}</div><div class="qty"><button data-m="${id}">−</button><b>${cart[id]}</b><button data-p="${id}">+</button></div></div>`}).join(""):`<div class="empty" style="padding:50px 0">السلة فارغة</div>`}</div>
   <div class="pf">${ids.length?cpBox():""}${totRows()}<button class="main" data-go ${ids.length?"":"disabled"}>🛒 إتمام الطلب</button></div>`;
 }
 function checkout(){
@@ -826,7 +831,7 @@ function admOrders(){
   const cards=adm.orders.map(o=>{
     const st=o.st||"new",items=o.items||[];
     return `<div class="ocard"><div class="ohead"><span class="ono">#${esc(o.no)}</span><span class="tag ${st==="done"?"done":st==="cancelled"?"cx":"new"}">● ${st==="done"?"تم التسليم":st==="cancelled"?"ملغي":"جديد"}</span><span class="otime">🕒 <bdi dir="ltr">${oDate(o.at)}</bdi></span></div>
-    ${items.map(i=>`<div class="oitem"><div><h4>${esc(i.n)} × ${i.q}</h4>${i.w?`<small>🛡️ ${fmtW(i.w)}</small>`:""}<div class="oprice">💰 ${oMoney((i.p||0)*i.q)}</div></div>${oPic(i)}</div>`).join("")}
+    ${items.map(i=>`<div class="oitem"><div><h4>${esc(i.n)} × ${i.q}</h4>${i.w?`<div>${wTag(i.w)}</div>`:""}<div class="oprice">💰 ${oMoney((i.p||0)*i.q)}</div></div>${oPic(i)}</div>`).join("")}
     <div class="oinfo">👤 الزبون: <b>${esc(o.name)}</b>${o.sname?" · 🏪 "+esc(o.sname):""}<br>📞 رقم الهاتف: <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 العنوان: ${esc(o.city)}${o.area?" - "+esc(o.area):""}${o.loc?`<a class="oloc" dir="ltr" href="${esc(o.loc)}" target="_blank" rel="noopener">🗺️ ${esc(o.loc)}</a>`:"<br>"}${o.lm?"📝 أقرب نقطة دالة: "+esc(o.lm)+"<br>":""}${o.disc?`🏷️ كود ${esc(o.code)} (${o.pct}%) = -${oMoney(o.disc)}<br>`:""}💰 المجموع: <b>${oMoney(o.total)}</b></div>${admRet(o)}${admRate(o)}
     <div class="obtns">${st==="new"?`<button class="ok" data-aost="${esc(o.k)}|done">✓ تم التسليم</button><button data-aost="${esc(o.k)}|cancelled">✕ إلغاء الطلب</button>`:`<button data-aost="${esc(o.k)}|new">↩️ إرجاع لجديد</button>`}<button class="del" data-aodel="${esc(o.k)}" aria-label="حذف الطلب">🗑️</button></div></div>`;
   }).join("");
