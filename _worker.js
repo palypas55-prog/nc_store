@@ -132,6 +132,19 @@ async function wa(env, text) {
     return r.ok;
   } catch (e) { return false; }
 }
+
+// CallMeBot Telegram text API: uses the Telegram username activated with /start.
+async function callMeBotTelegram(env, text) {
+  const user = String(env.CALLMEBOT_USER || "").trim();
+  if (!user) return false;
+  try {
+    const qs = new URLSearchParams({ user, text: String(text || "") });
+    const r = await fetch("https://api.callmebot.com/text.php?" + qs.toString());
+    if (!r.ok) return false;
+    const body = await r.text();
+    return /successful|success/i.test(body);
+  } catch (e) { return false; }
+}
 // الذكاء الاصطناعي كله عبر Cloudflare Workers AI (بدون أي خدمة مدفوعة خارجية)
 const VISION_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const TEXT_MODELS = ["@cf/google/gemma-4-26b-a4b-it", "@cf/qwen/qwen3-30b-a3b-fp8"];
@@ -529,7 +542,7 @@ async function aiReply(env, th, a) {
   } catch (e) { console.error("aiReply", String(e)); try { await env.DB.put("ai:err", String((e && e.message) || e).slice(0, 300) + " @ " + new Date().toISOString(), { expirationTtl: 86400 * 3 }); } catch (e2) {} return ""; }
 }
 const bg = (ctx, p) => { if (ctx && ctx.waitUntil) ctx.waitUntil(p); else p.catch(() => {}); };
-const notify = async (env, text) => { const r = await Promise.all([tg(env, text), wa(env, text)]); return r[0] || r[1]; };
+const notify = async (env, text) => { const r = await Promise.all([tg(env, text), wa(env, text), callMeBotTelegram(env, text)]); return r.some(Boolean); };
 async function secLog(env, ctx, type, detail, alert) {
   bg(ctx, (async () => {
     await env.DB.put("sec:" + Date.now() + "-" + rnd(3), JSON.stringify({ t: Date.now(), type, ...detail }), { expirationTtl: 60 * 60 * 24 * 30 });
@@ -680,7 +693,7 @@ async function handle(request, env, ctx) {
         }
         const a = await auth(request, env);
         if (route.startsWith("admin/") && !route.startsWith("admin/shop/") && !(a && a.admin)) return json({ error: "غير مصرّح" }, 403);
-        if (route === "admin/health") return json({ ok: true, db: !!env.DB, telegram: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID), whatsapp: !!env.CALLMEBOT_APIKEY, adminPin: !!env.ADMIN_PIN, demo: !!env.DEMO_PHONE });
+        if (route === "admin/health") return json({ ok: true, db: !!env.DB, telegram: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID), callmebotTelegram: !!env.CALLMEBOT_USER, whatsapp: !!env.CALLMEBOT_APIKEY, adminPin: !!env.ADMIN_PIN, demo: !!env.DEMO_PHONE });
         if (route === "admin/security") {
           const ks = (await listAll(env, "sec:")).slice(-100).reverse();
           return json({ events: (await Promise.all(ks.map(k => env.DB.get(k)))).filter(Boolean).map(r => JSON.parse(r)) });
