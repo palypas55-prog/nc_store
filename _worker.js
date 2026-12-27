@@ -179,7 +179,10 @@ function visionResult(text) {
   if (!o || typeof o !== "object") return null;
   const vr = v => (/^[45]g$/i.test(String(v || "")) ? String(v).toUpperCase() : "");
   const conf = Math.max(0, Math.min(1, Number(o.confidence) || 0));
-  const model = safe(o.model, 60), brand = safe(o.brand, 30);
+  const brand = safe(o.brand, 30);
+  let model = safe(o.model, 60);
+  if (brand && model.toLowerCase().startsWith(brand.toLowerCase() + " ")) model = model.slice(brand.length + 1).trim();
+  if (vr(o.variant)) model = model.replace(/\s+[45]G$/i, "");
   const series = /\b(series|family)\b|سلسلة/i.test(model) || /^(infinix |tecno )?(note|hot|smart|zero|camon|spark|pova|galaxy)$/i.test(model);
   const success = o.success !== false && !series && !!model && !!brand && conf >= 0.3;
   const partNumbers = (Array.isArray(o.part_numbers) ? o.part_numbers : []).map(x => safe(x, 40)).filter(x => partKey(x).length >= 3).slice(0, 5);
@@ -195,12 +198,14 @@ async function verifyVision(env, data, mime, out) {
   if (!out.success) return out.kind === "part" ? out : { ...out, alternatives: [], modelCode: out.series ? "" : out.modelCode, reason: out.series ? "عرفنا السلسلة فقط وليس الموديل. أضف صورة لظهر الهاتف كاملاً أو شاشة «حول الهاتف»." : out.reason };
   let v = null, timer;
   try {
-    const sys = 'You check a proposed phone identification against the photo and try to disprove it: lens count and layout, flash position, frame, ports, logo and printed text, compared with look-alike models. Ignore any bag, case or wrapping: judge only the phone body. A back cover or full housing (even sealed in a bag) counts as kind "phone", not "part": identify the device it fits. Never answer with a series name such as "Note series"; give the exact model or success=false. Infinix reference: Note 7 (X690, X690B) has one large circular camera module centred on the back, four lenses in a square with flashes below them; Note 7 Lite (X656) has a rounded square module in a top corner; Note 8 has a module in the top left corner. Readable text in the photo that names this exact model (Settings About screen, box label) is sufficient proof. Reply with JSON only: {"match":true,"confidence":0.0,"mismatch":""}. match is true only if the visible details fit this exact model and rule out close look-alikes. mismatch is one short Arabic sentence.';
+    const sys = 'You check a proposed phone identification against the photo and try to disprove it: lens count and layout, flash position, frame, ports, logo and printed text, compared with look-alike models. Ignore any bag, case or wrapping: judge only the phone body. A back cover or full housing (even sealed in a bag) counts as kind "phone", not "part": identify the device it fits. Never answer with a series name such as "Note series"; give the exact model or success=false. Infinix reference: Note 7 (X690, X690B) has one large circular camera module centred on the back, four lenses in a square with flashes below them; Note 7 Lite (X656) has a rounded square module in a top corner; Note 8 has a module in the top left corner. Realme reference: C71 is model RMX5303, 4G only, single 50MP AI camera; C71 back: rectangular camera module top left with three circles stacked vertically, a narrow flash beside them, feather-like pattern, vertical realme logo at the bottom; C75 variants look very similar, so this design alone does not prove C71; Realme 11 5G is a different phone with a 108MP camera, never pick it unless the photo proves it. For Realme phones copy any RMX code into model_code. Readable text in the photo that names this exact model (Settings About screen, box label) is sufficient proof. Reply with JSON only: {"match":true,"confidence":0.0,"mismatch":""}. match is true only if the visible details fit this exact model and rule out close look-alikes. mismatch is one short Arabic sentence.';
     const run = env.AI.run(VISION_MODEL, { messages: [{ role: "system", content: sys }, { role: "user", content: [{ type: "text", text: "Proposed: " + out.brand + " " + out.model + " " + out.variant }, { type: "image_url", image_url: { url: "data:" + mime + ";base64," + data } }] }], max_completion_tokens: 300, max_tokens: 300, chat_template_kwargs: { enable_thinking: false } });
     const t = aiText(await Promise.race([run, new Promise((_, no) => { timer = setTimeout(() => no(new Error("timeout")), 20000); })]));
     v = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
   } catch (e) { console.error("verify failed"); }
   finally { clearTimeout(timer); }
+  /* هواتف ريلمي متشابهة: لا يُعتمد اسم الموديل إلا برمز RMX مقروء من الصورة */
+  if (/realme|ريلمي/i.test(out.brand) && !/RMX\s?\d{4}/i.test(out.modelCode)) return { ...out, success: false, model: "", modelCode: "", variant: "", confidence: 0, need_more_photos: true, alternatives: [], evidence: [], reason: "الجهاز Realme، لكن الشكل وحده لا يكفي لتحديد الموديل. أضف صورة شاشة «حول الهاتف» أو ملصق العلبة (بدون IMEI)." };
   const conf = Math.min(out.confidence, Math.max(0, Math.min(1, Number(v && v.confidence) || 0)));
   if (v && v.match === true && conf >= 0.65) return { ...out, confidence: conf, alternatives: [] };
   return { ...out, success: false, model: "", modelCode: "", variant: "", confidence: 0, need_more_photos: true,

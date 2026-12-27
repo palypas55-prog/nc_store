@@ -1338,7 +1338,7 @@ async function dvAnalyze(){
   if(hit){dvProducts(hit,`<div class="ucard rec">قرأنا من الصورة الرمز <b dir="ltr">${esc(r.modelCode)}</b><br><small>تأكد أنه نفس المكتوب بجهازك قبل الطلب.</small></div>${dvToModel}`);return;}
   const ev=r.evidence&&r.evidence.length?`<div class="ucard">العلامات المعتمدة: ${r.evidence.map(esc).join("، ")}</div>`:"";
   const br=r.brand||r.brandHint,alts=r.alternatives.map((x,i)=>`<button type="button" class="main alt" data-cam="alt" data-i="${i}">${esc(x.model)} ${esc(x.variant)}</button>`).join("");
-  if(!r.success){dvSheet("لم نتمكن من تحديد الموديل",`<div class="ucard">${esc(r.reason||"أعد التصوير أو اكتب رقم الموديل.")}</div>${ev}${alts}${dvToModel}`);return;}
+  if(!r.success){dvSheet(br||"لم نتمكن من تحديد الموديل",`<div class="ucard">${esc(r.reason||"أعد التصوير أو اكتب رقم الموديل.")}</div>${ev}${alts}${dvToModel}`);return;}
   dvProducts({brand:br,model:r.model,variant:r.variant},`<div class="ucard rec">تعرفنا من الشكل، دقة تقديرية ${Math.round(r.confidence*100)}%. <b>تأكد من الموديل قبل الطلب.</b><br>الشركة: ${esc(br)} · رقم الموديل: غير مقروء بالصورة</div>${ev}${alts?'<div class="dvalt">إذا هو هذا جهازك:</div>'+alts:""}${dvToModel}`);
 }
 const DVST={confirmed:"✅ مؤكد",likely:"🟡 محتمل",unverified:"⚪ غير متحقق"};
