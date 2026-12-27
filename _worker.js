@@ -682,6 +682,57 @@ async function session(env, user, phone) {
   return { favs: await getFavs(env, phone), token: await newSession(env, phone, user.pv), profile: profile(user), prices: pricesMap(cat.items, admin), admin, pending: admin ? await pendingCount(env) : 0, orders: admin ? await newOrdersCount(env) : 0 };
 }
 
+/* === صور الموديلات: الجهاز (Wikimedia Commons) + ظهر الشاشة (كتالوج مورد مرخّص) === */
+const MI_CATS = ["si", "ss", "sn", "so", "sh"];
+function miModels(n, c) {
+  if (!MI_CATS.includes(c)) return [];
+  const BR = [[/ايفون|آيفون/, "Apple iPhone"], [/سامسونج/, "Samsung Galaxy"], [/ريدمي|redmi/i, "Redmi"], [/بوكو|poco/i, "Poco"], [/شاومي/, "Xiaomi"], [/انفنكس|infinix/i, "Infinix"], [/تكنو|tecno/i, "Tecno"], [/ايتل|itel/i, "Itel"], [/أوبو|اوبو|oppo/i, "Oppo"], [/فيفو|vivo/i, "Vivo"], [/ريلمي|realme/i, "Realme"], [/هونر/, "Honor"], [/هواوي/, "Huawei"]];
+  let brand = "", series = ""; const out = [];
+  for (let s of n.replace(/\([^)]*\)/g, " ").split("/")) {
+    const b = BR.find(x => x[0].test(s)); if (b) { brand = b[1]; series = ""; }
+    s = s.toUpperCase().replace(/[^A-Z0-9+ ]/g, " ").replace(/\b(REDMI|POCO|OPPO|VIVO|REALME|ITEL|INFINIX|TECNO|LCD|OLED|AMOLED|ORG|INCELL|HD\+?|GOLD|FIX|H FIX)(?=\s|$)/g, " ").replace(/(\d)(PRO|PLUS|MAX|ULTRA|MINI)\b/g, "$1 $2").replace(/\s+/g, " ").trim();
+    s = s.replace(/\b(SOFT|SZ|S ZONE|INC|HCG|KIN (POTA|BOOTA)|ITRUCOLOR|NEW BRAND|RUBBER|Z|W)(?=\s|$)|\s\+(?=\s|$)/g, " ").replace(/(A\d{3}) [PF]\b/, "$1").replace(/\b([78])P\b/, "$1 PLUS").replace(/\s+/g, " ").trim();
+    if (brand === "Apple iPhone") s = s.replace(/\b(\d{1,2})G\b/g, "$1").replace(/XMAX/, "XS MAX");
+    const w = s.match(/^(HOT|NOTE|SPARK|CAMON|POVA|POP|SMART|ZERO|NARZO|RENO)\b/); if (w) series = w[1]; else if (series && /^\d/.test(s)) s = series + " " + s;
+    if (brand && (/\d/.test(s) || /^(X|XR|XS|XS MAX)$/.test(s)) && s.length < 30) out.push(brand + " " + s);
+  }
+  return [...new Set(out)];
+}
+const miKey = m => m.toLowerCase().replace(/\+/g, " plus").replace(/[^a-z0-9]+/g, " ").trim();
+function miMatch(title, model) {
+  const t = " " + miKey(title.replace(/^File:|\.\w+$/g, "")) + " ";
+  const k = miKey(model).replace(/^(apple|samsung) /, "");
+  const i = t.indexOf(" " + k + " ");
+  if (i < 0 || !/ (back|rear) /.test(t) || / (case|cover|teardown|screen|display|box|render|mockup|taken|shot|sample|and|vs|comparison) /.test(t)) return false;
+  return !/^ (pro|max|plus|mini|ultra|lite|fe|se|s|e|i|c|a|t|x|5g|4g|play|neo|prime|zoom)(?= )/.test(t.slice(i + k.length + 1));
+}
+async function miDevice(model) {
+  const u = "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=20&prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=600&gsrsearch=" + encodeURIComponent('"' + model.replace(/^(Apple|Samsung) /, "") + '" back');
+  const r = await fetch(u, { headers: { "User-Agent": "NCStore/1.0 (parts catalog)" }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error("commons " + r.status);
+  for (const p of Object.values((await r.json()).query?.pages || {})) {
+    const f = p.imageinfo?.[0], x = f?.extmetadata || {};
+    if (!f || !/^image\/(jpeg|png|webp)$/.test(f.mime) || !miMatch(p.title, model) || /AI.generated/i.test(x.Categories?.value || "")) continue;
+    return { url: f.thumburl || f.url, page: f.descriptionurl, by: String(x.Artist?.value || "").replace(/<[^>]*>/g, "").slice(0, 80), lic: x.LicenseShortName?.value || "" };
+  }
+  return null;
+}
+async function miScreen(env, model) {
+  if (!env.SCREEN_FEED_URL) return null;
+  const r = await fetch(env.SCREEN_FEED_URL, { signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error("feed " + r.status);
+  const x = (await r.json()).find(e => miKey(String(e.model)) === miKey(model) && /^https:\/\//.test(e.image));
+  return x ? { url: x.image, by: String(x.source || "").slice(0, 80) } : null;
+}
+async function miResolve(env, model) {
+  const k = "mi:" + miKey(model), old = JSON.parse((await env.DB.get(k)) || "null");
+  if (old && (old.scr || !env.SCREEN_FEED_URL || old.feed)) return old;
+  const rec = { model, dev: old?.dev || null, scr: null, feed: !!env.SCREEN_FEED_URL, at: Date.now() };
+  try { if (!rec.dev) rec.dev = await miDevice(model); rec.scr = await miScreen(env, model); }
+  catch (e) { console.error("mi", String(e)); return rec; } // خطأ مؤقت: لا يُخزّن
+  await env.DB.put(k, JSON.stringify(rec), rec.dev && rec.scr ? {} : { expirationTtl: 2592000 });
+  return rec;
+}
 export default {
   async fetch(request, env, ctx) {
     return withSec(await handle(request, env, ctx));
@@ -710,6 +761,11 @@ async function handle(request, env, ctx) {
           const adm0 = request.headers.get("Authorization") ? await auth(request, env) : null;
           const isAdm = !!(adm0 && adm0.admin);
           return json({ items: cat.items.filter(x => !x.h).map(x => ({ id: x.id, n: x.n, c: x.c, m: x.m || 0, w: x.w || 0, s: typeof x.s === "number" ? (isAdm ? x.s : (x.s <= 0 ? 0 : null)) : null })), ann: await cached(env, "ann", async () => (await env.DB.get("ann")) || "") });
+        }
+        if (route.startsWith("mimg/")) {
+          const it = (await readCatalog(env)).items.find(x => x.id === Number(route.slice(5)) && !x.h);
+          if (!it) return json({ error: "غير موجود" }, 404);
+          return json({ models: await Promise.all(miModels(it.n, it.c).slice(0, 6).map(m => miResolve(env, m))) });
         }
         if (route.startsWith("img/")) {
           const id = parseInt(route.slice(4), 10);
@@ -1030,6 +1086,10 @@ async function handle(request, env, ctx) {
           else if (b.img === "") { await env.DB.delete("pi:" + tgt.id); delete tgt.m; }
         }
         await saveCatalog(env, cat);
+        if (route === "admin/save") { // بحث تلقائي بالخلفية للمنتج المحفوظ
+          const it = cat.items.find(x => x.id === Number(b.id ?? cat.next - 1));
+          if (it && ctx) ctx.waitUntil((async () => { for (const m of miModels(it.n, it.c).slice(0, 6)) await miResolve(env, m); })().catch(e => console.error("mi", String(e))));
+        }
         return json({ items: cat.items });
       }
 
