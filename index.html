@@ -45,6 +45,15 @@ button{font-family:inherit;cursor:pointer}
 #ordbtn i{font-style:normal;font-size:17px}#ordbtn small{font-size:10px;font-weight:800}
 #ordbtn b{position:absolute;top:-6px;left:-6px;min-width:18px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;line-height:18px}
 @media(max-width:699px){.hbtns:has(#ordbtn:not([style*="none"])){gap:6px}.hbtns:has(#ordbtn:not([style*="none"])) .acctbtn{width:42px}}
+.cthumb{width:58px;height:58px;flex:none;display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden;font-size:28px}
+.cthumb img{width:100%;height:100%;object-fit:contain}
+.cstrip{display:flex;gap:6px;overflow-x:auto}
+.cpb .row{display:flex;align-items:center;gap:8px;border:1.5px solid #cfe4ea;border-radius:16px;padding:6px 8px;margin-bottom:8px;background:#fff}
+.cpb .cthumb{width:76px;height:72px;border:1.5px solid #0f9d94}
+.cpb .row .i{flex:1;min-width:0;font-weight:800;color:#0b2a47}.cpb .row .i small{display:block;font-size:14px;color:#0b2a47;margin-top:4px}
+.cpb .qty{display:flex;align-items:center;gap:8px;flex:none}
+.cpb .qty button{width:38px;height:40px;border:0;border-radius:11px;background:#d5f3f1;color:#0b5f5a;font-size:20px;font-weight:800}
+.cpb .qty b{min-width:14px;text-align:center;font-size:19px}
 </style>
 </head>
 <body>
@@ -559,11 +568,15 @@ function grid(){
 }
 function count(){ $("#count").textContent=Object.values(cart).reduce((a,b)=>a+b,0);}
 
+function thumb(id){
+  const x=PM[id],src=x&&x.m?`/api/img/${x.id}?v=${x.m}`:x&&PHOTO[x.c]?PHOTO[x.c]:"",ic=x&&ICON[x.c]||"📦";
+  return `<span class="cthumb">${src?`<img src="${src}" alt="" loading="lazy" onerror="this.replaceWith('${ic}')">`:ic}</span>`;
+}
 function cartView(){
   const ids=Object.keys(cart);
-  $("#panel").innerHTML=`<div class="ph">سلة المشتريات<button class="x" data-close>×</button></div>
-  <div class="pb">${ids.length?ids.map(id=>{const x=PM[id];return `<div class="row"><div class="e">${ICON[x.c]}</div><div class="i">${esc(x.n)}<small>${fmt(x.p)}${x.w?" · 🛡️ ضمان "+fmtW(x.w):""}</small></div><div class="qty"><button data-m="${id}">−</button><b>${cart[id]}</b><button data-p="${id}">+</button></div></div>`}).join(""):`<div class="empty" style="padding:50px 0">السلة فارغة</div>`}</div>
-  <div class="pf">${ids.length?cpBox():""}${totRows()}<button class="main" data-go ${ids.length?"":"disabled"}>إتمام الطلب</button></div>`;
+  $("#panel").innerHTML=`<div class="ph">🛒 سلة المشتريات<button class="x" data-close>×</button></div>
+  <div class="pb cpb">${ids.length?ids.map(id=>{const x=PM[id];return `<div class="row">${thumb(id)}<div class="i">${esc(x.n)}<small>${fmt(x.p)}${x.w?" · 🛡️ ضمان "+fmtW(x.w):""}</small></div><div class="qty"><button data-m="${id}">−</button><b>${cart[id]}</b><button data-p="${id}">+</button></div></div>`}).join(""):`<div class="empty" style="padding:50px 0">السلة فارغة</div>`}</div>
+  <div class="pf">${ids.length?cpBox():""}${totRows()}<button class="main" data-go ${ids.length?"":"disabled"}>🛒 إتمام الطلب</button></div>`;
 }
 function checkout(){
   $("#panel").innerHTML=`<div class="ph">بيانات التوصيل<button class="x" data-close>×</button></div>
@@ -1599,15 +1612,15 @@ function ordList(open){
   $("#panel").innerHTML=ordHead("طلباتي")+`<div class="pb">${myOrd.map(o=>{
     const done=o.st==="done",isNew=o.st==="new",show=open===o.k;
     const tag=done?'<span class="tag done">تم التسليم</span>':o.st==="cancelled"?'<span class="tag cx">ملغي</span>':'<span class="tag new">قيد التجهيز</span>';
-    const rows=o.items.map(i=>{const v=rtd[o.k].r[i.id]||0;return `<div class="row" style="padding:6px 0"><div class="i">${esc(i.n)} × ${i.q}<small>${fmt((i.p||0)*i.q)}</small></div>${done?`<button class="qbtn ${v===1?"nc-on":""}" data-ncrt="${esc(o.k)}|${i.id}|1" aria-label="أعجبني">👍</button><button class="qbtn ${v===-1?"nc-on":""}" data-ncrt="${esc(o.k)}|${i.id}|-1" aria-label="لم يعجبني">👎</button>`:""}</div>`;}).join("");
+    const rows=o.items.map(i=>{const v=rtd[o.k].r[i.id]||0;return `<div class="row" style="padding:6px 0">${thumb(i.id)}<div class="i">${esc(i.n)} × ${i.q}<small>${fmt((i.p||0)*i.q)}</small></div>${done?`<button class="qbtn ${v===1?"nc-on":""}" data-ncrt="${esc(o.k)}|${i.id}|1" aria-label="أعجبني">👍</button><button class="qbtn ${v===-1?"nc-on":""}" data-ncrt="${esc(o.k)}|${i.id}|-1" aria-label="لم يعجبني">👎</button>`:""}</div>`;}).join("");
     const det=`<div data-odet ${show?"":"hidden"}>${rows}${o.disc?`<small>الخصم: -${fmt(o.disc)}</small><br>`:""}<small>${esc(o.city||"")}${o.lm?" - "+esc(o.lm):""}</small>${done?`<textarea class="nc-ta" data-ncnote="${esc(o.k)}" maxlength="300" placeholder="اكتب ملاحظتك عن الطلب (اختياري)" style="margin-top:8px">${esc(rtd[o.k].note)}</textarea><button class="main" data-ncrs="${esc(o.k)}" style="margin-top:8px">إرسال التقييم</button>`:""}</div>`;
-    return `<div class="ucard" data-nco="${esc(o.k)}"><b>#${esc(o.no)}</b> · <small>${esc(new Date(o.at).toLocaleDateString("ar"))}</small> ${tag}<div style="margin:4px 0">💰 <b>${fmt(o.total)}</b></div><button class="main alt" data-odt style="margin-top:6px">${show?"إخفاء التفاصيل":"عرض تفاصيل الطلب"}</button>${det}${isNew?`<button class="main" data-oed="${esc(o.k)}" style="margin-top:6px">تعديل الطلب</button>`:""}${isNew?`<button class="main alt" data-ocx="${esc(o.k)}" style="margin-top:6px">إلغاء الطلب</button>`:""}</div>`;
+    return `<div class="ucard" data-nco="${esc(o.k)}"><b>#${esc(o.no)}</b> · <small>${esc(new Date(o.at).toLocaleDateString("ar"))}</small> ${tag}<div style="margin:4px 0">💰 <b>${fmt(o.total)}</b></div><div class="cstrip">${o.items.map(i=>thumb(i.id)).join("")}</div><button class="main alt" data-odt style="margin-top:6px">${show?"إخفاء التفاصيل":"عرض تفاصيل الطلب"}</button>${det}${isNew?`<button class="main" data-oed="${esc(o.k)}" style="margin-top:6px">تعديل الطلب</button>`:""}${isNew?`<button class="main alt" data-ocx="${esc(o.k)}" style="margin-top:6px">إلغاء الطلب</button>`:""}</div>`;
   }).join("")||'<div class="empty">ما عندك طلبات بعد. الطلبات الجديدة تظهر هنا، وتگدر تقيّمها بعد التسليم.</div>'}</div>`;
 }
 let oed=null;
 function oedDraw(){
   const tot=oed.items.reduce((s,i)=>s+i.p*i.q,0);
-  $("#panel").innerHTML=ordHead("تعديل الطلب #"+esc(oed.no),1)+`<div class="pb">${oed.items.map(i=>`<div class="row" style="padding:6px 0"><div class="i">${esc(i.n)}<small>${fmt(i.p)}</small></div><button class="qbtn" data-oq="${i.id}|-1" aria-label="تقليل">−</button><b style="padding:0 8px">${i.q}</b><button class="qbtn" data-oq="${i.id}|1" aria-label="زيادة">+</button></div>`).join("")||'<div class="empty">أضف منتجاً واحداً على الأقل</div>'}
+  $("#panel").innerHTML=ordHead("تعديل الطلب #"+esc(oed.no),1)+`<div class="pb">${oed.items.map(i=>`<div class="row" style="padding:6px 0">${thumb(i.id)}<div class="i">${esc(i.n)}<small>${fmt(i.p)}</small></div><button class="qbtn" data-oq="${i.id}|-1" aria-label="تقليل">−</button><b style="padding:0 8px">${i.q}</b><button class="qbtn" data-oq="${i.id}|1" aria-label="زيادة">+</button></div>`).join("")||'<div class="empty">أضف منتجاً واحداً على الأقل</div>'}
   <button class="main alt" data-oadd style="margin-top:10px">➕ إضافة منتجات</button>
   <div data-opick ${oed.pick?"":"hidden"}><input class="nc-ta" data-ofind placeholder="ابحث عن منتج" style="margin-top:8px"><div data-ores></div></div>
   <div style="margin:10px 0">المجموع قبل الخصم: <b>${fmt(tot)}</b></div><div class="err" data-oerr></div><button class="main" data-osave ${oed.items.length?"":"disabled"}>حفظ التعديل</button></div>`;
