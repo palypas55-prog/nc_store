@@ -21,6 +21,27 @@ body{font-family:Cairo,system-ui,sans-serif;background:var(--bg);color:var(--ink
 button{font-family:inherit;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<style>/* تصميم الطلبات */
+.ob{background:#fff;color:#0b2a47}
+.ob .stats .stat{display:flex;align-items:center;gap:8px;background:#f2fafa;border:1.5px solid #bfe6e6;border-radius:18px}
+.ob .stat i{font-style:normal;font-size:28px}.ob .stat div{flex:1}.ob .stat b{color:#0b7f77}.ob .stat span{color:#0b4f55;font-weight:700}
+.ob .stat:last-child b{font-size:17px}
+.ocard{border:1.5px solid #0f9d94;border-radius:22px;padding:0 12px 12px;margin-bottom:12px;background:#fff;overflow:hidden}
+.ohead{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-inline-start:-12px;padding-bottom:8px}
+.ono{background:#0b7f77;color:#fff;font-weight:800;font-size:18px;padding:10px 18px;border-end-end-radius:22px}
+.otime{margin-inline-start:auto;background:#d5f3f1;color:#0b4f55;border-radius:20px;padding:4px 10px;font-size:12px;font-weight:700}
+.oitem{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #d7e8ee}
+.oitem h4{margin:0 0 6px;font-size:17px;line-height:1.6}
+.oprice{display:inline-block;background:#d5f3f1;color:#0b7f77;border-radius:16px;padding:6px 16px;font-size:18px;font-weight:800}
+.oimg{width:118px;height:118px;flex:none;border:1.5px solid #0f9d94;border-radius:16px;overflow:hidden;display:grid;place-items:center;font-size:40px}
+.oimg img{width:100%;height:100%;object-fit:contain}
+.oinfo{font-size:14px;line-height:2;padding-top:8px}.oinfo a{color:#0b7f77;font-weight:700}
+.oloc{display:block;font-size:12px;overflow-wrap:anywhere}
+.obtns{display:flex;gap:8px;margin-top:10px}
+.obtns button{flex:1;font:inherit;font-weight:800;padding:12px 6px;border-radius:16px;border:1.5px solid #0f9d94;background:#fff;color:#0b7f77}
+.obtns .ok{background:#0b7f77;color:#fff}.obtns .del{flex:none;min-width:54px}
+.ofoot{text-align:center;font-weight:800;color:#0b7f77;padding:6px}
+</style>
 </head>
 <body>
 <!-- مقدمة الشعار -->
@@ -766,12 +787,26 @@ async function admMap(){
   if(bs.length)m.fitBounds(bs,{padding:[30,30],maxZoom:14});
   setTimeout(()=>m.invalidateSize(),250);
 }
+const oMoney=n=>Number(n||0).toLocaleString("en-US")+" د.ع";
+const oDate=t=>{const d=new Date(t),z=n=>String(n).padStart(2,"0");return `${d.getFullYear()}/${z(d.getMonth()+1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`;};
+/* صورة المنتج المطلوب نفسه حسب رقمه */
+function oPic(i){
+  const x=PM[i.id],src=x&&x.m?`/api/img/${x.id}?v=${x.m}`:x&&PHOTO[x.c]?PHOTO[x.c]:"";
+  return `<div class="oimg">${src?`<img src="${src}" alt="${esc(i.n)}" loading="lazy" onerror="this.replaceWith('📦')">`:"📦"}</div>`;
+}
 function admOrders(){
   const done=adm.orders.filter(o=>o.st==="done"),sales=done.reduce((a,o)=>a+(o.total||0),0);
-  const cards=adm.orders.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(new Date(o.at).toLocaleString("ar"))} <span class="tag ${o.st==="done"?"done":o.st==="cancelled"?"cx":"new"}">${o.st==="done"?"تم التسليم":o.st==="cancelled"?"ملغي":"جديد"}</span><br>👤 ${esc(o.name)}${o.sname?" · 🏪 "+esc(o.sname):""} — 📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 ${esc(o.city)}${o.area?" - "+esc(o.area):""} ${o.loc?`<a href="${esc(o.loc)}" target="_blank" rel="noopener">🗺️ الموقع</a>`:""}${o.lm?"<br>🔖 "+esc(o.lm):""}<br>${(o.items||[]).map(i=>"• "+esc(i.n)+" × "+i.q+(i.w?" 🛡️ "+fmtW(i.w):"")).join("<br>")}${o.disc?`<br>🏷️ كود ${esc(o.code)} (${o.pct}%) = -${fmt(o.disc)}`:""}<br>💰 <b>${fmt(o.total)}</b>${admRet(o)}${admRate(o)}<div class="btns">${o.st==="new"||!o.st?`<button class="main" data-aost="${esc(o.k)}|done">✔️ تم التسليم</button><button class="main alt" style="margin-top:0;color:#dc2626;border-color:#dc2626" data-aost="${esc(o.k)}|cancelled">❌ إلغاء الطلب</button>`:`<button class="main alt" style="margin-top:0" data-aost="${esc(o.k)}|new">↩️ إرجاع لجديد</button>`}<button class="main alt" style="margin-top:0;flex:none;width:auto;padding:9px 14px;color:#dc2626;border-color:#dc2626" data-aodel="${esc(o.k)}">🗑️</button></div></div>`).join("");
-  $("#panel").innerHTML=`<div class="ph">الطلبات (${adm.total})<button class="x" data-close>×</button></div><div class="pb">
-  <div class="stats"><div class="stat"><b>${adm.total}</b><span>إجمالي الطلبات</span></div><div class="stat"><b>${adm.news}</b><span>جديدة</span></div><div class="stat"><b>${done.length}</b><span>مسلّمة</span></div><div class="stat"><b style="font-size:15px">${fmt(sales)}</b><span>مبيعات المسلّم</span></div></div>
-  ${adm.orders.some(o=>o.st==="done"||o.st==="cancelled")?`<button class="main alt" style="margin:0 0 10px;color:#dc2626;border-color:#dc2626" data-aoclr>🗑️ حذف الطلبات المسلّمة والملغية</button>`:""}${cards||'<div class="empty">لا توجد طلبات بعد</div>'}</div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
+  const stat=(ic,v,l)=>`<div class="stat"><i>${ic}</i><div><b>${v}</b><span>${l}</span></div></div>`;
+  const cards=adm.orders.map(o=>{
+    const st=o.st||"new",items=o.items||[];
+    return `<div class="ocard"><div class="ohead"><span class="ono">#${esc(o.no)}</span><span class="tag ${st==="done"?"done":st==="cancelled"?"cx":"new"}">● ${st==="done"?"تم التسليم":st==="cancelled"?"ملغي":"جديد"}</span><span class="otime">🕒 <bdi dir="ltr">${oDate(o.at)}</bdi></span></div>
+    ${items.map(i=>`<div class="oitem"><div><h4>${esc(i.n)} × ${i.q}</h4>${i.w?`<small>🛡️ ${fmtW(i.w)}</small>`:""}<div class="oprice">💰 ${oMoney((i.p||0)*i.q)}</div></div>${oPic(i)}</div>`).join("")}
+    <div class="oinfo">👤 الزبون: <b>${esc(o.name)}</b>${o.sname?" · 🏪 "+esc(o.sname):""}<br>📞 رقم الهاتف: <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 العنوان: ${esc(o.city)}${o.area?" - "+esc(o.area):""}${o.loc?`<a class="oloc" dir="ltr" href="${esc(o.loc)}" target="_blank" rel="noopener">🗺️ ${esc(o.loc)}</a>`:"<br>"}${o.lm?"📝 أقرب نقطة دالة: "+esc(o.lm)+"<br>":""}${o.disc?`🏷️ كود ${esc(o.code)} (${o.pct}%) = -${oMoney(o.disc)}<br>`:""}💰 المجموع: <b>${oMoney(o.total)}</b></div>${admRet(o)}${admRate(o)}
+    <div class="obtns">${st==="new"?`<button class="ok" data-aost="${esc(o.k)}|done">✓ تم التسليم</button><button data-aost="${esc(o.k)}|cancelled">✕ إلغاء الطلب</button>`:`<button data-aost="${esc(o.k)}|new">↩️ إرجاع لجديد</button>`}<button class="del" data-aodel="${esc(o.k)}" aria-label="حذف الطلب">🗑️</button></div></div>`;
+  }).join("");
+  $("#panel").innerHTML=`<div class="ph">🛍️ الطلبات (${adm.total})<button class="x" data-close>×</button></div><div class="pb ob">
+  <div class="stats">${stat("🛍️",adm.total,"إجمالي الطلبات")}${stat("📅",adm.news,"جديدة")}${stat("✅",done.length,"مسلّمة")}${stat("👛",oMoney(sales),"مبيعات المسلّم")}</div>
+  ${adm.orders.some(o=>o.st==="done"||o.st==="cancelled")?`<button class="main alt" style="margin:0 0 10px;color:#dc2626;border-color:#dc2626" data-aoclr>🗑️ حذف الطلبات المسلّمة والملغية</button>`:""}${cards||'<div class="empty">لا توجد طلبات بعد</div>'}<div class="ofoot">NC Store 💙</div></div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
 }
 async function admEditGrid(id){
   $("#ov").classList.add("show");
