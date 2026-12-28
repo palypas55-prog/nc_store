@@ -1373,7 +1373,20 @@ function dvScan(on){
 }
 function dvSheet(title,html){const th=$("#resthumb");th.hidden=!dvImg;if(dvImg)th.src=dvImg;dvView("res");$("#camres .camrh b").textContent=title;$("#dvout").innerHTML=html+(html.includes('data-cam="v3')||!html?"":dv3Btns());$("#camres").scrollTop=0;}
 let dvSent="",dv3=null;
-const dv3Btns=()=>!dvSent||!dvImg?"":'<button type="button" class="main alt" data-cam="v3">فحص بالصور (3 موديلات)</button>'+(isAdmin?'<button type="button" class="main alt" data-cam="v3ref">حفظ الصورة كمرجع لموديل</button>':"");
+const dv3Btns=()=>!dvSent||!dvImg?"":'<button type="button" class="main alt" data-cam="v3match">طابق جهازك بالصورة</button><button type="button" class="main alt" data-cam="v3">فحص بالصور (3 موديلات)</button>'+(isAdmin?'<button type="button" class="main alt" data-cam="v3ref">حفظ الصورة كمرجع لموديل</button>':"");
+async function dvMatchRun(){
+  const seq=dvSeq;dvSheet("طابق جهازك بالصورة",'<div class="empty">جاري تجهيز صور الأجهزة المرجعية الحقيقية…</div>');
+  const r=await api("ai/device-recognize",{v3match:1,image:dvSent.split(",")[1],mimeType:"image/jpeg"});
+  if(seq!==dvSeq||$("#cam").hidden)return;
+  if(!r.ok){dvSheet("تعذّرت المقارنة",`<div class="err">${esc(r.error||"حاول لاحقاً")}</div>${dvToModel}`);return;}
+  const user=`<div class="vmatch-user"><img src="${esc(dvSent)}" alt="صورة جهاز الزبون"><span><b>جهازك</b><br><small>اختر الصورة الأقرب بالشكل فقط.</small></span></div>`;
+  const cards=(r.choices||[]).slice(0,3).map((x,i)=>`<div class="vmatch-card"><img src="${esc(x.img)}" alt="صورة مرجعية حقيقية ${i+1}" loading="lazy"><b>${esc(x.brand)} ${esc(x.model)}</b><button type="button" data-cam="vmpick" data-i="${i}">هذا يشبه جهازي</button></div>`).join("");
+  dvMatchChoices=(r.choices||[]).slice(0,3);
+  const body=user+(cards?`<div class="vmatch">${cards}</div>`:`<div class="ucard">${esc(r.message||"لا توجد صور مرجعية كافية حالياً.")}</div>`)+`<div class="ucard">${esc(r.message||"مقارنة شكلية فقط")}</div>${dvToModel}`;
+  dvSheet("طابق جهازك بالصورة",body);
+}
+let dvMatchChoices=[];
+function dvMatchPick(i){const x=dvMatchChoices[i];if(!x)return;dvSheet("اختيارك غير مؤكد",`<div class="ucard"><img class="vmatch-zoom" src="${esc(x.img)}" alt="الصورة المختارة"><b>${esc(x.brand)} ${esc(x.model)}</b><p>هذه الصورة الأقرب حسب اختيارك، لكن الاختيار لا يؤكد موديل جهازك ولا توافق أي قطعة.</p></div><button type="button" class="main" data-cam="model">أدخل رقم موديل جهازي للتأكيد</button><button type="button" class="main alt" data-cam="v3match">الرجوع للصور الثلاث</button>`);}
 async function dv3Run(){const seq=dvSeq;dvSheet("جاري المقارنة…","");const r=await api("ai/device-recognize",{v3:1,image:dvSent.split(",")[1],mimeType:"image/jpeg"});if(seq!==dvSeq)return;
   if(!r.ok){dvSheet("تعذّر الفحص",`<div class="err">${esc(r.error||"حاول لاحقاً")}</div>${dvToModel}`);return;}dv3=r;dv3List();}
 const dv3Img=c=>c.img?`<img src="${esc(c.img)}" alt="" style="width:96px;border-radius:12px">`:"<small>لا توجد صورة مرجعية مطابقة</small>";
@@ -1485,6 +1498,8 @@ document.addEventListener("click",e=>{
   else if(c==="alt"){const x=+d.i<0?dvRes:dvRes.alternatives[+d.i];dvProducts({brand:dvRes.brand||dvRes.brandHint,model:x.model,variant:x.variant});}
   else if(c==="glok")dvProducts({brand:dvRes.brand,model:dvRes.model,variant:""});
   else if(c==="v3")dv3Run();
+  else if(c==="v3match")dvMatchRun();
+  else if(c==="vmpick")dvMatchPick(+d.i);
   else if(c==="v3ref")dv3Ref();
   else if(c==="v3open")dv3Open(+d.i);
   else if(c==="v3back")dv3List();
@@ -2123,6 +2138,17 @@ main.wrap{max-width:1228px}
 #cats{flex-wrap:wrap;overflow:visible;justify-content:center}
 #grid{grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}
 }
+
+/* مطابقة الجهاز بصرياً: صور مرجعية حقيقية فقط */
+.vmatch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0}
+.vmatch-card{border:1px solid var(--line,#d8dee8);border-radius:13px;padding:8px;background:#fff;color:var(--ink,#172033);min-width:0;text-align:center}
+.vmatch-card img{width:100%;height:132px;object-fit:contain;border-radius:9px;background:#f5f7fa}
+.vmatch-card b{display:block;font-size:12px;margin:7px 0;overflow-wrap:anywhere}
+.vmatch-card button{font-size:12px;padding:8px 5px;width:100%;border:1px solid var(--brand);border-radius:9px;background:#fff;color:var(--brand)}
+.vmatch-user{display:flex;gap:10px;align-items:center;margin:10px 0;padding:9px;background:#f3f6f9;border-radius:12px}
+.vmatch-user img{width:72px;height:92px;object-fit:contain;background:#fff;border-radius:8px}
+.vmatch-zoom{width:100%;height:auto;max-height:65vh;object-fit:contain;background:#f4f6f8;border-radius:12px}
+@media(max-width:360px){.vmatch{gap:5px}.vmatch-card{padding:5px}.vmatch-card img{height:105px}.vmatch-card b{font-size:10px}}
 </style>
 
 </body>

@@ -397,12 +397,54 @@ async function askJson(env, sys, content) {
   finally { clearTimeout(timer); }
 }
 const imgPart = (mime, data) => ({ type: "image_url", image_url: { url: "data:" + mime + ";base64," + data } });
+/* ---------- Automatic model-photo discovery (optional Google CSE Image Search) ---------- */
+const modelPhotoKey = (brand, model) => refKey(brand, model);
+const modelPhotoStatus = env => ({ configured: !!(env.GOOGLE_CSE_API_KEY && env.GOOGLE_CSE_ID), provider: "Google Programmable Search", mode: "pending-review" });
+async function searchModelPhotos(env, brandIn, modelIn) {
+  const brand = safe(brandIn, 40), model = safe(modelIn, 80);
+  if (!brand || !model || model.length < 2) return { ok: false, error: "أدخل الشركة والموديل بشكل كامل." };
+  if (!env.GOOGLE_CSE_API_KEY || !env.GOOGLE_CSE_ID) return { ok: false, setupRequired: true, error: "بحث الصور غير مفعّل بعد. أضف GOOGLE_CSE_API_KEY وGOOGLE_CSE_ID إلى أسرار Cloudflare." };
+  const q = `"${brand} ${model}" smartphone front back official`;
+  const u = new URL("https://www.googleapis.com/customsearch/v1");
+  u.search = new URLSearchParams({ key: env.GOOGLE_CSE_API_KEY, cx: env.GOOGLE_CSE_ID, q, searchType: "image", num: "10", safe: "active", imgType: "photo" }).toString();
+  const r = await fetch(u.toString(), { signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error("Google image search " + r.status);
+  const j = await r.json();
+  const norm = x => words(x).trim();
+  const required = norm(brand + " " + model).split(" ").filter(x => x.length > 1);
+  const results = (Array.isArray(j.items) ? j.items : []).map(x => {
+    const imageUrl = String(x.link || ""), pageUrl = String(x.image?.contextLink || ""), title = safe(x.title, 220);
+    let imageHost = "", pageHost = "";
+    try { imageHost = new URL(imageUrl).hostname; pageHost = new URL(pageUrl).hostname; } catch (e) {}
+    const titleText = norm(title), pageText = norm(x.displayLink || "");
+    const titleMatch = required.every(w => titleText.includes(w));
+    return { title, imageUrl: /^https:\/\//i.test(imageUrl) ? imageUrl : "", pageUrl: /^https:\/\//i.test(pageUrl) ? pageUrl : "", domain: safe(x.displayLink || pageHost, 120), width: Number(x.image?.width) || 0, height: Number(x.image?.height) || 0, titleMatch, sourceDomain: pageHost || pageText };
+  }).filter(x => x.imageUrl && x.pageUrl && x.titleMatch && x.width >= 250 && x.height >= 250).slice(0, 8);
+  const key = modelPhotoKey(brand, model);
+  const record = { brand, model, query: q, status: "pending-review", updatedAt: Date.now(), results };
+  await env.DB.put("mimg:pending:" + key, JSON.stringify(record));
+  return { ok: true, ...record, note: "النتائج مرشحة فقط؛ لا تُعرض للزبائن قبل مراجعة المصدر والتأكد من أن الصورة للموديل نفسه." };
+}
 async function saveRef(env, b) {
   const brand = safe(b.brand, 30), model = safe(b.model, 60), data = String(b.image || ""), mime = String(b.mimeType || ""), k = refKey(brand, model);
   if (!brand || !model || !Object.hasOwn(VISION_SIG, mime) || !data.startsWith(VISION_SIG[mime]) || data.length > 400000) return false;
   await env.DB.put("ref:" + k, JSON.stringify({ data, mime }));
   await env.DB.put("refidx", JSON.stringify([...(await refIdx(env)).filter(x => x.k !== k), { k, brand, model }]));
   return true;
+}
+async function visualMatchChoices(env, data, mime) {
+  const idx = await refIdx(env);
+  if (!idx.length) return { ok: true, choices: [], message: "لا توجد صور أجهزة مرجعية محفوظة بعد." };
+  const first = await askJson(env, 'Identify the phone in the query photo and select up to three matching models ONLY from this approved reference list. Never invent a model. If no listed model fits, return an empty candidates array. Reply JSON only: {"candidates":[{"brand":"","model":""}]}. Reference list: ' + idx.slice(0, 200).map(x => x.brand + " " + x.model).join("; "), [imgPart(mime, data)]);
+  const choices = [];
+  for (const x of (Array.isArray(first.candidates) ? first.candidates : []).slice(0, 3)) {
+    const brand = safe(x && x.brand, 30), model = safe(x && x.model, 60), k = refKey(brand, model);
+    const known = idx.find(y => y.k === k);
+    if (!known || choices.some(y => y.k === k)) continue;
+    const ref = JSON.parse((await env.DB.get("ref:" + k)) || "null");
+    if (ref && ref.data && Object.hasOwn(VISION_SIG, ref.mime)) choices.push({ brand: known.brand, model: known.model, img: "data:" + ref.mime + ";base64," + ref.data });
+  }
+  return { ok: true, choices, message: choices.length ? "قارن الصور واختر الأقرب شكلاً فقط؛ الاختيار لا يؤكد الموديل." : "لم نجد صوراً مرجعية مناسبة ضمن مكتبة المتجر. أدخل رقم الموديل للتأكد." };
 }
 async function visual3(env, data, mime) {
   const idx = await refIdx(env);
@@ -485,6 +527,15 @@ async function deviceRecognize(env, request, b, a) {
   const admin = !!(a && a.admin);
   // قبل التفعيل للزبائن: المدير وحده يجرّبها
   if (b.v3ref) return admin && await saveRef(env, b) ? json({ ok: true }) : json({ error: "تعذّر حفظ المرجع" }, admin ? 400 : 403);
+  if (b.v3match) {
+    if (!env.AI) return json({ error: "خدمة التعرف غير مفعّلة حالياً" }, 503);
+    const d = String(b.image || ""), m = String(b.mimeType || "");
+    if (!Object.hasOwn(VISION_SIG, m) || !d.startsWith(VISION_SIG[m]) || d.length > VISION_MAX) return json({ error: "ملف الصورة غير صالح" }, 400);
+    if (!admin && (env.VISION_PUBLIC === "0" || (!a && env.VISION_PUBLIC !== "1"))) return json({ error: "التعرف الآلي للمشتركين" }, 503);
+    if (!admin && await hit(env, "v3m:" + today() + ":" + (a ? a.phone : ipOf(request)), 5, 86400)) return json({ error: "وصلت الحد اليومي" }, 429);
+    try { return json(await visualMatchChoices(env, d, m)); }
+    catch (e) { console.error("v3 match choices failed"); return json({ error: "تعذّر تجهيز صور المقارنة حالياً" }, 502); }
+  }
   if (b.v3) {
     if (!env.AI) return json({ error: "خدمة التعرف غير مفعّلة حالياً" }, 503);
     if (!admin && (env.VISION_PUBLIC === "0" || (!a && env.VISION_PUBLIC !== "1"))) return json({ error: "التعرف الآلي للمشتركين" }, 503);
@@ -733,6 +784,7 @@ async function handle(request, env, ctx) {
         }
         const a = await auth(request, env);
         if (route.startsWith("admin/") && !route.startsWith("admin/shop/") && !(a && a.admin)) return json({ error: "غير مصرّح" }, 403);
+        if (route === "admin/model-images/status") return json(modelPhotoStatus(env));
         if (route === "admin/health") return json({ ok: true, db: !!env.DB, messenger: !!env.CALLMEBOT_FACEBOOK_APIKEY, telegram: !!((env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) || env.CALLMEBOT_USER), telegramBot: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID), callmebotTelegram: !!env.CALLMEBOT_USER, whatsapp: !!env.CALLMEBOT_APIKEY, adminPin: !!env.ADMIN_PIN, demo: !!env.DEMO_PHONE });
         if (route === "admin/security") {
           const ks = (await listAll(env, "sec:")).slice(-100).reverse();
@@ -996,6 +1048,11 @@ async function handle(request, env, ctx) {
 
       const a = await auth(request, env);
       if (route.startsWith("admin/") && !(a && a.admin)) return json({ error: "غير مصرّح" }, 403);
+      if (route === "admin/model-images/search") {
+        if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
+        try { return json(await searchModelPhotos(env, b.brand, b.model)); }
+        catch (e) { console.error("model image search", String(e.message || e)); return json({ ok: false, error: "تعذّر البحث عن الصور حالياً. تحقق من إعدادات Google وحاول لاحقاً." }, 502); }
+      }
       if (route === "parts/ai") return partAi(env, request, b || {}, a);
       if (route === "parts/lookup") return partLookup(env, request, b || {});
       if (route === "ai/device-recognize") return deviceRecognize(env, request, b || {}, a);
