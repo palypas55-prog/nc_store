@@ -757,6 +757,7 @@ function admHome(){
 <button class="main alt" data-nctries>🔑 محاولات الرمز</button>
 <button class="main alt" data-ncresets>🔁 استعادة الرمز</button>
   <button class="main alt" data-ncasup>💬 الدعم الفني${supN?" ("+supN+" جديد)":""}</button>
+  <button class="main alt" data-amodelimgs>📚 مكتبة صور الأجهزة (خاصة بالمدير)</button>
   <button class="main alt" data-aparts>🔩 قاعدة القطع</button>
   <button class="main alt" data-aphoto>📷 صور أجهزة الزبائن</button>
   <button class="main alt" data-aprod>📦 المنتجات (${adm.items.length})</button>
@@ -1253,6 +1254,27 @@ document.addEventListener("click",async e=>{
   const r=await api("admin/part",d.ptdel!==undefined?{number:v("ptn"),remove:true}:{number:v("ptn"),name:v("ptm"),type:v("ptt"),func:v("ptf"),devices:v("ptd"),alts:v("pta"),status:v("pts"),pid:v("ptp"),note:v("pto")});
   if(!r.ok){t.disabled=false;er.textContent=r.error||"فشل الحفظ";return;}
   admParts();
+});
+
+/* ---- مكتبة صور الأجهزة المرجعية: المدير فقط ---- */
+async function admModelImages(){
+  const box=()=>$("#panel .pb");
+  $("#panel").innerHTML=`<div class="ph">📚 مكتبة صور الأجهزة<button class="x" data-close>×</button></div><div class="pb"><div class="cod">هذه المكتبة خاصة بالمدير. أضف صوراً واضحة لظهر كل موديل؛ يمكنك إضافة حتى 5 صور للموديل الواحد. الصور هنا هي المراجع التي يعتمد عليها فحص التطابق.</div><div class="f" style="margin-top:10px"><input id="mrbrand" maxlength="30" placeholder="الشركة — مثال: Apple"><input id="mrmodel" maxlength="60" placeholder="اسم الجهاز — مثال: iPhone 13 Pro Max"><label>صور ظهر الجهاز (يمكن اختيار عدة صور)</label><input id="mrfiles" type="file" accept="image/*" multiple><small id="mrhint" style="color:var(--mute)">اختر صوراً واضحة ومن زوايا مناسبة.</small><button class="main" data-mrsave>حفظ الصور في المكتبة</button><div class="err" id="mrerr"></div></div><hr><h3>الأجهزة المحفوظة</h3><div id="mrlist"><div class="empty">جاري التحميل…</div></div></div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
+  const r=await api("admin/model-images");
+  if(!r.ok){$("#mrlist").innerHTML=`<div class="err">${esc(r.error||"تعذّر التحميل")}</div>`;return;}
+  const draw=()=>{$("#mrlist").innerHTML=(r.list||[]).map(x=>`<div class="ucard" style="display:flex;gap:10px;align-items:center;margin:8px 0;padding:10px"><img src="${esc(x.thumb)}" alt="" style="width:76px;height:90px;object-fit:contain;border-radius:9px;background:#f1f5f9"><div style="flex:1"><b>${esc(x.brand)} ${esc(x.model)}</b><br><small>${x.count} صورة مرجعية محفوظة</small><button class="main alt" data-mrdel="${esc(x.k)}" style="color:#dc2626;border-color:#dc2626;margin-top:7px">حذف الموديل وصوره</button></div></div>`).join("")||'<div class="empty">المكتبة فارغة. أضف أول جهاز من الأعلى.</div>';};draw();
+}
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("[data-amodelimgs],[data-mrsave],[data-mrdel]");if(!t)return;
+  if(t.dataset.amodelimgs!==undefined)return admModelImages();
+  if(t.dataset.mrdel){if(!t.dataset.sure){t.dataset.sure="1";t.textContent="اضغط للتأكيد";return;}t.disabled=true;const r=await api("admin/model-images",{action:"delete",k:t.dataset.mrdel});if(r.ok)admModelImages();else{t.disabled=false;alert(r.error||"فشل الحذف");}return;}
+  if(t.dataset.mrsave!==undefined){
+    const brand=$("#mrbrand").value.trim(),model=$("#mrmodel").value.trim(),files=[...($("#mrfiles").files||[])].slice(0,5),er=$("#mrerr");
+    if(!brand||!model||!files.length){er.textContent="اكتب الشركة واسم الجهاز واختر صورة واحدة على الأقل.";return;}
+    t.disabled=true;er.textContent="جاري حفظ الصور…";
+    try{for(const f of files){const data=await readImg(f,640,.78);const payload=data.split(",")[1];const r=await api("ai/device-recognize",{v3ref:1,brand,model,image:payload,mimeType:"image/jpeg"});if(!r.ok)throw new Error(r.error||"تعذّر حفظ إحدى الصور");}admModelImages();}
+    catch(x){er.textContent=x.message||"تعذّر الحفظ";t.disabled=false;}
+  }
 });
 
 /* ---- صور أجهزة الزبائن (للمدير) ---- */

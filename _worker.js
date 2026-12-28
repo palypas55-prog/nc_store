@@ -428,10 +428,14 @@ async function searchModelPhotos(env, brandIn, modelIn) {
 async function saveRef(env, b) {
   const brand = safe(b.brand, 30), model = safe(b.model, 60), data = String(b.image || ""), mime = String(b.mimeType || ""), k = refKey(brand, model);
   if (!brand || !model || !Object.hasOwn(VISION_SIG, mime) || !data.startsWith(VISION_SIG[mime]) || data.length > 400000) return false;
-  await env.DB.put("ref:" + k, JSON.stringify({ data, mime }));
+  const old = JSON.parse((await env.DB.get("ref:" + k)) || "null") || {};
+  const images = Array.isArray(old.images) ? old.images : (old.data ? [{data:old.data,mime:old.mime}] : []);
+  images.push({data,mime});
+  await env.DB.put("ref:" + k, JSON.stringify({ images: images.slice(-5) }));
   await env.DB.put("refidx", JSON.stringify([...(await refIdx(env)).filter(x => x.k !== k), { k, brand, model }]));
   return true;
 }
+const refPrimary = r => r && (r.images && r.images[0] || (r.data ? {data:r.data,mime:r.mime} : null));
 async function visualMatchChoices(env, data, mime) {
   const idx = await refIdx(env);
   if (!idx.length) return { ok: true, choices: [], message: "لا توجد صور أجهزة مرجعية محفوظة بعد." };
@@ -442,7 +446,7 @@ async function visualMatchChoices(env, data, mime) {
     const known = idx.find(y => y.k === k);
     if (!known || choices.some(y => y.k === k)) continue;
     const ref = JSON.parse((await env.DB.get("ref:" + k)) || "null");
-    if (ref && ref.data && Object.hasOwn(VISION_SIG, ref.mime)) choices.push({ brand: known.brand, model: known.model, img: "data:" + ref.mime + ";base64," + ref.data });
+    const ri = refPrimary(ref); if (ri && Object.hasOwn(VISION_SIG, ri.mime)) choices.push({ brand: known.brand, model: known.model, img: "data:" + ri.mime + ";base64," + ri.data });
   }
   return { ok: true, choices, message: choices.length ? "قارن الصور واختر الأقرب شكلاً فقط؛ الاختيار لا يؤكد الموديل." : "لم نجد صوراً مرجعية مناسبة ضمن مكتبة المتجر. أدخل رقم الموديل للتأكد." };
 }
@@ -453,7 +457,7 @@ async function visual3(env, data, mime) {
   for (const x of (Array.isArray(first.candidates) ? first.candidates : []).slice(0, 3)) {
     const brand = safe(x && x.brand, 30), model = safe(x && x.model, 60), k = refKey(brand, model);
     if (!model || c.some(y => y.k === k)) continue;
-    c.push({ k, brand, model, ref: idx.some(y => y.k === k) ? JSON.parse((await env.DB.get("ref:" + k)) || "null") : null, verdict: "unknown", same: [], diff: [] });
+    c.push({ k, brand, model, ref: idx.some(y => y.k === k) ? refPrimary(JSON.parse((await env.DB.get("ref:" + k)) || "null")) : null, verdict: "unknown", same: [], diff: [] });
   }
   const refs = c.filter(x => x.ref).sort(() => Math.random() - 0.5);
   let confirmed = "";
@@ -1048,6 +1052,22 @@ async function handle(request, env, ctx) {
 
       const a = await auth(request, env);
       if (route.startsWith("admin/") && !(a && a.admin)) return json({ error: "غير مصرّح" }, 403);
+      if (route === "admin/model-images") {
+        const idx = await refIdx(env);
+        if (b && b.action === "delete") {
+          const k = String((b && b.k) || "");
+          if (!/^[a-z0-9+]{2,100}$/.test(k) || !idx.some(x => x.k === k)) return json({error:"الصورة غير موجودة"},404);
+          await env.DB.delete("ref:" + k);
+          await env.DB.put("refidx", JSON.stringify(idx.filter(x => x.k !== k)));
+          return json({ok:true});
+        }
+        const list = await Promise.all(idx.map(async x => {
+          const r = JSON.parse((await env.DB.get("ref:" + x.k)) || "null") || {};
+          const imgs = Array.isArray(r.images) ? r.images : (r.data ? [{data:r.data,mime:r.mime}] : []);
+          return {k:x.k,brand:x.brand,model:x.model,count:imgs.length,thumb:imgs[0] ? "data:"+imgs[0].mime+";base64,"+imgs[0].data : ""};
+        }));
+        return json({list});
+      }
       if (route === "admin/model-images/search") {
         if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
         try { return json(await searchModelPhotos(env, b.brand, b.model)); }
