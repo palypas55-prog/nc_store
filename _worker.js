@@ -426,22 +426,14 @@ async function searchModelPhotos(env, brandIn, modelIn) {
   return { ok: true, ...record, note: "النتائج مرشحة فقط؛ لا تُعرض للزبائن قبل مراجعة المصدر والتأكد من أن الصورة للموديل نفسه." };
 }
 async function saveRef(env, b) {
-  const brand = safe(b.brand, 30), model = safe(b.model, 60), modelCode = safe(b.modelCode, 40), data = String(b.image || ""), mime = String(b.mimeType || ""), k = refKey(brand, model);
-  if (!brand || !model || !modelCode) return { ok: false, error: "أدخل الشركة واسم الجهاز ورقم الموديل." };
-  if (!Object.hasOwn(VISION_SIG, mime) || !data.startsWith(VISION_SIG[mime]) || data.length < 100 || data.length > 400000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return { ok: false, error: "تعذّر قبول الصورة: صيغة غير مدعومة أو حجمها أكبر من الحد. اختر صورة أصغر." };
-  try {
-    const old = JSON.parse((await env.DB.get("ref:" + k)) || "null") || {};
-    const images = Array.isArray(old.images) ? old.images : (old.data ? [{data:old.data,mime:old.mime}] : []);
-    images.push({data,mime});
-    await env.DB.put("ref:" + k, JSON.stringify({ brand, model, modelCode, images: images.slice(-5) }));
-    const idx = (await refIdx(env)).filter(x => x.k !== k);
-    idx.push({ k, brand, model, modelCode });
-    await env.DB.put("refidx", JSON.stringify(idx));
-    return { ok: true };
-  } catch (e) {
-    console.error("save model reference failed", String(e && e.message || e).slice(0,120));
-    return { ok: false, error: "فشل التخزين في قاعدة البيانات. تحقق من ربط DB وصلاحيات KV ثم أعد المحاولة." };
-  }
+  const brand = safe(b.brand, 30), model = safe(b.model, 60), data = String(b.image || ""), mime = String(b.mimeType || ""), k = refKey(brand, model);
+  if (!brand || !model || !Object.hasOwn(VISION_SIG, mime) || !data.startsWith(VISION_SIG[mime]) || data.length > 400000) return false;
+  const old = JSON.parse((await env.DB.get("ref:" + k)) || "null") || {};
+  const images = Array.isArray(old.images) ? old.images : (old.data ? [{data:old.data,mime:old.mime}] : []);
+  images.push({data,mime});
+  await env.DB.put("ref:" + k, JSON.stringify({ images: images.slice(-5) }));
+  await env.DB.put("refidx", JSON.stringify([...(await refIdx(env)).filter(x => x.k !== k), { k, brand, model }]));
+  return true;
 }
 const refPrimary = r => r && (r.images && r.images[0] || (r.data ? {data:r.data,mime:r.mime} : null));
 async function visualMatchChoices(env, data, mime) {
@@ -454,7 +446,7 @@ async function visualMatchChoices(env, data, mime) {
     const known = idx.find(y => y.k === k);
     if (!known || choices.some(y => y.k === k)) continue;
     const ref = JSON.parse((await env.DB.get("ref:" + k)) || "null");
-    const ri = refPrimary(ref); if (ri && Object.hasOwn(VISION_SIG, ri.mime)) choices.push({ brand: known.brand, model: known.model, modelCode: known.modelCode || "", img: "data:" + ri.mime + ";base64," + ri.data });
+    const ri = refPrimary(ref); if (ri && Object.hasOwn(VISION_SIG, ri.mime)) choices.push({ brand: known.brand, model: known.model, img: "data:" + ri.mime + ";base64," + ri.data });
   }
   return { ok: true, choices, message: choices.length ? "قارن الصور واختر الأقرب شكلاً فقط؛ الاختيار لا يؤكد الموديل." : "لم نجد صوراً مرجعية مناسبة ضمن مكتبة المتجر. أدخل رقم الموديل للتأكد." };
 }
@@ -538,7 +530,7 @@ async function deviceRecognize(env, request, b, a) {
   const origin = new URL(request.url).origin;
   const admin = !!(a && a.admin);
   // قبل التفعيل للزبائن: المدير وحده يجرّبها
-  if (b.v3ref) if (!admin) return json({ error: "غير مصرّح" }, 403); const saved = await saveRef(env, b); return json(saved, saved.ok ? 200 : 400);
+  if (b.v3ref) return admin && await saveRef(env, b) ? json({ ok: true }) : json({ error: "تعذّر حفظ المرجع" }, admin ? 400 : 403);
   if (b.v3match) {
     if (!env.AI) return json({ error: "خدمة التعرف غير مفعّلة حالياً" }, 503);
     const d = String(b.image || ""), m = String(b.mimeType || "");
@@ -1072,7 +1064,7 @@ async function handle(request, env, ctx) {
         const list = await Promise.all(idx.map(async x => {
           const r = JSON.parse((await env.DB.get("ref:" + x.k)) || "null") || {};
           const imgs = Array.isArray(r.images) ? r.images : (r.data ? [{data:r.data,mime:r.mime}] : []);
-          return {k:x.k,brand:x.brand,model:x.model,modelCode:x.modelCode||r.modelCode||"",count:imgs.length,thumb:imgs[0] ? "data:"+imgs[0].mime+";base64,"+imgs[0].data : ""};
+          return {k:x.k,brand:x.brand,model:x.model,count:imgs.length,thumb:imgs[0] ? "data:"+imgs[0].mime+";base64,"+imgs[0].data : ""};
         }));
         return json({list});
       }
