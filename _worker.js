@@ -427,9 +427,15 @@ async function visual3(env, data, mime) {
       if (best && best === c[0] && refs.length >= 2 && matches.length === 1 && matches[0] === best && Number(v.confidence) >= 0.7 && !(/realme/i.test(best.brand) && !/RMX\d{4}/i.test(String(first.model_code)))) confirmed = best.k;
     } catch (e) { console.error("v3 verify failed"); }
   }
-  return { success: !!confirmed, brand: safe(first.brand, 30), series: safe(first.series, 40), design: safe(first.design, 200),
-    candidates: c.map(x => ({ brand: x.brand, model: x.model, confirmed: x.k === confirmed, verdict: x.verdict, same: x.same, diff: x.diff,
-      img: x.ref && x.verdict !== "differs" ? "data:" + x.ref.mime + ";base64," + x.ref.data : "" })) };
+  // Fail closed: never return AI-generated candidate names to the customer.
+  // A model is returned only when it uniquely matches a manager-approved reference,
+  // after comparison against at least two distinct reference models.
+  const winner = confirmed ? c.find(x => x.k === confirmed) : null;
+  return { success: !!winner, brand: winner ? winner.brand : "", series: "", design: safe(first.design, 200),
+    reason: winner ? "تمت مطابقة الصورة مع مرجعين على الأقل، وكانت المطابقة الوحيدة." :
+      (idx.length < 2 ? "قاعدة الصور المرجعية غير كافية. يحتاج المتجر إلى صور مرجعية موثوقة لموديلات متشابهة قبل تأكيد أي جهاز." : "لم نحصل على تطابق وحيد مع الصور المرجعية. أرسل صورة أوضح أو أدخل رقم الموديل."),
+    candidates: winner ? [{ brand: winner.brand, model: winner.model, confirmed: true, verdict: "match", same: winner.same, diff: winner.diff,
+      img: winner.ref ? "data:" + winner.ref.mime + ";base64," + winner.ref.data : "" }] : [] };
 }
 /* ---------- Gemini Vision (أساسي) + Google Cloud Vision Web Detection (واجهة رسمية، وليست Google Lens) ---------- */
 async function gPost(url, key, body) {
@@ -485,7 +491,16 @@ async function deviceRecognize(env, request, b, a) {
     const d = String(b.image || ""), m = String(b.mimeType || "");
     if (!Object.hasOwn(VISION_SIG, m) || !d.startsWith(VISION_SIG[m]) || d.length > VISION_MAX) return json({ error: "ملف الصورة غير صالح" }, 400);
     if (!admin && (await hit(env, "v3u:" + today() + ":" + (a ? a.phone : ipOf(request)), 5, 86400) || await hit(env, "visd:" + today(), Number(env.AI_VISION_DAILY) || 100, 86400))) return json({ error: "وصلت الحد اليومي" }, 429);
-    try { return json(await visual3(env, d, m)); } catch (e) { return json({ error: "خدمة التعرف لا تستجيب حالياً" }, isQuota(e) ? 429 : 502); }
+    try {
+      // First classify phone vs spare part and read only clearly printed part codes.
+      // A part is never accepted by name/shape: the client must look up its exact code in the approved parts DB.
+      try {
+        const pre = visionResult(await aiVisionCall(env, d, m, ""));
+        if (pre && pre.kind === "part") return json({ kind: "part", partName: pre.partName || "قطعة غيار", partNumbers: pre.partNumbers || [],
+          reason: pre.partNumbers && pre.partNumbers.length ? "تم استخراج رقم القطعة؛ يجب مطابقته مع قاعدة المتجر." : "تم التعرف على نوع القطعة فقط، ولم يُقرأ رقمها بوضوح." });
+      } catch (e) { console.error("image classification failed; continue with reference check"); }
+      return json(await visual3(env, d, m));
+    } catch (e) { return json({ error: "خدمة التعرف لا تستجيب حالياً" }, isQuota(e) ? 429 : 502); }
   }
   const claim = String(b.model || "").replace(/[^\p{L}\p{N} \-+/().]/gu, "").trim().slice(0, 60);
   if (!b.image && claim) {
