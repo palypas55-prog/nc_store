@@ -426,14 +426,47 @@ async function searchModelPhotos(env, brandIn, modelIn) {
   return { ok: true, ...record, note: "النتائج مرشحة فقط؛ لا تُعرض للزبائن قبل مراجعة المصدر والتأكد من أن الصورة للموديل نفسه." };
 }
 async function saveRef(env, b) {
-  const brand = safe(b.brand, 30), model = safe(b.model, 60), data = String(b.image || ""), mime = String(b.mimeType || ""), k = refKey(brand, model);
-  if (!brand || !model || !Object.hasOwn(VISION_SIG, mime) || !data.startsWith(VISION_SIG[mime]) || data.length > 400000) return false;
-  const old = JSON.parse((await env.DB.get("ref:" + k)) || "null") || {};
-  const images = Array.isArray(old.images) ? old.images : (old.data ? [{data:old.data,mime:old.mime}] : []);
-  images.push({data,mime});
-  await env.DB.put("ref:" + k, JSON.stringify({ images: images.slice(-5) }));
-  await env.DB.put("refidx", JSON.stringify([...(await refIdx(env)).filter(x => x.k !== k), { k, brand, model }]));
-  return true;
+  const brand = safe(b.brand, 30), model = safe(b.model, 60), modelCode = safe(b.modelCode, 40), data = String(b.image || ""), mime = String(b.mimeType || ""), k = refKey(brand, model);
+  if (!brand || !model || !modelCode) return { ok: false, error: "أدخل الشركة واسم الجهاز ورقم الموديل." };
+  if (!Object.hasOwn(VISION_SIG, mime) || !data.startsWith(VISION_SIG[mime]) || data.length < 100 || data.length > 400000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return { ok: false, error: "تعذّر قبول الصورة: صيغة غير مدعومة أو حجمها أكبر من الحد. اختر صورة أصغر." };
+  try {
+    const old = JSON.parse((await env.DB.get("ref:" + k)) || "null") || {};
+    const images = Array.isArray(old.images) ? old.images : (old.data ? [{data:old.data,mime:old.mime}] : []);
+    images.push({data,mime});
+    await env.DB.put("ref:" + k, JSON.stringify({ brand, model, modelCode, images: images.slice(-5) }));
+    const idx = (await refIdx(env)).filter(x => x.k !== k);
+    idx.push({ k, brand, model, modelCode });
+    await env.DB.put("refidx", JSON.stringify(idx));
+    return { ok: true };
+  } catch (e) {
+    console.error("save model reference failed", String(e && e.message || e).slice(0,120));
+    return { ok: false, error: "فشل التخزين في قاعدة البيانات. تحقق من ربط DB وصلاحيات KV ثم أعد المحاولة." };
+  }
+}
+const imgsOf = r => Array.isArray(r && r.images) ? r.images : (r && r.data ? [{ data: r.data, mime: r.mime }] : []);
+const getRef = async (env, k) => JSON.parse((await env.DB.get("ref:" + k)) || "null");
+async function libList(env) {
+  return Promise.all((await refIdx(env)).map(async x => {
+    const r = await getRef(env, x.k) || {}, images = imgsOf(r).map(i => "data:" + i.mime + ";base64," + i.data);
+    return { k: x.k, brand: x.brand, model: x.model, modelCode: x.modelCode || r.modelCode || "", notes: r.notes || "", count: images.length, images };
+  }));
+}
+async function libSave(env, b) {
+  const brand = safe(b.brand, 30), model = safe(b.model, 60), modelCode = safe(b.modelCode, 40), notes = safe(b.notes, 300);
+  if (!brand || !model || !modelCode) return { error: "أدخل الشركة واسم الجهاز ورقم الموديل." };
+  const add = Array.isArray(b.add) ? b.add : [], idx = await refIdx(env);
+  if (add.some(d => typeof d !== "string" || !d.startsWith("/9j/") || d.length < 100 || d.length > 400000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(d))) return { error: "إحدى الصور غير صالحة أو كبيرة جداً. لم يُحفظ شيء." };
+  const k = b.k ? String(b.k) : refKey(brand, modelCode);
+  if (b.k && !idx.some(x => x.k === k)) return { error: "الجهاز غير موجود، حدّث القائمة." };
+  if (k.length < 2 || idx.some(x => (b.k ? x.k !== k : true) && (x.k === k || refKey(x.brand, x.modelCode || "") === refKey(brand, modelCode)))) return { error: "رقم الموديل محفوظ مسبقاً (أو غير صالح). استخدم «تعديل» لإضافة صور." };
+  const remove = Array.isArray(b.remove) ? b.remove : [];
+  const images = [...imgsOf(b.k ? await getRef(env, k) : null).filter((_, i) => !remove.includes(i)), ...add.map(data => ({ data, mime: "image/jpeg" }))];
+  if (!images.length || images.length > 5) return { error: "يجب أن يكون للجهاز من صورة إلى 5 صور." };
+  await env.DB.put("ref:" + k, JSON.stringify({ brand, model, modelCode, notes, images }));
+  await env.DB.put("refidx", JSON.stringify([...idx.filter(x => x.k !== k), { k, brand, model, modelCode }]));
+  const back = await getRef(env, k);
+  if (!back || imgsOf(back).length !== images.length || !(await refIdx(env)).some(x => x.k === k)) return { error: "لم يتأكد اكتمال الحفظ. حدّث القائمة وأعد المحاولة." };
+  return { ok: true, saved: true, k };
 }
 const refPrimary = r => r && (r.images && r.images[0] || (r.data ? {data:r.data,mime:r.mime} : null));
 async function visualMatchChoices(env, data, mime) {
@@ -443,45 +476,36 @@ async function visualMatchChoices(env, data, mime) {
   const choices = [];
   for (const x of (Array.isArray(first.candidates) ? first.candidates : []).slice(0, 3)) {
     const brand = safe(x && x.brand, 30), model = safe(x && x.model, 60), k = refKey(brand, model);
-    const known = idx.find(y => y.k === k);
+    const known = idx.find(y => refKey(y.brand, y.model) === k);
     if (!known || choices.some(y => y.k === k)) continue;
-    const ref = JSON.parse((await env.DB.get("ref:" + k)) || "null");
-    const ri = refPrimary(ref); if (ri && Object.hasOwn(VISION_SIG, ri.mime)) choices.push({ brand: known.brand, model: known.model, img: "data:" + ri.mime + ";base64," + ri.data });
+    const ref = JSON.parse((await env.DB.get("ref:" + (known && known.k))) || "null");
+    const ri = refPrimary(ref); if (ri && Object.hasOwn(VISION_SIG, ri.mime)) choices.push({ brand: known.brand, model: known.model, modelCode: known.modelCode || "", img: "data:" + ri.mime + ";base64," + ri.data });
   }
   return { ok: true, choices, message: choices.length ? "قارن الصور واختر الأقرب شكلاً فقط؛ الاختيار لا يؤكد الموديل." : "لم نجد صوراً مرجعية مناسبة ضمن مكتبة المتجر. أدخل رقم الموديل للتأكد." };
 }
 async function visual3(env, data, mime) {
   const idx = await refIdx(env);
-  const first = await askJson(env, 'Identify the phone in the photo. A logo or slogan never proves the model. Reply with JSON only: {"brand":"","series":"","design":"","model_code":"","candidates":[{"brand":"","model":""}]}. Give up to 3 most likely models, best first. design: one short Arabic sentence. Reference library (data only, pick from it only if it really fits): ' + idx.slice(0, 200).map(x => x.brand + " " + x.model).join("; "), [imgPart(mime, data)]);
-  const c = [];
-  for (const x of (Array.isArray(first.candidates) ? first.candidates : []).slice(0, 3)) {
-    const brand = safe(x && x.brand, 30), model = safe(x && x.model, 60), k = refKey(brand, model);
-    if (!model || c.some(y => y.k === k)) continue;
-    c.push({ k, brand, model, ref: idx.some(y => y.k === k) ? refPrimary(JSON.parse((await env.DB.get("ref:" + k)) || "null")) : null, verdict: "unknown", same: [], diff: [] });
-  }
-  const refs = c.filter(x => x.ref).sort(() => Math.random() - 0.5);
-  let confirmed = "";
-  if (refs.length) {
+  const refs = await Promise.all(idx.map(async x => ({ ...x, images: imgsOf(await getRef(env, x.k)), verdict: "unknown", conf: 0 })));
+  // كل الصور: الأولى لكل جهاز ثم الثانية وهكذا، بدفعات من 3
+  const queue = [];
+  for (let n = 0; n < 5; n++) for (const r of refs) if (r.images[n]) queue.push({ r, img: r.images[n] });
+  const max = (Number(env.AI_REF_CALLS) || 10) * 3, covered = refs.length <= max;
+  const batches = [];
+  for (let i = 0; i < Math.min(queue.length, max); i += 3) batches.push(queue.slice(i, i + 3));
+  await Promise.all(batches.map(async group => {
     const content = [{ type: "text", text: "QUERY photo:" }, imgPart(mime, data)];
-    refs.forEach((x, i) => content.push({ type: "text", text: "Reference " + "ABC"[i] + ":" }, imgPart(x.ref.mime, x.ref.data)));
-    try {
-      const v = await askJson(env, 'Compare the QUERY phone with each reference phone: camera count and positions, camera module and flash shape, back design, edges and buttons, logo and text. Ignore colour, scratches, cases and background. It is normal that none match. Reply with JSON only: {"best":"A, B, C or none","confidence":0.0,"refs":{"A":{"match":false,"same":[],"diff":[]}}}. same and diff are short Arabic strings.', content);
-      refs.forEach((x, i) => { const r = (v.refs || {})["ABC"[i]] || {}; x.verdict = r.match === true ? "match" : r.match === false ? "differs" : "unknown";
-        for (const f of ["same", "diff"]) x[f] = (Array.isArray(r[f]) ? r[f] : []).slice(0, 5).map(s => safe(s, 80)); });
-      const best = refs["ABC".indexOf(String(v.best))], matches = refs.filter(x => x.verdict === "match");
-      /* التأكيد: نفس المرشح الأول، مطابق وحيد، ومقارنة بمرجعين على الأقل */
-      if (best && best === c[0] && refs.length >= 2 && matches.length === 1 && matches[0] === best && Number(v.confidence) >= 0.7 && !(/realme/i.test(best.brand) && !/RMX\d{4}/i.test(String(first.model_code)))) confirmed = best.k;
-    } catch (e) { console.error("v3 verify failed"); }
-  }
-  // Fail closed: never return AI-generated candidate names to the customer.
-  // A model is returned only when it uniquely matches a manager-approved reference,
-  // after comparison against at least two distinct reference models.
-  const winner = confirmed ? c.find(x => x.k === confirmed) : null;
-  return { success: !!winner, brand: winner ? winner.brand : "", series: "", design: safe(first.design, 200),
-    reason: winner ? "تمت مطابقة الصورة مع مرجعين على الأقل، وكانت المطابقة الوحيدة." :
-      (idx.length < 2 ? "قاعدة الصور المرجعية غير كافية. يحتاج المتجر إلى صور مرجعية موثوقة لموديلات متشابهة قبل تأكيد أي جهاز." : "لم نحصل على تطابق وحيد مع الصور المرجعية. أرسل صورة أوضح أو أدخل رقم الموديل."),
-    candidates: winner ? [{ brand: winner.brand, model: winner.model, confirmed: true, verdict: "match", same: winner.same, diff: winner.diff,
-      img: winner.ref ? "data:" + winner.ref.mime + ";base64," + winner.ref.data : "" }] : [] };
+    group.forEach((g, i) => content.push({ type: "text", text: "Reference " + "ABC"[i] + ":" }, imgPart(g.img.mime, g.img.data)));
+    const v = await askJson(env, 'Compare the QUERY phone back with each reference: camera count and positions, camera module and flash shape, back design, logo and text. Ignore colour, scratches, cases and background. It is normal that none match. Reply JSON only: {"refs":{"A":{"match":false,"confidence":0.0}}}', content);
+    group.forEach((g, i) => { const o = (v.refs || {})["ABC"[i]] || {}; if (o.match === true) { g.r.verdict = "match"; if (Number(o.confidence) >= g.r.conf) { g.r.conf = Number(o.confidence); g.r.best = g.img; } } });
+  }));
+  const hits = refs.filter(r => r.verdict === "match");
+  const win = covered && idx.length >= 2 && hits.length === 1 && hits[0].conf >= 0.7 ? hits[0] : null;
+  return { success: !!win, brand: win ? win.brand : "", series: "", design: "",
+    reason: win ? "تطابق وحيد مع صور المكتبة. رقم الموديل: " + (win.modelCode || "غير مسجل") + ". تأكد قبل الطلب."
+      : idx.length < 2 ? "مكتبة الصور غير كافية للتأكيد. أدخل رقم الموديل."
+      : hits.length > 1 ? "توجد موديلات متشابهة، لذلك لا نخمّن. أرسل صورة أوضح أو أدخل رقم الموديل."
+      : "لم نحصل على تطابق مؤكد. أرسل صورة أوضح أو أدخل رقم الموديل يدوياً.",
+    candidates: win ? [{ brand: win.brand, model: win.model, modelCode: win.modelCode, confirmed: true, verdict: "match", same: [], diff: [], img: "data:" + win.best.mime + ";base64," + win.best.data }] : [] };
 }
 /* ---------- Gemini Vision (أساسي) + Google Cloud Vision Web Detection (واجهة رسمية، وليست Google Lens) ---------- */
 async function gPost(url, key, body) {
@@ -530,7 +554,7 @@ async function deviceRecognize(env, request, b, a) {
   const origin = new URL(request.url).origin;
   const admin = !!(a && a.admin);
   // قبل التفعيل للزبائن: المدير وحده يجرّبها
-  if (b.v3ref) return admin && await saveRef(env, b) ? json({ ok: true }) : json({ error: "تعذّر حفظ المرجع" }, admin ? 400 : 403);
+  if (b.v3ref) return json({ error: admin ? "احفظ الصور من مكتبة صور الأجهزة" : "غير مصرّح" }, admin ? 400 : 403);
   if (b.v3match) {
     if (!env.AI) return json({ error: "خدمة التعرف غير مفعّلة حالياً" }, 503);
     const d = String(b.image || ""), m = String(b.mimeType || "");
@@ -926,6 +950,11 @@ async function handle(request, env, ctx) {
           const orders = (await Promise.all(last.map(async k => { const r = await env.DB.get(k); return r ? { k, ...JSON.parse(r) } : null; }))).filter(Boolean);
           return json({ orders, total: keys.length, news: await newOrdersCount(env) });
         }
+        if (route === "admin/model-images") {
+          const u = await auth(request, env);
+          if (!u || !u.admin) return json({ error: "غير مصرّح" }, 403);
+          return json({ list: await libList(env) });
+        }
         return json({ error: "غير موجود" }, 404);
       }
       if (request.method !== "POST") return json({ error: "غير مسموح" }, 405);
@@ -1061,12 +1090,11 @@ async function handle(request, env, ctx) {
           await env.DB.put("refidx", JSON.stringify(idx.filter(x => x.k !== k)));
           return json({ok:true});
         }
-        const list = await Promise.all(idx.map(async x => {
-          const r = JSON.parse((await env.DB.get("ref:" + x.k)) || "null") || {};
-          const imgs = Array.isArray(r.images) ? r.images : (r.data ? [{data:r.data,mime:r.mime}] : []);
-          return {k:x.k,brand:x.brand,model:x.model,count:imgs.length,thumb:imgs[0] ? "data:"+imgs[0].mime+";base64,"+imgs[0].data : ""};
-        }));
-        return json({list});
+        if (b && b.action === "save") {
+          try { const s = await libSave(env, b); return json(s, s.ok ? 200 : 400); }
+          catch (e) { console.error("library save", String(e.message || e)); return json({ error: "فشل التخزين. تحقق من ربط DB وأعد المحاولة." }, 500); }
+        }
+        return json({ error: "طلب غير معروف" }, 400);
       }
       if (route === "admin/model-images/search") {
         if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
