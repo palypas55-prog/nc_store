@@ -1267,21 +1267,59 @@ function mrSetBrand(v){
 }
 document.addEventListener("change",async e=>{
   if(e.target.id==="mrbrand"){$("#mrbrandx").hidden=e.target.value!=="_";return;}
-  if(e.target.id!=="mrai"||!e.target.files[0])return;
-  const inp=e.target,er=$("#mrerr"),box=$("#mrbrand");
-  inp.disabled=true;er.textContent="🤖 جاري قراءة الصورة…";
-  try{
-    let d=await readImg(inp.files[0],1600,.88);if(d.length>1300000)d=await readImg(inp.files[0],1100,.75);
+  if(e.target.id!=="mrai"||!e.target.files.length)return;
+  const inp=e.target,er=$("#mrerr"),box=$("#mrbrand"),btn=$("[data-mrsave]"),files=[...inp.files];
+  const say=t=>{er.textContent=t;er.scrollIntoView({block:"nearest"});};
+  const read=async f=>{
+    let d=await readImg(f,1600,.88);if(d.length>1300000)d=await readImg(f,1100,.75);
     const r=await api("admin/model-read",{image:d.split(",")[1],mimeType:"image/jpeg"});
-    if(!box.isConnected)return;
-    if(!r.ok)throw new Error(r.error||"تعذّرت القراءة");
-    if(r.brand)mrSetBrand(r.brand);
-    if(r.model)$("#mrmodel").value=r.model;
-    if(r.modelCode)$("#mrmodelcode").value=r.modelCode;
-    const miss=[!r.brand&&"الشركة",!r.model&&"اسم الجهاز",!r.modelCode&&"رقم الموديل"].filter(Boolean);
-    er.textContent=miss.length?"⚠️ ما انقرأ: "+miss.join("، ")+". اكتبه يدوياً وراجع الباقي.":"✅ تمت القراءة. راجع البيانات قبل الحفظ.";
-  }catch(x){er.textContent="❌ "+(x&&x.message||"تعذّرت قراءة الصورة");}
-  inp.disabled=false;inp.value="";
+    if(!r.ok)throw Object.assign(new Error(r.error||"تعذّرت القراءة"),{quota:r.status===429});
+    return r;
+  };
+  inp.disabled=btn.disabled=true;
+  if(files.length===1){
+    try{const dt=new DataTransfer();dt.items.add(files[0]);$("#mrfiles").files=dt.files;}catch(x){}
+    const added=$("#mrfiles").files.length?"":" أضف الصورة يدوياً بحقل صور الظهر.";
+    say("🤖 جاري قراءة الصورة…");
+    try{
+      const r=await read(files[0]);if(!box.isConnected)return;
+      if(r.brand)mrSetBrand(r.brand);
+      if(r.model)$("#mrmodel").value=r.model;
+      if(r.modelCode)$("#mrmodelcode").value=r.modelCode;
+      const miss=[!r.brand&&"الشركة",!r.model&&"اسم الجهاز",!r.modelCode&&"رقم الموديل"].filter(Boolean);
+      say((miss.length?"⚠️ ما انقرأ: "+miss.join("، ")+". اكتبه يدوياً.":"✅ تمت القراءة. راجع البيانات واضغط حفظ.")+added);
+    }catch(x){say("❌ "+(x&&x.message||"تعذّرت قراءة الصورة")+added);}
+    inp.disabled=btn.disabled=false;inp.value="";
+    return;
+  }
+  const items=[],bad=[],done=[],prev=[];
+  const flush=async()=>{
+    if(!items.length)return;
+    const batch=items.splice(0);
+    say("💾 جاري الحفظ…");
+    const r=await api("admin/model-images",{action:"saveMany",items:batch,prev});
+    if(r.ok&&r.results)r.results.forEach((x,n)=>{const t=batch[n];if(x.ok){prev.push(x.entry);done.push(t.tag+": "+t.brand+" "+t.model+" "+t.modelCode);}else bad.push(t.tag+" ("+t.modelCode+"): "+x.error);});
+    else bad.push(batch.map(t=>t.tag).join("، ")+": فشل الحفظ، "+(r.error||"أعد المحاولة"));
+  };
+  for(let n=0;n<files.length;n++){
+    say(`🤖 جاري قراءة الصورة ${n+1} من ${files.length}… انحفظ ${done.length}. لا تغلق الصفحة`);
+    const f=files[n],tag="صورة "+(n+1);
+    try{
+      const r=await read(f);if(!box.isConnected)break;
+      if(!r.brand||!r.model||!r.modelCode){bad.push(tag+": البيانات ناقصة "+[r.brand,r.model,r.modelCode].filter(Boolean).join(" "));continue;}
+      let d=await readImg(f,560,.66);if(d.length>390000)d=await readImg(f,420,.55);
+      const b=mrFind(r.brand);
+      items.push({tag,brand:b?b[0]:r.brand,model:r.model,modelCode:r.modelCode,add:[d.split(",")[1]]});
+    }catch(x){
+      bad.push(tag+": "+(x&&x.message||"تعذّرت القراءة"));
+      if(x&&x.quota){if(n+1<files.length)bad.push(`توقفنا، باقي ${files.length-n-1} صور ما انقرأت`);break;}
+    }
+    if(items.length===10)await flush();
+  }
+  await flush();
+  if(!box.isConnected)return;
+  await admModelImages([`✅ انحفظ ${done.length} من ${files.length}`,...done,...(bad.length?["⚠️ ما انحفظ:",...bad]:[])].join("\n"));
+  $("#mrerr").scrollIntoView({block:"nearest"});
 });
 function mrDraw(){
   const q=($("#mrq").value||"").trim().toLowerCase();
@@ -1289,7 +1327,7 @@ function mrDraw(){
 }
 async function admModelImages(msg,edit){
   mrEdit=edit?edit.k:"";const x=edit||{};
-  $("#panel").innerHTML=`<div class="ph">📚 مكتبة صور الأجهزة<button class="x" data-close>×</button></div><div class="pb"><div class="f"><label>🤖 املأ البيانات من صورة (شاشة «حول الهاتف» أو ملصق العلبة)</label><input id="mrai" type="file" accept="image/*"><select id="mrbrand" aria-label="الشركة"><option value="">اختر الشركة</option>${MR_BRANDS.map(b=>`<option value="${b[0]}">${b[1]} — ${b[0]}</option>`).join("")}<option value="_">شركة أخرى…</option></select><input id="mrbrandx" maxlength="30" placeholder="اكتب اسم الشركة" hidden><input id="mrmodel" maxlength="60" placeholder="اسم الجهاز — مثال: Galaxy A12" value="${esc(x.model||"")}"><input id="mrmodelcode" maxlength="40" dir="auto" placeholder="رقم الموديل — مثال: SM-A125F" value="${esc(x.modelCode||"")}"><input id="mrnotes" maxlength="300" placeholder="ملاحظات (اختياري)" value="${esc(x.notes||"")}">${(x.images||[]).map((s,i)=>`<label style="display:inline-block"><img src="${esc(s)}" alt="" style="width:56px;height:70px;object-fit:contain"><br><input type="checkbox" class="mrrm" value="${i}" style="width:auto"> حذف</label>`).join("")}<label>صور ظهر الجهاز (حتى 5)</label><input id="mrfiles" type="file" accept="image/*" multiple><button class="main" data-mrsave>${edit?"حفظ التعديلات":"حفظ الصور في المكتبة"}</button>${edit?'<button class="main alt" data-amodelimgs>إلغاء التعديل</button>':""}<div class="err" id="mrerr" role="status">${esc(msg||"")}</div></div><hr><h3>الأجهزة المحفوظة</h3><input id="mrq" placeholder="ابحث بالاسم أو رقم الموديل"><div id="mrlist"><div class="empty">جاري التحميل…</div></div></div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
+  $("#panel").innerHTML=`<div class="ph">📚 مكتبة صور الأجهزة<button class="x" data-close>×</button></div><div class="pb"><div class="f"><label>🤖 صور الأجهزة المكتوبة عليها التفاصيل${edit?"":" (أي عدد، كل موديل صورة)"}</label><input id="mrai" type="file" accept="image/*" ${edit?"":"multiple"}><select id="mrbrand" aria-label="الشركة"><option value="">اختر الشركة</option>${MR_BRANDS.map(b=>`<option value="${b[0]}">${b[1]} — ${b[0]}</option>`).join("")}<option value="_">شركة أخرى…</option></select><input id="mrbrandx" maxlength="30" placeholder="اكتب اسم الشركة" hidden><input id="mrmodel" maxlength="60" placeholder="اسم الجهاز — مثال: Galaxy A12" value="${esc(x.model||"")}"><input id="mrmodelcode" maxlength="40" dir="auto" placeholder="رقم الموديل — مثال: SM-A125F" value="${esc(x.modelCode||"")}"><input id="mrnotes" maxlength="300" placeholder="ملاحظات (اختياري)" value="${esc(x.notes||"")}">${(x.images||[]).map((s,i)=>`<label style="display:inline-block"><img src="${esc(s)}" alt="" style="width:56px;height:70px;object-fit:contain"><br><input type="checkbox" class="mrrm" value="${i}" style="width:auto"> حذف</label>`).join("")}<label>صور ظهر الجهاز (حتى 5)</label><input id="mrfiles" type="file" accept="image/*" multiple><button class="main" data-mrsave>${edit?"حفظ التعديلات":"حفظ الصور في المكتبة"}</button>${edit?'<button class="main alt" data-amodelimgs>إلغاء التعديل</button>':""}<div class="err" id="mrerr" role="status" style="white-space:pre-line">${esc(msg||"")}</div></div><hr><h3>الأجهزة المحفوظة</h3><input id="mrq" placeholder="ابحث بالاسم أو رقم الموديل"><div id="mrlist"><div class="empty">جاري التحميل…</div></div></div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
   mrSetBrand(x.brand||"");
   $("#mrq").oninput=mrDraw;
   const r=await api("admin/model-images");

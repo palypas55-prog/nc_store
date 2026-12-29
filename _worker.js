@@ -468,13 +468,52 @@ async function libSave(env, b) {
   if (!back || imgsOf(back).length !== images.length || !(await refIdx(env)).some(x => x.k === k)) return { error: "لم يتأكد اكتمال الحفظ. حدّث القائمة وأعد المحاولة." };
   return { ok: true, saved: true, k };
 }
+/* حفظ عدة أجهزة بطلب واحد: الفهرس يُكتب مرة واحدة حتى لا تضيع أجهزة */
+async function libSaveMany(env, items, prev) {
+  const idx = await refIdx(env), results = [];
+  /* قراءة KV قد تتأخر: أعد ضم ما حفظته الدفعات السابقة من نفس الرفع */
+  for (const p of Array.isArray(prev) ? prev : []) {
+    const e = { k: String((p && p.k) || ""), brand: safe(p && p.brand, 30), model: safe(p && p.model, 60), modelCode: safe(p && p.modelCode, 40) };
+    if (/^[a-z0-9+]{2,100}$/.test(e.k) && e.k === refKey(e.brand, e.modelCode) && !idx.some(x => x.k === e.k)) idx.push(e);
+  }
+  let added = 0;
+  for (const b of items) {
+    const brand = safe(b && b.brand, 30), model = safe(b && b.model, 60), modelCode = safe(b && b.modelCode, 40);
+    const data = b && Array.isArray(b.add) ? b.add[0] : "";
+    if (!brand || !model || !modelCode) { results.push({ ok: false, error: "البيانات ناقصة" }); continue; }
+    if (typeof data !== "string" || !data.startsWith("/9j/") || data.length < 100 || data.length > 400000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) { results.push({ ok: false, error: "الصورة غير صالحة" }); continue; }
+    const k = refKey(brand, modelCode);
+    if (k.length < 2 || idx.some(x => x.k === k || refKey(x.brand, x.modelCode || "") === k)) { results.push({ ok: false, error: "محفوظ مسبقاً" }); continue; }
+    try {
+      await env.DB.put("ref:" + k, JSON.stringify({ brand, model, modelCode, notes: "", images: [{ data, mime: "image/jpeg" }] }));
+      idx.push({ k, brand, model, modelCode }); added++; results.push({ ok: true, entry: { k, brand, model, modelCode } });
+    } catch (e) { results.push({ ok: false, error: "فشل التخزين" }); }
+  }
+  if (added) await env.DB.put("refidx", JSON.stringify(idx));
+  return { ok: true, results };
+}
 const refPrimary = r => r && (r.images && r.images[0] || (r.data ? {data:r.data,mime:r.mime} : null));
 async function visualMatchChoices(env, data, mime) {
   const idx = await refIdx(env);
   if (!idx.length) return { ok: true, choices: [], message: "لا توجد صور أجهزة مرجعية محفوظة بعد." };
-  const first = await askJson(env, 'Identify the phone in the query photo and select up to three matching models ONLY from this approved reference list. Never invent a model. If no listed model fits, return an empty candidates array. Reply JSON only: {"candidates":[{"brand":"","model":""}]}. Reference list: ' + idx.slice(0, 200).map(x => x.brand + " " + x.model).join("; "), [imgPart(mime, data)]);
+  /* كل المكتبة: إذا زادت على 200 نحصرها بالشركة أولاً ثم نقسمها دفعات */
+  let pool = idx;
+  if (idx.length > 200) {
+    const brands = [...new Set(idx.map(x => x.brand.toLowerCase()))];
+    try {
+      const g = await askJson(env, 'Which brand is the phone in the photo? Choose from this list, or return an empty string if unsure. Reply JSON only: {"brand":""}. List: ' + brands.join("; "), [imgPart(mime, data)]);
+      const same = idx.filter(x => x.brand.toLowerCase() === String(g.brand || "").toLowerCase());
+      if (same.length) pool = same;
+    } catch (e) { console.error("brand pick failed"); }
+  }
+  const parts = [];
+  for (let n = 0; n < pool.length; n += 200) parts.push(pool.slice(n, n + 200));
+  const found = await Promise.all(parts.map(p => askJson(env, 'Identify the phone in the query photo and select up to three matching models ONLY from this approved reference list. Never invent a model. If no listed model fits, return an empty candidates array. Reply JSON only: {"candidates":[{"brand":"","model":""}]}. Reference list: ' + p.map(x => x.brand + " " + x.model).join("; "), [imgPart(mime, data)]).then(r => Array.isArray(r.candidates) ? r.candidates : [])));
+  /* مرشح واحد من كل دفعة أولاً، حتى لا تغطي دفعة على غيرها */
+  const first = { candidates: [0, 1, 2].flatMap(n => found.map(f => f[n]).filter(Boolean)) };
   const choices = [];
-  for (const x of (Array.isArray(first.candidates) ? first.candidates : []).slice(0, 3)) {
+  for (const x of first.candidates) {
+    if (choices.length === 3) break;
     const brand = safe(x && x.brand, 30), model = safe(x && x.model, 60), k = refKey(brand, model);
     const known = idx.find(y => refKey(y.brand, y.model) === k);
     if (!known || choices.some(y => y.k === k)) continue;
@@ -1106,6 +1145,11 @@ async function handle(request, env, ctx) {
           await env.DB.delete("ref:" + k);
           await env.DB.put("refidx", JSON.stringify(idx.filter(x => x.k !== k)));
           return json({ok:true});
+        }
+        if (b && b.action === "saveMany") {
+          if (!Array.isArray(b.items) || !b.items.length || b.items.length > 10) return json({ error: "من 1 إلى 10 أجهزة" }, 400);
+          try { return json(await libSaveMany(env, b.items, b.prev)); }
+          catch (e) { console.error("library save many", String(e.message || e)); return json({ error: "فشل التخزين. تحقق من ربط DB وأعد المحاولة." }, 500); }
         }
         if (b && b.action === "save") {
           try { const s = await libSave(env, b); return json(s, s.ok ? 200 : 400); }
