@@ -530,7 +530,7 @@ function setSession(d){
   isAdmin=!!d.admin;pendingN=d.pending||0;ordersN=d.orders||0;supN=d.sup||0;$("#adm").style.display=$("#ordbtn").style.display=isAdmin?"":"none";badge();if(isAdmin)startPoll();
   dvMark();grid();count();startPing();if(!isAdmin){pushSync();pushAsk();}
 }
-function logout(){pushOff();$("#pushask")?.remove();clearInterval(pingT);pingT=null;clearInterval(pollT);pollT=null;ringStop();tok="";saveTok();prof=null;PRICES_MAP=null;isAdmin=false;$("#adm").style.display=$("#ordbtn").style.display="none";P.forEach(x=>x.p=null);coupon=null;cart={};save();count();favSet=new Set();cat="all";chips();grid();close();}
+function logout(){gpsStop();pushOff();$("#pushask")?.remove();clearInterval(pingT);pingT=null;clearInterval(pollT);pollT=null;ringStop();tok="";saveTok();prof=null;PRICES_MAP=null;isAdmin=false;$("#adm").style.display=$("#ordbtn").style.display="none";P.forEach(x=>x.p=null);coupon=null;cart={};save();count();favSet=new Set();cat="all";chips();grid();close();}
 
 const PHOTO={si:"screen-iphone.jpg",bi:"battery-iphone.jpg",fl:"flex-iphone.jpg",fs:"earpiece-iphone.jpg",ss:"screen-samsung.jpg",sh:"screen-huawei.jpg",sn:"screen-infinix.jpg"};
 const ART=(()=>{
@@ -600,6 +600,7 @@ function doneOk(no,wa){
 function acctView(){
   $("#panel").innerHTML=`<div class="ph">حسابي<button class="x" data-close>×</button></div><div class="pb"><div class="cod" style="margin-top:0">👤 ${esc(prof.nm)}<br>📞 ${esc(prof.ph)}</div><div id="lybox"></div><button class="main alt" data-notes>🔔 الإشعارات</button><a class="main alt" style="display:block;text-align:center;text-decoration:none" href="privacy.html" target="_blank" rel="noopener">🔒 سياسة الخصوصية</a></div><div class="pf"><button class="main alt" data-logout style="margin:0">تسجيل الخروج</button></div>`;
   lyLoad();
+  api("courier/orders",{}).then(r=>{const n=$("#panel [data-notes]");if(r.ok&&n)n.insertAdjacentHTML("beforebegin",'<button class="main" data-crview>🛵 طلبات التوصيل</button>');});
 }
 async function lyLoad(){
   const r=await api("loyalty"),box=$("#lybox");
@@ -711,7 +712,7 @@ async function admNotify(){
   if(!r.ok||!l.ok){alert(r.error||l.error||"تعذّر التحميل");return;}
   const has=new Set(r.phones),subs=adm.users.filter(u=>u.status==="approved").sort((a,b)=>(b.seen||0)-(a.seen||0));
   const rows=subs.map(u=>`<label class="ucard" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" class="nsub" value="${esc(u.phone)}" style="width:20px;height:20px;flex:none"><span style="flex:1;min-width:0"><b>${esc(u.name)}</b>${u.sname?" · 🏪 "+esc(u.sname):""}<br><small>📞 ${esc(u.phone)}</small><br><small style="color:var(--mute)">${seenTxt(u.seen)}</small><br><small style="color:var(--mute)">${has.has(u.phone)?"🔔 الإشعارات الفورية مفعّلة":"🔕 غير مفعّلة"}</small></span></label>`).join("")||'<div class="empty">لا يوجد مشتركون بعد</div>';
-  $("#panel").innerHTML=`<div class="ph">إرسال إشعار<button class="x" data-close>×</button></div><div class="pb"><input id="nt" maxlength="60" placeholder="العنوان (اختياري)" style="${inStyle}"><textarea id="nb" rows="3" maxlength="300" placeholder="نص الإشعار" style="${inStyle}"></textarea><label class="ucard" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" id="nall" style="width:20px;height:20px"><b>إرسال الإشعار إلى كل المشتركين (${subs.length})</b></label><div class="err" id="nerr"></div><button class="main" data-anotifysend>🔔 إرسال</button><h4 style="margin:12px 0 6px">أو حدد المشتركين</h4>${rows}<h4 style="margin:12px 0 6px">آخر الإشعارات</h4>${noteList(r.notes)}</div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
+  $("#panel").innerHTML=`<div class="ph">إرسال إشعار<button class="x" data-close>×</button></div><div class="pb"><input id="nt" maxlength="60" placeholder="العنوان (اختياري)" style="${inStyle}"><textarea id="nb" rows="3" maxlength="300" placeholder="نص الإشعار" style="${inStyle}"></textarea><label class="ucard" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" id="nall" style="width:20px;height:20px"><b>إرسال الإشعار إلى كل المشتركين (${subs.length})</b></label><div class="err" id="nerr"></div><button class="main" data-anotifysend>🔔 إرسال</button><h4 style="margin:12px 0 6px">أو حدد المشتركين</h4>${rows}<h4 style="margin:12px 0 6px">آخر الإشعارات</h4>${noteList(r.notes.filter(n=>!n.auto))}</div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
   $("#nall").onchange=e=>document.querySelectorAll(".nsub").forEach(c=>{c.checked=e.target.checked;c.disabled=e.target.checked;});
 }
 async function admNotifySend(t){
@@ -727,6 +728,51 @@ async function admNotifySend(t){
   while(r.ok&&r.next!=null){r=await api("admin/notify",{cursor:r.next,id});sent+=r.sent||0;}
   toast(r.ok?"✅ تم الإرسال. وصل إشعار فوري إلى "+sent+" جهاز":"أُرسل لبعض الأجهزة فقط: "+(r.error||"تعذّر الإرسال"));
   admNotify();
+}
+const backHome='<div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>';
+async function admCourier(body){
+  const r=await api("admin/courier",body);
+  if(!r.ok){alert(r.error||"تعذّر التحميل");return;}
+  const opts=sel=>'<option value="">— بدون مندوب —</option>'+r.couriers.map(c=>`<option value="${esc(c.phone)}" ${c.phone===sel?"selected":""}>${esc(c.name)}</option>`).join("");
+  $("#panel").innerHTML=`<div class="ph">المندوبين والتوصيل<button class="x" data-close>×</button></div><div class="pb"><div class="ucard"><b>➕ إضافة مندوب</b><input id="crp" type="tel" inputmode="tel" placeholder="رقم هاتفه المسجّل بالتطبيق" style="${inStyle};margin-top:6px"><button class="main" data-cradd>إضافة</button></div>${r.couriers.map(c=>`<div class="row"><div class="i">🛵 ${esc(c.name)}<small>${esc(c.phone)}</small></div><button class="qbtn" data-crdel="${esc(c.phone)}">🗑️</button></div>`).join("")}<h4 style="margin:12px 0 6px">تعيين الطلبات (${r.orders.length})</h4>${r.orders.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(o.name)}${o.track?' <span class="tag new">بالطريق</span>':""}<br><small>${esc(o.city)}${o.area?" - "+esc(o.area):""} · ${fmt(o.total)}</small><select data-crsel="${esc(o.k)}" style="${inStyle};margin-top:6px">${opts(o.courier)}</select></div>`).join("")||'<div class="empty">لا توجد طلبات مفتوحة</div>'}</div>${backHome}`;
+  document.querySelectorAll("[data-crsel]").forEach(s=>s.onchange=()=>admCourier({assign:s.dataset.crsel,courier:s.value}));
+}
+let gpsW=null,gpsAt=0;
+function gpsStop(){if(gpsW!==null){navigator.geolocation.clearWatch(gpsW);gpsW=null;}clearInterval(gpsT);}
+let gpsT=null,gpsLast=null;
+function gpsSend(){if(gpsLast&&tok&&Date.now()-gpsAt>=60000){gpsAt=Date.now();api("courier/pos",gpsLast);}}
+function gpsStart(){
+  if(gpsW!==null||!navigator.geolocation)return;
+  gpsAt=0;
+  gpsW=navigator.geolocation.watchPosition(p=>{gpsLast={lat:p.coords.latitude,lng:p.coords.longitude};gpsSend();},()=>toast("فعّل خدمة الموقع حتى يشوفك الزبون"),{enableHighAccuracy:true});
+  gpsT=setInterval(gpsSend,60000); // حتى لو المندوب واقف
+  navigator.wakeLock&&navigator.wakeLock.request("screen").catch(()=>{});
+}
+async function crView(body){
+  const r=await api(body.act?"courier/act":"courier/orders",body);
+  if(!r.ok){toast(r.error||"تعذّر التحميل");return;}
+  r.orders.some(o=>o.track)?gpsStart():gpsStop();
+  $("#panel").innerHTML=`<div class="ph">طلبات التوصيل<button class="x" data-close>×</button></div><div class="pb">${r.orders.some(o=>o.track)?'<div class="cod">📍 موقعك يُرسل للزبون. أبقِ التطبيق مفتوحاً والشاشة شغالة.</div>':""}${r.orders.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(o.name)}<br>📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 ${esc(o.city)}${o.area?" - "+esc(o.area):""}${o.lm?" — "+esc(o.lm):""}<br>${locOf(o)}<br>💰 <b>${fmt(o.total)}</b>${o.track?"":`<button class="main" data-crstart="${esc(o.k)}">🛵 بدء التوصيل</button>`}<button class="main alt" data-crdone="${esc(o.k)}">✅ تم التسليم</button></div>`).join("")||'<div class="empty">لا توجد طلبات لك حالياً</div>'}</div>`;
+}
+async function trackView(k){
+  $("#panel").innerHTML=`<div class="ph">تتبع المندوب<button class="x" data-close>×</button></div><div class="pb" style="padding:0;position:relative;min-height:320px"><div id="tmap" style="position:absolute;inset:0"></div></div><div class="pf" id="tinfo">جاري التحميل…</div>`;
+  const box=$("#tmap");
+  try{await loadLeaflet();}catch(e){$("#tinfo").textContent="تعذّر تحميل الخريطة";return;}
+  const m=L.map(box).setView([33.3,44.4],6);let dot=null;
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(m);
+  setTimeout(()=>m.invalidateSize(),250);
+  const tick=async()=>{
+    if(!box.isConnected||!$("#ov").classList.contains("show")){m.remove();return;}
+    if(!document.hidden){
+      const r=await api("trk/view",{k});
+      if(!box.isConnected){m.remove();return;}
+      if(r.ok&&!r.active){$("#tinfo").textContent="انتهى التتبع لهذا الطلب";return;}
+      if(r.ok&&r.pos){const p=[r.pos.lat,r.pos.lng];if(dot)dot.setLatLng(p);else{dot=L.circleMarker(p,{radius:11,color:"#0d6b66",fillColor:"#14b8a6",fillOpacity:.9}).addTo(m);m.setView(p,15);}m.panTo(p);}
+      if(r.ok)$("#tinfo").innerHTML=`🛵 ${esc(r.name)} · <a href="tel:${esc(r.phone)}">اتصال</a><br><small>${r.pos?"آخر تحديث للموقع "+hhmm(r.pos.at):"بانتظار موقع المندوب…"}</small>`;
+    }
+    setTimeout(tick,30000);
+  };
+  tick();
 }
 const canPush=()=>"serviceWorker"in navigator&&"PushManager"in window&&"Notification"in window;
 async function pushSubscribe(){
@@ -822,6 +868,7 @@ function admHome(){
   <button class="main alt" data-acp>🏷️ أكواد الخصم</button>
   <button class="main alt" data-aly>🎁 بطاقة الولاء</button>
   <button class="main alt" data-anotify>🔔 إرسال إشعار للمشتركين</button>
+  <button class="main alt" data-acour>🛵 المندوبين والتوصيل</button>
   <button class="main alt" data-aann>📢 شريط الإعلان</button>
   <button class="main alt" data-ncsrch>🔎 سجل البحث</button>
 <button class="main alt" data-nctries>🔑 محاولات الرمز</button>
@@ -1108,6 +1155,13 @@ document.addEventListener("click",e=>{
   else if(d.cprm!==undefined){coupon=null;cartView();}
   else if(d.aprod!==undefined)admList();
   else if(d.aann!==undefined)admAnn();
+  else if(d.acour!==undefined)admCourier({});
+  else if(d.cradd!==undefined)admCourier({add:$("#crp").value.trim()});
+  else if(d.crdel!==undefined){if(confirm("إزالة المندوب؟"))admCourier({remove:d.crdel});}
+  else if(d.crview!==undefined)crView({});
+  else if(d.crstart!==undefined)crView({k:d.crstart,act:"start"});
+  else if(d.crdone!==undefined){if(confirm("تأكيد تسليم الطلب؟"))crView({k:d.crdone,act:"done"});}
+  else if(d.trk!==undefined)trackView(d.trk);
   else if(d.anotify!==undefined)admNotify();
   else if(d.anotifysend!==undefined)admNotifySend(t);
   else if(d.notes!==undefined)notesView();
@@ -1800,7 +1854,7 @@ function ordList(open){
     const tag=done?'<span class="tag done">تم التسليم</span>':o.st==="cancelled"?'<span class="tag cx">ملغي</span>':'<span class="tag new">قيد التجهيز</span>';
     const rows=o.items.map(i=>{const v=rtd[o.k].r[i.id]||0;return `<div class="row" style="padding:6px 0">${thumb(i.id)}<div class="i">${esc(i.n)} × ${i.q}<small>${fmt((i.p||0)*i.q)}</small></div>${done?`<button class="qbtn ${v===1?"nc-on":""}" data-ncrt="${esc(o.k)}|${i.id}|1" aria-label="أعجبني">👍</button><button class="qbtn ${v===-1?"nc-on":""}" data-ncrt="${esc(o.k)}|${i.id}|-1" aria-label="لم يعجبني">👎</button>`:""}</div>`;}).join("");
     const det=`<div data-odet ${show?"":"hidden"}>${rows}${o.disc?`<small>الخصم: -${fmt(o.disc)}</small><br>`:""}<small>${esc(o.city||"")}${o.lm?" - "+esc(o.lm):""}</small>${done?`<textarea class="nc-ta" data-ncnote="${esc(o.k)}" maxlength="300" placeholder="اكتب ملاحظتك عن الطلب (اختياري)" style="margin-top:8px">${esc(rtd[o.k].note)}</textarea><button class="main" data-ncrs="${esc(o.k)}" style="margin-top:8px">إرسال التقييم</button>`:""}</div>`;
-    return `<div class="ucard" data-nco="${esc(o.k)}"><b>#${esc(o.no)}</b> · <small>${esc(new Date(o.at).toLocaleDateString("ar"))}</small> ${tag}<div style="margin:4px 0">💰 <b>${fmt(o.total)}</b></div><div class="cstrip">${o.items.map(i=>thumb(i.id)).join("")}</div><button class="main alt" data-odt style="margin-top:6px">${show?"إخفاء التفاصيل":"عرض تفاصيل الطلب"}</button>${det}${isNew?`<button class="main" data-oed="${esc(o.k)}" style="margin-top:6px">تعديل الطلب</button>`:""}${isNew?`<button class="main alt" data-ocx="${esc(o.k)}" style="margin-top:6px">إلغاء الطلب</button>`:""}</div>`;
+    return `<div class="ucard" data-nco="${esc(o.k)}"><b>#${esc(o.no)}</b> · <small>${esc(new Date(o.at).toLocaleDateString("ar"))}</small> ${tag}<div style="margin:4px 0">💰 <b>${fmt(o.total)}</b></div><div class="cstrip">${o.items.map(i=>thumb(i.id)).join("")}</div><button class="main alt" data-odt style="margin-top:6px">${show?"إخفاء التفاصيل":"عرض تفاصيل الطلب"}</button>${det}${o.trk?`<button class="main" data-trk="${esc(o.k)}" style="margin-top:6px">🛵 تتبع المندوب</button>`:""}${isNew?`<button class="main" data-oed="${esc(o.k)}" style="margin-top:6px">تعديل الطلب</button>`:""}${isNew?`<button class="main alt" data-ocx="${esc(o.k)}" style="margin-top:6px">إلغاء الطلب</button>`:""}</div>`;
   }).join("")||'<div class="empty">ما عندك طلبات بعد. الطلبات الجديدة تظهر هنا، وتگدر تقيّمها بعد التسليم.</div>'}</div>`;
 }
 let oed=null;

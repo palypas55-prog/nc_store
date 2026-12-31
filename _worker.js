@@ -860,6 +860,74 @@ async function pushBatch(env, origin, from, to) {
   return { sent, next: from + 15 < keys.length ? from + part.length - gone : null };
 }
 
+// ===== المندوب وتتبع التوصيل =====
+const openOrders = async env => (await Promise.all((await listAll(env, "n:")).map(async x => { const k = x.slice(2), r = await env.DB.get(k); return r ? { k, ...JSON.parse(r) } : null; }))).filter(o => o && (o.st || "new") === "new");
+const orderView = o => ({ k: o.k, no: o.no, name: o.name, phone: o.phone, city: o.city || "", area: o.area || "", lm: o.lm || "", loc: o.loc || "", total: o.total, courier: o.courier || "", track: o.track ? 1 : 0 });
+async function notifyUser(env, origin, phone, title, body) {
+  const notes = await getNotes(env);
+  await env.DB.put("notes", JSON.stringify([{ id: Date.now(), title, body, to: [phone], auto: 1 }, ...notes].slice(0, 100)));
+  forget(env, "notes");
+  const v = await vapid(env), key = await crypto.subtle.importKey("jwk", v.jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  for (const k of await listAll(env, "ps:")) {
+    const s = JSON.parse((await env.DB.get(k)) || "null");
+    if (s && s.phone === phone) await soft(pushSend(v, key, s.endpoint, origin));
+  }
+}
+async function courierRoute(env, ctx, url, route, a, b) {
+  if (!a) return json({ error: "انتهت الجلسة" }, 401);
+  if (route === "admin/courier") {
+    if (!a.admin) return json({ error: "غير مصرّح" }, 403);
+    if (b.add) {
+      const p = normPhone(b.add), raw = await env.DB.get("u:" + p);
+      if (!raw) return json({ error: "المندوب لازم يكون مسجّلاً بالتطبيق أولاً" }, 400);
+      await env.DB.put("cr:" + p, JSON.parse(raw).name || p);
+    }
+    if (b.remove) await env.DB.delete("cr:" + normPhone(b.remove));
+    if (b.assign) {
+      const k = String(b.assign), p = b.courier ? normPhone(b.courier) : "";
+      const raw = /^o:\d+-\d+$/.test(k) && await env.DB.get(k);
+      if (!raw || (p && !(await env.DB.get("cr:" + p)))) return json({ error: "طلب أو مندوب غير صحيح" }, 400);
+      const o = JSON.parse(raw); o.courier = p; delete o.track;
+      await env.DB.put(k, JSON.stringify(o));
+    }
+    const couriers = await Promise.all((await listAll(env, "cr:")).map(async k => ({ phone: k.slice(3), name: await env.DB.get(k) })));
+    return json({ couriers, orders: (await openOrders(env)).map(orderView) });
+  }
+  if (route === "trk/view") { // الزبون: طلبه هو فقط، وأثناء التوصيل فقط
+    const k = String(b.k || "");
+    if (!/^o:\d+-\d+$/.test(k) || !(await env.DB.get("uo:" + a.phone + ":" + k))) return json({ error: "الطلب غير موجود" }, 404);
+    const o = JSON.parse((await env.DB.get(k)) || "null");
+    if (!o || !o.track || !o.courier || (o.st || "new") !== "new" || !(await env.DB.get("cr:" + o.courier))) return json({ active: false });
+    return json({ active: true, name: await env.DB.get("cr:" + o.courier), phone: o.courier, pos: JSON.parse((await env.DB.get("pos:" + o.courier)) || "null") });
+  }
+  if (!(await env.DB.get("cr:" + a.phone))) return json({ error: "غير مصرّح" }, 403);
+  if (route === "courier/pos") {
+    const lat = Number(b.lat), lng = Number(b.lng);
+    if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) return json({ error: "موقع غير صحيح" }, 400);
+    const old = JSON.parse((await env.DB.get("pos:" + a.phone)) || "null");
+    if (!old || Date.now() - old.at >= 55000) await env.DB.put("pos:" + a.phone, JSON.stringify({ lat, lng, at: Date.now() }), { expirationTtl: 600 });
+    return json({ ok: true });
+  }
+  if (route === "courier/act") {
+    const k = String(b.k || ""), raw = /^o:\d+-\d+$/.test(k) && await env.DB.get(k), o = raw && JSON.parse(raw);
+    if (!o || o.courier !== a.phone || (o.st || "new") !== "new") return json({ error: "الطلب غير متاح" }, 404);
+    if (b.act === "start" && !o.track) {
+      o.track = 1;
+      await env.DB.put(k, JSON.stringify(o));
+      bg(ctx, notifyUser(env, url.origin, o.phone, "🛵 طلبك بالطريق", "المندوب بدأ توصيل الطلب #" + o.no + "، تابعه من «طلباتي»"));
+    } else if (b.act === "done") {
+      o.st = "done"; delete o.track;
+      await lyApply(env, o);
+      await env.DB.put(k, JSON.stringify(o));
+      await env.DB.delete("n:" + k);
+      await bump(env);
+    }
+  }
+  const mine = (await openOrders(env)).filter(o => o.courier === a.phone);
+  if (!mine.some(o => o.track)) await soft(env.DB.delete("pos:" + a.phone));
+  return json({ orders: mine.map(orderView) });
+}
+
 async function handle(request, env, ctx) {
     const url = new URL(request.url);
     if (url.protocol === "http:") return Response.redirect("https://" + url.host + url.pathname + url.search, 301);
@@ -923,7 +991,7 @@ async function handle(request, env, ctx) {
           if (!a) return json({ error: "انتهت الجلسة" }, 401);
           const pre = "uo:" + a.phone + ":";
           const ks = (await listAll(env, pre)).slice(-20).reverse();
-          const orders = (await Promise.all(ks.map(async k => { const key = k.slice(pre.length); const r = await env.DB.get(key); if (!r) return null; const o = JSON.parse(r); return { k: key, no: o.no, at: o.at, st: o.st || "new", total: o.total, items: (o.items || []).map(i => ({ id: i.id, n: i.n, q: i.q, p: i.p })), disc: o.disc || 0, city: o.city || "", lm: o.lm || "", rt: o.rt || {}, note: o.note || "" }; }))).filter(Boolean);
+          const orders = (await Promise.all(ks.map(async k => { const key = k.slice(pre.length); const r = await env.DB.get(key); if (!r) return null; const o = JSON.parse(r); return { k: key, trk: o.track && (o.st || "new") === "new" ? 1 : 0, no: o.no, at: o.at, st: o.st || "new", total: o.total, items: (o.items || []).map(i => ({ id: i.id, n: i.n, q: i.q, p: i.p })), disc: o.disc || 0, city: o.city || "", lm: o.lm || "", rt: o.rt || {}, note: o.note || "" }; }))).filter(Boolean);
           return json({ orders });
         }
         if (route.startsWith("support/file/")) {
@@ -1246,6 +1314,8 @@ async function handle(request, env, ctx) {
         }
         return json({ ok: true, id: note.id, ...(await pushBatch(env, url.origin, Math.max(0, parseInt(b.cursor, 10) || 0), note.to)) });
       }
+
+      if (route === "admin/courier" || route === "trk/view" || route.startsWith("courier/")) return courierRoute(env, ctx, url, route, a, b || {});
 
       if (route === "auth/logout") {
         const tk = (request.headers.get("Authorization") || "").slice(7);
