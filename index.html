@@ -704,23 +704,28 @@ function admAnn(){
   $("#panel").innerHTML=`<div class="ph">شريط الإعلان<button class="x" data-close>×</button></div><div class="pb"><p style="font-size:13px;color:var(--mute);margin-bottom:8px">يظهر هذا النص أعلى المتجر لكل الزبائن. اتركه فارغاً لإخفاء الشريط.</p><textarea id="at" rows="3" maxlength="200" placeholder="مثال: 🎉 عروض الأسبوع على شاشات سامسونج!" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;background:var(--bg);color:var(--ink)">${esc(ANN)}</textarea><div class="err" id="aer"></div></div><div class="pf"><button class="main" data-aannsave>حفظ</button><button class="skip" data-ahome>رجوع</button></div>`;
 }
 async function admAnnSave(t){t.disabled=true;const r=await api("admin/ann",{t:$("#at").value.trim()});t.disabled=false;if(!r.ok){$("#aer").textContent=r.error||"فشل الحفظ";return;}ANN=r.ann;showAnn();t.textContent="✅ تم الحفظ";setTimeout(()=>{t.textContent="حفظ";},1200);}
-const noteList=l=>l.map(n=>`<div class="ucard"><b>${esc(n.title)}</b><br>${esc(n.body)}<br><small style="color:var(--mute)">${oDate(n.id)}</small></div>`).join("")||'<div class="empty">لا توجد إشعارات</div>';
+const noteList=l=>l.map(n=>`<div class="ucard"><b>${esc(n.title)}</b>${n.to?` <span class="tag new">إلى ${n.to.length} مشترك</span>`:""}<br>${esc(n.body)}<br><small style="color:var(--mute)">${oDate(n.id)}</small></div>`).join("")||'<div class="empty">لا توجد إشعارات</div>';
 const inStyle="width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;background:var(--bg);color:var(--ink);margin-bottom:8px";
 async function admNotify(){
-  const r=await api("admin/notify");
-  if(!r.ok){alert(r.error||"تعذّر التحميل");return;}
-  $("#panel").innerHTML=`<div class="ph">إرسال إشعار<button class="x" data-close>×</button></div><div class="pb"><p style="font-size:13px;color:var(--mute);margin-bottom:8px">يصل لكل المشتركين داخل التطبيق. الأجهزة المفعّلة للإشعارات الفورية: ${r.devices}</p><input id="nt" maxlength="60" placeholder="العنوان (اختياري)" style="${inStyle}"><textarea id="nb" rows="3" maxlength="300" placeholder="نص الإشعار" style="${inStyle}"></textarea><div class="err" id="nerr"></div><button class="main" data-anotifysend>🔔 إرسال للجميع</button><h4 style="margin:12px 0 6px">آخر الإشعارات</h4>${noteList(r.notes)}</div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
+  const [r,l]=await Promise.all([api("admin/notify"),admLoad()]);
+  if(!r.ok||!l.ok){alert(r.error||l.error||"تعذّر التحميل");return;}
+  const has=new Set(r.phones),subs=adm.users.filter(u=>u.status==="approved").sort((a,b)=>(b.seen||0)-(a.seen||0));
+  const rows=subs.map(u=>`<label class="ucard" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" class="nsub" value="${esc(u.phone)}" style="width:20px;height:20px;flex:none"><span style="flex:1;min-width:0"><b>${esc(u.name)}</b>${u.sname?" · 🏪 "+esc(u.sname):""}<br><small>📞 ${esc(u.phone)}</small><br><small style="color:var(--mute)">${seenTxt(u.seen)}</small><br><small style="color:var(--mute)">${has.has(u.phone)?"🔔 الإشعارات الفورية مفعّلة":"🔕 غير مفعّلة"}</small></span></label>`).join("")||'<div class="empty">لا يوجد مشتركون بعد</div>';
+  $("#panel").innerHTML=`<div class="ph">إرسال إشعار<button class="x" data-close>×</button></div><div class="pb"><input id="nt" maxlength="60" placeholder="العنوان (اختياري)" style="${inStyle}"><textarea id="nb" rows="3" maxlength="300" placeholder="نص الإشعار" style="${inStyle}"></textarea><label class="ucard" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" id="nall" style="width:20px;height:20px"><b>إرسال الإشعار إلى كل المشتركين (${subs.length})</b></label><div class="err" id="nerr"></div><button class="main" data-anotifysend>🔔 إرسال</button><h4 style="margin:12px 0 6px">أو حدد المشتركين</h4>${rows}<h4 style="margin:12px 0 6px">آخر الإشعارات</h4>${noteList(r.notes)}</div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
+  $("#nall").onchange=e=>document.querySelectorAll(".nsub").forEach(c=>{c.checked=e.target.checked;c.disabled=e.target.checked;});
 }
 async function admNotifySend(t){
-  const title=$("#nt").value.trim(),body=$("#nb").value.trim();
+  const title=$("#nt").value.trim(),body=$("#nb").value.trim(),all=$("#nall").checked;
+  const to=all?[]:[...document.querySelectorAll(".nsub:checked")].map(c=>c.value);
   if(!body){$("#nerr").textContent="اكتب نص الإشعار";return;}
-  if(!confirm("إرسال الإشعار لجميع المشتركين؟"))return;
+  if(!all&&!to.length){$("#nerr").textContent="حدد مشتركين أو اختر الإرسال إلى الكل";return;}
+  if(!confirm(all?"إرسال الإشعار لكل المشتركين؟":"إرسال الإشعار إلى "+to.length+" مشترك؟"))return;
   t.disabled=true;t.textContent="جاري الإرسال…";
-  let r=await api("admin/notify",{title,body}),sent=r.sent||0,fail="";
-  while(r.ok&&r.next!=null){r=await api("admin/notify",{cursor:r.next});sent+=r.sent||0;}
-  if(!r.ok){fail=r.error||"تعذّر الإرسال";}
-  if(fail&&!sent){t.disabled=false;t.textContent="🔔 إرسال للجميع";$("#nerr").textContent=fail;return;}
-  toast(fail?"أُرسل لبعض الأجهزة فقط: "+fail:"✅ تم الإرسال. وصل إشعار فوري إلى "+sent+" جهاز");
+  let r=await api("admin/notify",{title,body,all,to}),sent=r.sent||0;
+  if(!r.ok){t.disabled=false;t.textContent="🔔 إرسال";$("#nerr").textContent=r.error||"تعذّر الإرسال";return;}
+  const id=r.id;
+  while(r.ok&&r.next!=null){r=await api("admin/notify",{cursor:r.next,id});sent+=r.sent||0;}
+  toast(r.ok?"✅ تم الإرسال. وصل إشعار فوري إلى "+sent+" جهاز":"أُرسل لبعض الأجهزة فقط: "+(r.error||"تعذّر الإرسال"));
   admNotify();
 }
 const canPush=()=>"serviceWorker"in navigator&&"PushManager"in window&&"Notification"in window;

@@ -823,6 +823,7 @@ export default {
 
 // ===== إشعارات المشتركين (Web Push بدون حمولة: الجهاز يجلب النص من الخادم) =====
 const getNotes = async env => JSON.parse((await env.DB.get("notes")) || "[]");
+const noteFor = (l, phone) => l.filter(n => !n.to || n.to.includes(phone));
 const PUSH_HOSTS = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const pushOk = e => { try { const u = new URL(e); return e.length < 1000 && u.protocol === "https:" && PUSH_HOSTS.test(u.hostname); } catch (x) { return false; } };
@@ -840,14 +841,14 @@ async function pushSend(v, key, endpoint, origin) {
   const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, enc.encode(head));
   return fetch(endpoint, { method: "POST", headers: { TTL: "86400", Urgency: "high", Authorization: `vapid t=${head}.${b64u(sig)}, k=${v.pub}` } });
 }
-async function pushBatch(env, origin, from) {
+async function pushBatch(env, origin, from, to) {
   const keys = await listAll(env, "ps:"), v = await vapid(env);
   const key = await crypto.subtle.importKey("jwk", v.jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   let sent = 0, gone = 0;
   const part = keys.slice(from, from + 15);
   await Promise.all(part.map(async k => {
     try {
-      const s = JSON.parse((await env.DB.get(k)) || "null"); if (!s) return;
+      const s = JSON.parse((await env.DB.get(k)) || "null"); if (!s || (to && !to.includes(s.phone))) return;
       const raw = await env.DB.get("u:" + s.phone), u = raw && JSON.parse(raw);
       if (!u || (u.status && u.status !== "approved")) { await env.DB.delete(k); gone++; return; }
       const r = await pushSend(v, key, s.endpoint, origin);
@@ -891,9 +892,12 @@ async function handle(request, env, ctx) {
         if (route.startsWith("admin/") && !route.startsWith("admin/shop/") && !(a && a.admin)) return json({ error: "غير مصرّح" }, 403);
         if (route === "notes") {
           if (!a) return json({ error: "انتهت الجلسة" }, 401);
-          return json({ notes: await getNotes(env), key: (await vapid(env)).pub });
+          return json({ notes: noteFor(await getNotes(env), a.phone).map(({ to, ...n }) => n), key: (await vapid(env)).pub });
         }
-        if (route === "admin/notify") return json({ notes: await getNotes(env), devices: (await listAll(env, "ps:")).length });
+        if (route === "admin/notify") {
+          const subs = await Promise.all((await listAll(env, "ps:")).map(k => env.DB.get(k)));
+          return json({ notes: await getNotes(env), devices: subs.length, phones: [...new Set(subs.filter(Boolean).map(r => JSON.parse(r).phone))] });
+        }
         if (route === "admin/model-images/status") return json(modelPhotoStatus(env));
         if (route === "admin/health") return json({ ok: true, db: !!env.DB, messenger: !!env.CALLMEBOT_FACEBOOK_APIKEY, telegram: !!((env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) || env.CALLMEBOT_USER), telegramBot: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID), callmebotTelegram: !!env.CALLMEBOT_USER, whatsapp: !!env.CALLMEBOT_APIKEY, adminPin: !!env.ADMIN_PIN, demo: !!env.DEMO_PHONE });
         if (route === "admin/security") {
@@ -1219,19 +1223,28 @@ async function handle(request, env, ctx) {
       }
       if (route === "push/latest") { // يطلبها sw.js: عنوان الاشتراك سرّي ولا يعرفه غير الجهاز
         const e = String(b.endpoint || "");
-        if (!pushOk(e) || !(await env.DB.get(await pushKey(e)))) return json({ error: "غير مصرّح" }, 403);
-        return json({ note: (await getNotes(env))[0] || null });
+        const s = pushOk(e) && JSON.parse((await env.DB.get(await pushKey(e))) || "null");
+        if (!s) return json({ error: "غير مصرّح" }, 403);
+        const n = noteFor(await getNotes(env), s.phone)[0];
+        return json({ note: n ? { id: n.id, title: n.title, body: n.body } : null });
       }
       if (route === "admin/notify") {
         if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
+        let note;
         if (b.cursor === undefined) {
           const title = safe(b.title, 60), body = safe(b.body, 300);
           if (!body) return json({ error: "اكتب نص الإشعار" }, 400);
+          const to = b.all === true ? null : [...new Set((Array.isArray(b.to) ? b.to : []).map(String).filter(p => /^\d{8,15}$/.test(p)))].slice(0, 1000);
+          if (to && !to.length) return json({ error: "حدد مشتركاً واحداً على الأقل" }, 400);
           const notes = await getNotes(env);
-          await env.DB.put("notes", JSON.stringify([{ id: Date.now(), title: title || "NC Store", body }, ...notes].slice(0, 30)));
-          forget(env, "noteid");
+          note = { id: Date.now(), title: title || "NC Store", body, ...(to ? { to } : {}) };
+          await env.DB.put("notes", JSON.stringify([note, ...notes].slice(0, 30)));
+          forget(env, "notes");
+        } else {
+          note = (await getNotes(env)).find(n => n.id === b.id);
+          if (!note) return json({ error: "الإشعار غير موجود" }, 404);
         }
-        return json({ ok: true, ...(await pushBatch(env, url.origin, Math.max(0, parseInt(b.cursor, 10) || 0))) });
+        return json({ ok: true, id: note.id, ...(await pushBatch(env, url.origin, Math.max(0, parseInt(b.cursor, 10) || 0), note.to)) });
       }
 
       if (route === "auth/logout") {
@@ -1535,8 +1548,8 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
           if (now - prev > 600000) await soft(env.DB.put(k, String(now), { expirationTtl: 60 * 60 * 24 * 400 }));
           sup = (await env.DB.get("su:" + a.phone)) ? 1 : 0;
         }
-        const note = a.admin ? null : await cached(env, "noteid", async () => (await getNotes(env))[0] || null);
-        return json({ ok: true, sup, note });
+        const note = a.admin ? null : await noteFor(await cached(env, "notes", () => getNotes(env)), a.phone)[0] || null;
+        return json({ ok: true, sup, note: note && { id: note.id, title: note.title, body: note.body } });
       }
       if (route === "favs") {
         if (!a) return json({ error: "انتهت الجلسة" }, 401);
