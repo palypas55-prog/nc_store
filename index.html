@@ -734,7 +734,7 @@ async function admCourier(body){
   const r=await api("admin/courier",body);
   if(!r.ok){alert(r.error||"تعذّر التحميل");return;}
   const opts=sel=>'<option value="">— بدون مندوب —</option>'+r.couriers.map(c=>`<option value="${esc(c.phone)}" ${c.phone===sel?"selected":""}>${esc(c.name)}</option>`).join("");
-  $("#panel").innerHTML=`<div class="ph">المندوبين والتوصيل<button class="x" data-close>×</button></div><div class="pb"><div class="ucard"><b>➕ إضافة مندوب</b><input id="crp" type="tel" inputmode="tel" placeholder="رقم هاتفه المسجّل بالتطبيق" style="${inStyle};margin-top:6px"><button class="main" data-cradd>إضافة</button></div>${r.couriers.map(c=>`<div class="row"><div class="i">🛵 ${esc(c.name)}<small>${esc(c.phone)}</small></div><button class="qbtn" data-crdel="${esc(c.phone)}">🗑️</button></div>`).join("")}<h4 style="margin:12px 0 6px">تعيين الطلبات (${r.orders.length})</h4>${r.orders.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(o.name)}${o.track?' <span class="tag new">بالطريق</span>':""}<br><small>${esc(o.city)}${o.area?" - "+esc(o.area):""} · ${fmt(o.total)}</small><select data-crsel="${esc(o.k)}" style="${inStyle};margin-top:6px">${opts(o.courier)}</select></div>`).join("")||'<div class="empty">لا توجد طلبات مفتوحة</div>'}</div>${backHome}`;
+  $("#panel").innerHTML=`<div class="ph">المندوبين والتوصيل<button class="x" data-close>×</button></div><div class="pb"><div class="ucard"><b>🏪 موقع المتجر</b> ${r.store?"✅ محدد":"(غير محدد)"}<input id="stl" placeholder="الصق رابط خرائط جوجل" style="${inStyle};margin-top:6px"><button class="main" data-stsave>حفظ الرابط</button><button class="main alt" data-sthere>📍 أنا بالمتجر، استعمل موقعي الحالي</button></div><div class="ucard"><b>➕ إضافة مندوب</b><input id="crp" type="tel" inputmode="tel" placeholder="رقم هاتفه المسجّل بالتطبيق" style="${inStyle};margin-top:6px"><button class="main" data-cradd>إضافة</button></div>${r.couriers.map(c=>`<div class="row"><div class="i">🛵 ${esc(c.name)}<small>${esc(c.phone)}</small></div><button class="qbtn" data-crdel="${esc(c.phone)}">🗑️</button></div>`).join("")}<h4 style="margin:12px 0 6px">تعيين الطلبات (${r.orders.length})</h4>${r.orders.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(o.name)}${o.track?' <span class="tag new">بالطريق</span>':""}<br><small>${esc(o.city)}${o.area?" - "+esc(o.area):""} · ${fmt(o.total)}</small><select data-crsel="${esc(o.k)}" style="${inStyle};margin-top:6px">${opts(o.courier)}</select></div>`).join("")||'<div class="empty">لا توجد طلبات مفتوحة</div>'}</div>${backHome}`;
   document.querySelectorAll("[data-crsel]").forEach(s=>s.onchange=()=>admCourier({assign:s.dataset.crsel,courier:s.value}));
 }
 let gpsW=null,gpsAt=0;
@@ -748,17 +748,33 @@ function gpsStart(){
   gpsT=setInterval(gpsSend,60000); // حتى لو المندوب واقف
   navigator.wakeLock&&navigator.wakeLock.request("screen").catch(()=>{});
 }
+const pin=(m,ll,html,label,size,anchor)=>L.marker(ll,{icon:L.divIcon({className:"",html,iconSize:size,iconAnchor:anchor})}).addTo(m).bindTooltip(label,{permanent:true,direction:"top",offset:[0,-anchor[1]]});
+const storeAt=(m,ll)=>pin(m,ll,'<div style="width:38px;height:38px;border-radius:50%;background:#fff;border:3px solid #102842;display:grid;place-items:center;font-size:20px;box-sizing:border-box">🏪</div>',"المتجر",[38,38],[19,19]);
+const custAt=(m,ll,label)=>pin(m,ll,'<svg width="34" height="42" viewBox="0 0 34 42"><path d="M11 2h12v20h9L17 40 2 22h9z" fill="#16a34a" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>',label,[34,42],[17,40]);
+const dotAt=(m,ll,color,label)=>L.circleMarker(ll,{radius:11,color,fillColor:color,fillOpacity:.85}).addTo(m).bindTooltip(label,{permanent:true,direction:"top"});
+async function crMap(list,store){
+  const box=$("#cmap");if(!box)return;
+  try{await loadLeaflet();}catch(e){box.textContent="تعذّر تحميل الخريطة";return;}
+  if(!box.isConnected)return;
+  const m=L.map(box).setView(list[0].ll,14);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(m);
+  list.forEach(o=>custAt(m,o.ll,esc("#"+o.no+" "+o.name)));
+  if(store)storeAt(m,store);
+  const all=list.map(o=>o.ll).concat(store?[store]:[]);
+  setTimeout(()=>{m.invalidateSize();if(all.length>1)m.fitBounds(all,{padding:[30,30],maxZoom:15});},250);
+}
 async function crView(body){
   const r=await api(body.act?"courier/act":"courier/orders",body);
   if(!r.ok){toast(r.error||"تعذّر التحميل");return;}
   r.orders.some(o=>o.track)?gpsStart():gpsStop();
-  $("#panel").innerHTML=`<div class="ph">طلبات التوصيل<button class="x" data-close>×</button></div><div class="pb">${r.orders.some(o=>o.track)?'<div class="cod">📍 موقعك يُرسل للزبون. أبقِ التطبيق مفتوحاً والشاشة شغالة.</div>':""}${r.orders.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(o.name)}<br>📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 ${esc(o.city)}${o.area?" - "+esc(o.area):""}${o.lm?" — "+esc(o.lm):""}<br>${locOf(o)}<br>💰 <b>${fmt(o.total)}</b>${o.track?"":`<button class="main" data-crstart="${esc(o.k)}">🛵 بدء التوصيل</button>`}<button class="main alt" data-crdone="${esc(o.k)}">✅ تم التسليم</button></div>`).join("")||'<div class="empty">لا توجد طلبات لك حالياً</div>'}</div>`;
+  $("#panel").innerHTML=`<div class="ph">طلبات التوصيل<button class="x" data-close>×</button></div><div class="pb">${r.orders.some(o=>o.track)?'<div class="cod">📍 موقعك يُرسل للزبون. أبقِ التطبيق مفتوحاً والشاشة شغالة.</div>':""}${r.orders.some(o=>o.ll)?'<div id="cmap" dir="ltr" style="height:260px;border-radius:12px;margin-bottom:10px;position:relative;z-index:0"></div>':""}${r.orders.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(o.name)}<br>📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 ${esc(o.city)}${o.area?" - "+esc(o.area):""}${o.lm?" — "+esc(o.lm):""}<br>${locOf(o)}<br>💰 <b>${fmt(o.total)}</b>${o.track?"":`<button class="main" data-crstart="${esc(o.k)}">🛵 بدء التوصيل</button>`}<button class="main alt" data-crdone="${esc(o.k)}">✅ تم التسليم</button></div>`).join("")||'<div class="empty">لا توجد طلبات لك حالياً</div>'}</div>`;
+  const pts=r.orders.filter(o=>o.ll);if(pts.length)crMap(pts,r.store);
 }
 async function trackView(k){
-  $("#panel").innerHTML=`<div class="ph">تتبع المندوب<button class="x" data-close>×</button></div><div class="pb" style="padding:0;position:relative;min-height:320px"><div id="tmap" style="position:absolute;inset:0"></div></div><div class="pf" id="tinfo">جاري التحميل…</div>`;
+  $("#panel").innerHTML=`<div class="ph">تتبع المندوب<button class="x" data-close>×</button></div><div class="pb" style="padding:0;position:relative;min-height:320px"><div id="tmap" dir="ltr" style="position:absolute;inset:0"></div></div><div class="pf" id="tinfo">جاري التحميل…</div>`;
   const box=$("#tmap");
   try{await loadLeaflet();}catch(e){$("#tinfo").textContent="تعذّر تحميل الخريطة";return;}
-  const m=L.map(box).setView([33.3,44.4],6);let dot=null;
+  const m=L.map(box).setView([33.3,44.4],6);let dot=null,home=null,shop=null;
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(m);
   setTimeout(()=>m.invalidateSize(),250);
   const tick=async()=>{
@@ -767,7 +783,9 @@ async function trackView(k){
       const r=await api("trk/view",{k});
       if(!box.isConnected){m.remove();return;}
       if(r.ok&&!r.active){$("#tinfo").textContent="انتهى التتبع لهذا الطلب";return;}
-      if(r.ok&&r.pos){const p=[r.pos.lat,r.pos.lng];if(dot)dot.setLatLng(p);else{dot=L.circleMarker(p,{radius:11,color:"#0d6b66",fillColor:"#14b8a6",fillOpacity:.9}).addTo(m);m.setView(p,15);}m.panTo(p);}
+      if(r.ok&&r.store&&!shop)shop=storeAt(m,r.store);
+      if(r.ok&&r.dest&&!home){home=custAt(m,r.dest,"موقعك");if(!dot)m.setView(r.dest,14);}
+      if(r.ok&&r.pos){const p=[r.pos.lat,r.pos.lng];if(dot)dot.setLatLng(p);else{dot=dotAt(m,p,"#0d6b66","🛵 المندوب");if(r.dest)m.fitBounds([p,r.dest],{padding:[50,50],maxZoom:15});else m.setView(p,15);}}
       if(r.ok)$("#tinfo").innerHTML=`🛵 ${esc(r.name)} · <a href="tel:${esc(r.phone)}">اتصال</a><br><small>${r.pos?"آخر تحديث للموقع "+hhmm(r.pos.at):"بانتظار موقع المندوب…"}</small>`;
     }
     setTimeout(tick,30000);
@@ -1156,6 +1174,8 @@ document.addEventListener("click",e=>{
   else if(d.aprod!==undefined)admList();
   else if(d.aann!==undefined)admAnn();
   else if(d.acour!==undefined)admCourier({});
+  else if(d.stsave!==undefined)admCourier({store:$("#stl").value.trim()});
+  else if(d.sthere!==undefined)navigator.geolocation.getCurrentPosition(p=>admCourier({store:`https://maps.google.com/?q=${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`}),()=>alert("فعّل خدمة الموقع وأعد المحاولة"),{enableHighAccuracy:true});
   else if(d.cradd!==undefined)admCourier({add:$("#crp").value.trim()});
   else if(d.crdel!==undefined){if(confirm("إزالة المندوب؟"))admCourier({remove:d.crdel});}
   else if(d.crview!==undefined)crView({});

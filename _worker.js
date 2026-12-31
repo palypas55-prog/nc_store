@@ -861,6 +861,7 @@ async function pushBatch(env, origin, from, to) {
 }
 
 // ===== المندوب وتتبع التوصيل =====
+const storeLL = async env => JSON.parse((await env.DB.get("storell")) || "null");
 const openOrders = async env => (await Promise.all((await listAll(env, "n:")).map(async x => { const k = x.slice(2), r = await env.DB.get(k); return r ? { k, ...JSON.parse(r) } : null; }))).filter(o => o && (o.st || "new") === "new");
 const orderView = o => ({ k: o.k, no: o.no, name: o.name, phone: o.phone, city: o.city || "", area: o.area || "", lm: o.lm || "", loc: o.loc || "", total: o.total, courier: o.courier || "", track: o.track ? 1 : 0 });
 async function notifyUser(env, origin, phone, title, body) {
@@ -887,18 +888,25 @@ async function courierRoute(env, ctx, url, route, a, b) {
       const k = String(b.assign), p = b.courier ? normPhone(b.courier) : "";
       const raw = /^o:\d+-\d+$/.test(k) && await env.DB.get(k);
       if (!raw || (p && !(await env.DB.get("cr:" + p)))) return json({ error: "طلب أو مندوب غير صحيح" }, 400);
-      const o = JSON.parse(raw); o.courier = p; delete o.track;
+      const o = JSON.parse(raw), fresh = p && p !== o.courier;
+      if (p !== (o.courier || "")) { o.courier = p; delete o.track; }
       await env.DB.put(k, JSON.stringify(o));
+      if (fresh) bg(ctx, notifyUser(env, url.origin, p, "🛵 إجاك طلب", "طلب #" + o.no + " — " + o.name + (o.city ? "، " + o.city : "") + ". افتحه من الحساب ← طلبات التوصيل"));
+    }
+    if (b.store) {
+      const ll = await resolveLL(String(b.store).slice(0, 500));
+      if (!ll) return json({ error: "الرابط ما بيه إحداثيات، استعمل زر موقعي الحالي" }, 400);
+      await env.DB.put("storell", JSON.stringify(ll));
     }
     const couriers = await Promise.all((await listAll(env, "cr:")).map(async k => ({ phone: k.slice(3), name: await env.DB.get(k) })));
-    return json({ couriers, orders: (await openOrders(env)).map(orderView) });
+    return json({ couriers, store: await storeLL(env), orders: (await openOrders(env)).map(orderView) });
   }
   if (route === "trk/view") { // الزبون: طلبه هو فقط، وأثناء التوصيل فقط
     const k = String(b.k || "");
     if (!/^o:\d+-\d+$/.test(k) || !(await env.DB.get("uo:" + a.phone + ":" + k))) return json({ error: "الطلب غير موجود" }, 404);
     const o = JSON.parse((await env.DB.get(k)) || "null");
     if (!o || !o.track || !o.courier || (o.st || "new") !== "new" || !(await env.DB.get("cr:" + o.courier))) return json({ active: false });
-    return json({ active: true, name: await env.DB.get("cr:" + o.courier), phone: o.courier, pos: JSON.parse((await env.DB.get("pos:" + o.courier)) || "null") });
+    return json({ active: true, store: await storeLL(env), dest: o.loc ? await resolveLL(o.loc) : null, name: await env.DB.get("cr:" + o.courier), phone: o.courier, pos: JSON.parse((await env.DB.get("pos:" + o.courier)) || "null") });
   }
   if (!(await env.DB.get("cr:" + a.phone))) return json({ error: "غير مصرّح" }, 403);
   if (route === "courier/pos") {
@@ -925,7 +933,7 @@ async function courierRoute(env, ctx, url, route, a, b) {
   }
   const mine = (await openOrders(env)).filter(o => o.courier === a.phone);
   if (!mine.some(o => o.track)) await soft(env.DB.delete("pos:" + a.phone));
-  return json({ orders: mine.map(orderView) });
+  return json({ store: await storeLL(env), orders: await Promise.all(mine.map(async o => ({ ...orderView(o), ll: o.loc ? await resolveLL(o.loc) : null }))) });
 }
 
 async function handle(request, env, ctx) {
