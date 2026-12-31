@@ -528,9 +528,9 @@ function setSession(d){
   if(d.favs)favSet=new Set(d.favs);
   if(d.prices){PRICES_MAP=d.prices;P.forEach(x=>x.p=PRICES_MAP[x.id]??null);}
   isAdmin=!!d.admin;pendingN=d.pending||0;ordersN=d.orders||0;supN=d.sup||0;$("#adm").style.display=$("#ordbtn").style.display=isAdmin?"":"none";badge();if(isAdmin)startPoll();
-  dvMark();grid();count();startPing();
+  dvMark();grid();count();startPing();if(!isAdmin){pushSync();pushAsk();}
 }
-function logout(){if(tok)api("auth/logout",{});clearInterval(pingT);pingT=null;clearInterval(pollT);pollT=null;ringStop();tok="";saveTok();prof=null;PRICES_MAP=null;isAdmin=false;$("#adm").style.display=$("#ordbtn").style.display="none";P.forEach(x=>x.p=null);coupon=null;cart={};save();count();favSet=new Set();cat="all";chips();grid();close();}
+function logout(){pushOff();$("#pushask")?.remove();clearInterval(pingT);pingT=null;clearInterval(pollT);pollT=null;ringStop();tok="";saveTok();prof=null;PRICES_MAP=null;isAdmin=false;$("#adm").style.display=$("#ordbtn").style.display="none";P.forEach(x=>x.p=null);coupon=null;cart={};save();count();favSet=new Set();cat="all";chips();grid();close();}
 
 const PHOTO={si:"screen-iphone.jpg",bi:"battery-iphone.jpg",fl:"flex-iphone.jpg",fs:"earpiece-iphone.jpg",ss:"screen-samsung.jpg",sh:"screen-huawei.jpg",sn:"screen-infinix.jpg"};
 const ART=(()=>{
@@ -598,7 +598,7 @@ function doneOk(no,wa){
   $("#panel").innerHTML=`<div class="ph">تم استلام طلبك<button class="x" data-close>×</button></div><div class="done"><div class="big">✅</div><h3>رقم طلبك #${esc(no)}</h3><p>تم الطلب بنجاح، لا تحتاج لإرسال أي رسالة. سنتصل بك قريباً لتأكيد التوصيل. شكراً لك!</p>${wa?`<p>للتأكيد السريع أرسل طلبك أيضاً عبر واتساب:</p><a class="main wa" href="${wa}" target="_blank" rel="noopener">إرسال عبر واتساب</a>`:""}</div>`;
 }
 function acctView(){
-  $("#panel").innerHTML=`<div class="ph">حسابي<button class="x" data-close>×</button></div><div class="pb"><div class="cod" style="margin-top:0">👤 ${esc(prof.nm)}<br>📞 ${esc(prof.ph)}</div><div id="lybox"></div><a class="main alt" style="display:block;text-align:center;text-decoration:none" href="privacy.html" target="_blank" rel="noopener">🔒 سياسة الخصوصية</a></div><div class="pf"><button class="main alt" data-logout style="margin:0">تسجيل الخروج</button></div>`;
+  $("#panel").innerHTML=`<div class="ph">حسابي<button class="x" data-close>×</button></div><div class="pb"><div class="cod" style="margin-top:0">👤 ${esc(prof.nm)}<br>📞 ${esc(prof.ph)}</div><div id="lybox"></div><button class="main alt" data-notes>🔔 الإشعارات</button><a class="main alt" style="display:block;text-align:center;text-decoration:none" href="privacy.html" target="_blank" rel="noopener">🔒 سياسة الخصوصية</a></div><div class="pf"><button class="main alt" data-logout style="margin:0">تسجيل الخروج</button></div>`;
   lyLoad();
 }
 async function lyLoad(){
@@ -704,6 +704,70 @@ function admAnn(){
   $("#panel").innerHTML=`<div class="ph">شريط الإعلان<button class="x" data-close>×</button></div><div class="pb"><p style="font-size:13px;color:var(--mute);margin-bottom:8px">يظهر هذا النص أعلى المتجر لكل الزبائن. اتركه فارغاً لإخفاء الشريط.</p><textarea id="at" rows="3" maxlength="200" placeholder="مثال: 🎉 عروض الأسبوع على شاشات سامسونج!" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;background:var(--bg);color:var(--ink)">${esc(ANN)}</textarea><div class="err" id="aer"></div></div><div class="pf"><button class="main" data-aannsave>حفظ</button><button class="skip" data-ahome>رجوع</button></div>`;
 }
 async function admAnnSave(t){t.disabled=true;const r=await api("admin/ann",{t:$("#at").value.trim()});t.disabled=false;if(!r.ok){$("#aer").textContent=r.error||"فشل الحفظ";return;}ANN=r.ann;showAnn();t.textContent="✅ تم الحفظ";setTimeout(()=>{t.textContent="حفظ";},1200);}
+const noteList=l=>l.map(n=>`<div class="ucard"><b>${esc(n.title)}</b><br>${esc(n.body)}<br><small style="color:var(--mute)">${oDate(n.id)}</small></div>`).join("")||'<div class="empty">لا توجد إشعارات</div>';
+const inStyle="width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;background:var(--bg);color:var(--ink);margin-bottom:8px";
+async function admNotify(){
+  const r=await api("admin/notify");
+  if(!r.ok){alert(r.error||"تعذّر التحميل");return;}
+  $("#panel").innerHTML=`<div class="ph">إرسال إشعار<button class="x" data-close>×</button></div><div class="pb"><p style="font-size:13px;color:var(--mute);margin-bottom:8px">يصل لكل المشتركين داخل التطبيق. الأجهزة المفعّلة للإشعارات الفورية: ${r.devices}</p><input id="nt" maxlength="60" placeholder="العنوان (اختياري)" style="${inStyle}"><textarea id="nb" rows="3" maxlength="300" placeholder="نص الإشعار" style="${inStyle}"></textarea><div class="err" id="nerr"></div><button class="main" data-anotifysend>🔔 إرسال للجميع</button><h4 style="margin:12px 0 6px">آخر الإشعارات</h4>${noteList(r.notes)}</div><div class="pf"><button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
+}
+async function admNotifySend(t){
+  const title=$("#nt").value.trim(),body=$("#nb").value.trim();
+  if(!body){$("#nerr").textContent="اكتب نص الإشعار";return;}
+  if(!confirm("إرسال الإشعار لجميع المشتركين؟"))return;
+  t.disabled=true;t.textContent="جاري الإرسال…";
+  let r=await api("admin/notify",{title,body}),sent=r.sent||0,fail="";
+  while(r.ok&&r.next!=null){r=await api("admin/notify",{cursor:r.next});sent+=r.sent||0;}
+  if(!r.ok){fail=r.error||"تعذّر الإرسال";}
+  if(fail&&!sent){t.disabled=false;t.textContent="🔔 إرسال للجميع";$("#nerr").textContent=fail;return;}
+  toast(fail?"أُرسل لبعض الأجهزة فقط: "+fail:"✅ تم الإرسال. وصل إشعار فوري إلى "+sent+" جهاز");
+  admNotify();
+}
+const canPush=()=>"serviceWorker"in navigator&&"PushManager"in window&&"Notification"in window;
+async function pushSubscribe(){
+  const r=await api("notes");if(!r.ok)throw new Error(r.error);
+  await navigator.serviceWorker.register("/sw.js");
+  const reg=await navigator.serviceWorker.ready;
+  let s=await reg.pushManager.getSubscription();
+  if(!s){const key=Uint8Array.from(atob(r.key.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});}
+  const x=await api("push/sub",{endpoint:s.endpoint});if(!x.ok)throw new Error(x.error);
+}
+function pushSync(){if(canPush()&&Notification.permission==="granted")pushSubscribe().catch(()=>{});}
+async function pushOn(t){
+  t.disabled=true;
+  try{
+    if(await Notification.requestPermission()!=="granted")throw new Error("الإشعارات محظورة، فعّلها من إعدادات المتصفح");
+    await pushSubscribe();t.textContent="✅ الإشعارات مفعّلة على هذا الجهاز";
+  }catch(e){t.disabled=false;toast(e.message||"تعذّر التفعيل");}
+}
+function pushAsk(){
+  if(!canPush()||Notification.permission!=="default"||$("#pushask"))return;
+  try{if(localStorage.getItem("pushask"))return}catch(e){}
+  const d=document.createElement("div");d.id="pushask";d.style.cssText="position:fixed;left:12px;right:12px;bottom:84px;z-index:40;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 4px 18px #0004";
+  d.innerHTML='<b>🔔 فعّل الإشعارات ليصلك كل جديد من المتجر</b><button class="main" data-pushon>تفعيل</button><button class="skip" style="display:block;margin:6px auto 0">لاحقاً</button>';
+  const hide=()=>{try{localStorage.setItem("pushask","1")}catch(e){}d.remove();};
+  d.querySelector(".skip").onclick=hide;d.querySelector("[data-pushon]").addEventListener("click",()=>setTimeout(hide,1500));
+  document.body.appendChild(d);
+}
+function pushOff(){
+  const auth=tok;if(!auth)return;
+  const done=()=>fetch("/api/auth/logout",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+auth},body:"{}"}).catch(()=>{});
+  if(!canPush()){done();return;}
+  navigator.serviceWorker.getRegistration().then(g=>g&&g.pushManager.getSubscription()).then(s=>s&&fetch("/api/push/unsub",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+auth},body:JSON.stringify({endpoint:s.endpoint})})).catch(()=>{}).then(done);
+}
+async function notesView(){
+  const r=await api("notes");
+  if(!r.ok){toast(r.error||"تعذّر التحميل");return;}
+  if(r.notes[0])noteSeen(r.notes[0].id);
+  const btn=canPush()?`<button class="main" data-pushon style="margin:0 0 10px">🔔 تفعيل الإشعارات على هذا الجهاز</button>`:`<p style="font-size:13px;color:var(--mute);margin-bottom:10px">لاستلام الإشعارات على الآيفون: من سفاري اضغط «مشاركة» ثم «إضافة إلى الشاشة الرئيسية» وافتح التطبيق من الأيقونة.</p>`;
+  $("#panel").innerHTML=`<div class="ph">الإشعارات<button class="x" data-close>×</button></div><div class="pb">${btn}${noteList(r.notes)}</div>`;
+  $("#ov").classList.add("show");
+}
+const noteSeen=id=>{try{localStorage.setItem("noteseen",id)}catch(e){}};
+function noteAlert(n){
+  if(!n)return;let seen=0;try{seen=+localStorage.getItem("noteseen")||0}catch(e){}
+  if(n.id>seen){noteSeen(n.id);toast("🔔 "+n.title+": "+n.body);}
+}
 async function admCoupons(msg){
   const r=await api("admin/coupons");
   if(!r.ok){alert(r.error||"تعذّر التحميل");return;}
@@ -752,6 +816,7 @@ function admHome(){
 
   <button class="main alt" data-acp>🏷️ أكواد الخصم</button>
   <button class="main alt" data-aly>🎁 بطاقة الولاء</button>
+  <button class="main alt" data-anotify>🔔 إرسال إشعار للمشتركين</button>
   <button class="main alt" data-aann>📢 شريط الإعلان</button>
   <button class="main alt" data-ncsrch>🔎 سجل البحث</button>
 <button class="main alt" data-nctries>🔑 محاولات الرمز</button>
@@ -1038,6 +1103,10 @@ document.addEventListener("click",e=>{
   else if(d.cprm!==undefined){coupon=null;cartView();}
   else if(d.aprod!==undefined)admList();
   else if(d.aann!==undefined)admAnn();
+  else if(d.anotify!==undefined)admNotify();
+  else if(d.anotifysend!==undefined)admNotifySend(t);
+  else if(d.notes!==undefined)notesView();
+  else if(d.pushon!==undefined)pushOn(t);
   else if(d.aly!==undefined)admLoyalty();
   else if(d.lycopy!==undefined)lyCopy(t);
   else if(d.alysave!==undefined)admLoyaltySave(t);
@@ -1110,7 +1179,7 @@ const online=t=>t&&Date.now()-t<240000;
 function seenTxt(t){if(!t)return "لم يفتح الموقع بعد";const d=Date.now()-t;if(d<720000)return "🟢 متصل الآن";const m=Math.round(d/60000),h=Math.round(m/60),dy=Math.floor(h/24);let ago;if(m<60)ago=m+" دقيقة";else if(h<24)ago=h+" ساعة";else if(dy<7)ago=dy+(dy<=10?" أيام":" يوم");else if(dy<30){const w=Math.floor(dy/7);ago=w===1?"أسبوع":w===2?"أسبوعين":w+" أسابيع";}else{const mo=Math.floor(dy/30);ago=mo===1?"شهر":mo===2?"شهرين":mo<=10?mo+" أشهر":mo+" شهر";}const dt=new Date(t);return "آخر ظهور: قبل "+ago+" ("+dt.toLocaleDateString("ar")+" "+dt.toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"})+")";}
 const hhmm=t=>{try{return new Date(t).toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"})}catch(e){return ""}};
 function supDot(n){const d=$("#navdot");if(d)d.classList.toggle("on",!!n);}
-async function ping(){if(!tok||isAdmin||document.hidden)return;const r=await api("ping",{});if(r.ok)supDot(r.sup);}
+async function ping(){if(!tok||isAdmin||document.hidden)return;const r=await api("ping",{});if(r.ok){supDot(r.sup);noteAlert(r.note);}}
 function startPing(){if(pingT||!tok)return;ping();pingT=setInterval(ping,120000);}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)ping();});
 
