@@ -924,6 +924,16 @@ async function tgHook(env, request) { // الموقع المباشر للمند�
   if (!old || Date.now() - old.at >= 55000) await env.DB.put("pos:" + phone, JSON.stringify({ lat: m.location.latitude, lng: m.location.longitude, at: Date.now() }), { expirationTtl: 600 });
   return up.message ? say("📍 موقعك المباشر يوصل للزبون. تكدر تسد التطبيق.") : json({ ok: true });
 }
+const ROADS = new Map(); // ذاكرة مؤقتة للمسارات (تقريباً كل 100 متر)
+async function roadFor(pos, dest) {
+  if (!pos || !dest) return null;
+  const key = [pos.lat, pos.lng, ...dest].map(n => (+n).toFixed(3)).join();
+  if (ROADS.has(key)) return ROADS.get(key);
+  const r = await soft(fetch(`https://router.project-osrm.org/route/v1/driving/${pos.lng},${pos.lat};${dest[1]},${dest[0]}?overview=full&geometries=geojson`, { headers: { "User-Agent": "NCStore" } }).then(x => x.json()));
+  const x = r && r.routes && r.routes[0], v = x ? { line: x.geometry.coordinates.map(c => [c[1], c[0]]), dist: x.distance, time: x.duration } : null;
+  if (v) { if (ROADS.size > 100) ROADS.clear(); ROADS.set(key, v); }
+  return v;
+}
 async function courierRoute(env, ctx, url, route, a, b) {
   if (!a) return json({ error: "انتهت الجلسة" }, 401);
   if (route === "admin/courier") {
@@ -964,10 +974,11 @@ async function courierRoute(env, ctx, url, route, a, b) {
   }
   if (route === "trk/view") { // الزبون: طلبه هو فقط، وأثناء التوصيل فقط
     const k = String(b.k || "");
-    if (!/^o:\d+-\d+$/.test(k) || !(await env.DB.get("uo:" + a.phone + ":" + k))) return json({ error: "الطلب غير موجود" }, 404);
+    if (!/^o:\d+-\d+$/.test(k) || !(a.admin || await env.DB.get("uo:" + a.phone + ":" + k))) return json({ error: "الطلب غير موجود" }, 404);
     const o = JSON.parse((await env.DB.get(k)) || "null");
     if (!o || !o.track || !o.courier || (o.st || "new") !== "new" || !(await env.DB.get("cr:" + o.courier))) return json({ active: false });
-    return json({ active: true, store: await storeLL(env), dest: o.loc ? await resolveLL(o.loc) : null, name: await env.DB.get("cr:" + o.courier), phone: o.courier, pos: JSON.parse((await env.DB.get("pos:" + o.courier)) || "null") });
+    const dest = o.loc ? await resolveLL(o.loc) : null, pos = JSON.parse((await env.DB.get("pos:" + o.courier)) || "null");
+    return json({ active: true, no: o.no, store: await storeLL(env), dest, pos, road: await roadFor(pos, dest), name: await env.DB.get("cr:" + o.courier), phone: o.courier });
   }
   if (!(await env.DB.get("cr:" + a.phone))) return json({ error: "غير مصرّح" }, 403);
   if (route === "courier/tglink") {
