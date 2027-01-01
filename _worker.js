@@ -874,6 +874,33 @@ async function notifyUser(env, origin, phone, title, body) {
     if (s && s.phone === phone) await soft(pushSend(v, key, s.endpoint, origin));
   }
 }
+async function notifyMany(env, origin, phones, title, body) {
+  const notes = await getNotes(env);
+  await env.DB.put("notes", JSON.stringify([{ id: Date.now(), title, body, to: phones, auto: 1 }, ...notes].slice(0, 100)));
+  forget(env, "notes");
+  const v = await vapid(env), key = await crypto.subtle.importKey("jwk", v.jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  for (const k of await listAll(env, "ps:")) {
+    const s = JSON.parse((await env.DB.get(k)) || "null");
+    if (s && phones.includes(s.phone)) await soft(pushSend(v, key, s.endpoint, origin));
+  }
+}
+const couriersList = async env => (await listAll(env, "cr:")).map(k => k.slice(3));
+const getQ = async env => JSON.parse((await env.DB.get("waitq")) || "[]");
+const putQ = (env, q) => env.DB.put("waitq", JSON.stringify(q.slice(-50)));
+async function offerOrder(env, origin, k, no) {
+  const phones = await couriersList(env); if (!phones.length) return;
+  await putQ(env, [...await getQ(env), { k, no, at: Date.now() }]);
+  await notifyMany(env, origin, phones, "🛵 إجاك طلب", "طلب #" + no + " — أول واحد يوافق يأخذه. الحساب ← طلبات التوصيل");
+}
+async function remindDue(env, origin) { // مرة واحدة لكل طلب لم يستلمه أحد خلال دقيقة
+  const q = await getQ(env), due = q.filter(x => Date.now() - x.at >= 60000);
+  if (!due.length) return;
+  await putQ(env, q.filter(x => !due.includes(x)));
+  for (const x of due) {
+    const o = JSON.parse((await env.DB.get(x.k)) || "null");
+    if (o && (o.st || "new") === "new" && !o.courier) await notifyMany(env, origin, await couriersList(env), "طلب #" + x.no, "يمعوود شوكت تستلم الطلب🤔🤬");
+  }
+}
 async function courierRoute(env, ctx, url, route, a, b) {
   if (!a) return json({ error: "انتهت الجلسة" }, 401);
   if (route === "admin/courier") {
@@ -891,6 +918,7 @@ async function courierRoute(env, ctx, url, route, a, b) {
       const o = JSON.parse(raw), fresh = p && p !== o.courier;
       if (p !== (o.courier || "")) { o.courier = p; delete o.track; }
       await env.DB.put(k, JSON.stringify(o));
+      if (p) await env.DB.put("cl:" + k, p, { expirationTtl: 604800 }); else await env.DB.delete("cl:" + k);
       if (fresh) bg(ctx, notifyUser(env, url.origin, p, "🛵 إجاك طلب", "طلب #" + o.no + " — " + o.name + (o.city ? "، " + o.city : "") + ". افتحه من الحساب ← طلبات التوصيل"));
     }
     if (b.store) {
@@ -918,6 +946,20 @@ async function courierRoute(env, ctx, url, route, a, b) {
   }
   if (route === "courier/act") {
     const k = String(b.k || ""), raw = /^o:\d+-\d+$/.test(k) && await env.DB.get(k), o = raw && JSON.parse(raw);
+    if (b.act === "claim" && o && (o.st || "new") === "new") {
+      const lk = "cl:" + k, taken = async () => { const c = await env.DB.get(lk); return c && c !== a.phone; };
+      let lost = (o.courier && o.courier !== a.phone) || await taken();
+      if (!lost) { // KV لا يوفر قفلاً: نكتب ثم نعيد القراءة
+        await env.DB.put(lk, a.phone, { expirationTtl: 604800 });
+        await new Promise(r => setTimeout(r, 1500));
+        lost = await taken();
+      }
+      if (lost) return json({ error: "سبقك مندوب ثاني على هذا الطلب" }, 409);
+      o.courier = a.phone;
+      await env.DB.put(k, JSON.stringify(o));
+      await putQ(env, (await getQ(env)).filter(x => x.k !== k));
+      await bump(env);
+    }
     if (!o || o.courier !== a.phone || (o.st || "new") !== "new") return json({ error: "الطلب غير متاح" }, 404);
     if (b.act === "start" && !o.track) {
       o.track = 1;
@@ -931,9 +973,9 @@ async function courierRoute(env, ctx, url, route, a, b) {
       await bump(env);
     }
   }
-  const mine = (await openOrders(env)).filter(o => o.courier === a.phone);
+  const open = await openOrders(env), mine = open.filter(o => o.courier === a.phone || (b.act === "claim" && o.k === b.k));
   if (!mine.some(o => o.track)) await soft(env.DB.delete("pos:" + a.phone));
-  return json({ store: await storeLL(env), orders: await Promise.all(mine.map(async o => ({ ...orderView(o), ll: o.loc ? await resolveLL(o.loc) : null }))) });
+  return json({ free: open.filter(o => !o.courier && !mine.includes(o)).map(o => ({ k: o.k, no: o.no, city: o.city || "", area: o.area || "", total: o.total })), store: await storeLL(env), orders: await Promise.all(mine.map(async o => ({ ...orderView(o), ll: o.loc ? await resolveLL(o.loc) : null }))) });
 }
 
 async function handle(request, env, ctx) {
@@ -964,6 +1006,7 @@ async function handle(request, env, ctx) {
           if (!(id >= 0)) return json({ error: "غير موجود" }, 404);
           return imgResp(await env.DB.get("pi:" + id), "public, max-age=31536000");
         }
+        if (route === "cron") { await remindDue(env, url.origin); return json({ ok: true }); }
         const a = await auth(request, env);
         if (route.startsWith("admin/") && !route.startsWith("admin/shop/") && !(a && a.admin)) return json({ error: "غير مصرّح" }, 403);
         if (route === "notes") {
@@ -982,6 +1025,7 @@ async function handle(request, env, ctx) {
         }
         if (route === "admin/poll") {
           if (!a || !a.admin) return json({ error: "غير مصرّح" }, 403);
+          bg(ctx, remindDue(env, url.origin));
           return json({ v: (await env.DB.get("adm:ver")) || "" });
         }
         if (route === "me") {
@@ -1325,6 +1369,8 @@ async function handle(request, env, ctx) {
 
       if (route === "admin/courier" || route === "trk/view" || route.startsWith("courier/")) return courierRoute(env, ctx, url, route, a, b || {});
 
+      if (route === "remind") { await remindDue(env, url.origin); return json({ ok: true }); }
+
       if (route === "auth/logout") {
         const tk = (request.headers.get("Authorization") || "").slice(7);
         if (/^[0-9a-f]{64}$/.test(tk)) await env.DB.delete("s:" + tk);
@@ -1626,6 +1672,7 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
           if (now - prev > 600000) await soft(env.DB.put(k, String(now), { expirationTtl: 60 * 60 * 24 * 400 }));
           sup = (await env.DB.get("su:" + a.phone)) ? 1 : 0;
         }
+        bg(ctx, remindDue(env, url.origin));
         const note = a.admin ? null : await noteFor(await cached(env, "notes", () => getNotes(env)), a.phone)[0] || null;
         return json({ ok: true, sup, note: note && { id: note.id, title: note.title, body: note.body } });
       }
@@ -1822,6 +1869,7 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
         if (want.size) await saveCatalog(env, cat);
         await env.DB.put("n:" + okey, "1");
         await env.DB.put("uo:" + a.phone + ":" + okey, "1");
+        bg(ctx, offerOrder(env, url.origin, okey, no));
         await bump(env);
         if (cp) { cp.used = (cp.used || 0) + 1; if (cp.ph) cp.on = 0; // كود المكافأة لمرة واحدة
           await env.DB.put("d:" + cp.code, JSON.stringify(cp)); }

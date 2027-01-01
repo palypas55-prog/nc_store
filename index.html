@@ -765,9 +765,9 @@ async function crMap(list,store){
 }
 async function crView(body){
   const r=await api(body.act?"courier/act":"courier/orders",body);
-  if(!r.ok){toast(r.error||"تعذّر التحميل");return;}
+  if(!r.ok){toast(r.error||"تعذّر التحميل");if(body.act==="claim")crView({});return;}
   r.orders.some(o=>o.track)?gpsStart():gpsStop();
-  $("#panel").innerHTML=`<div class="ph">طلبات التوصيل<button class="x" data-close>×</button></div><div class="pb">${r.orders.some(o=>o.track)?'<div class="cod">📍 موقعك يُرسل للزبون. أبقِ التطبيق مفتوحاً والشاشة شغالة.</div>':""}${r.orders.some(o=>o.ll)?'<div id="cmap" dir="ltr" style="height:260px;border-radius:12px;margin-bottom:10px;position:relative;z-index:0"></div>':""}${r.orders.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(o.name)}<br>📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 ${esc(o.city)}${o.area?" - "+esc(o.area):""}${o.lm?" — "+esc(o.lm):""}<br>${locOf(o)}<br>💰 <b>${fmt(o.total)}</b>${o.track?"":`<button class="main" data-crstart="${esc(o.k)}">🛵 بدء التوصيل</button>`}<button class="main alt" data-crdone="${esc(o.k)}">✅ تم التسليم</button></div>`).join("")||'<div class="empty">لا توجد طلبات لك حالياً</div>'}</div>`;
+  $("#panel").innerHTML=`<div class="ph">طلبات التوصيل<button class="x" data-close>×</button></div><div class="pb"><button class="main alt" data-crview style="margin:0 0 10px">🔄 تحديث</button>${r.free.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> <span class="tag new">ينتظر مندوب</span><br>📍 ${esc(o.city)}${o.area?" - "+esc(o.area):""}<br>💰 <b>${fmt(o.total)}</b><button class="main" data-crclaim="${esc(o.k)}">✋ موافق</button></div>`).join("")}${r.orders.some(o=>o.track)?'<div class="cod">📍 موقعك يُرسل للزبون. أبقِ التطبيق مفتوحاً والشاشة شغالة.</div>':""}${r.orders.some(o=>o.ll)?'<div id="cmap" dir="ltr" style="height:260px;border-radius:12px;margin-bottom:10px;position:relative;z-index:0"></div>':""}${r.orders.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(o.name)}${o.track?"":' <span class="tag done">استلمته</span>'}<br>📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 ${esc(o.city)}${o.area?" - "+esc(o.area):""}${o.lm?" — "+esc(o.lm):""}<br>${locOf(o)}<br>💰 <b>${fmt(o.total)}</b>${o.track?"":`<button class="main" data-crstart="${esc(o.k)}">🛵 توصيل الآن</button>`}<button class="main alt" data-crdone="${esc(o.k)}">✅ تم التسليم</button></div>`).join("")||(r.free.length?"":'<div class="empty">لا توجد طلبات لك حالياً</div>')}</div>`;
   const pts=r.orders.filter(o=>o.ll);if(pts.length)crMap(pts,r.store);
 }
 async function trackView(k){
@@ -1122,7 +1122,7 @@ function sendOrder(t){
   const lines=snap.map(i=>`- ${PM[i.id].n} × ${i.q} = ${fmt(PM[i.id].p*i.q)}`).join("\n"),tot=net();
   const waUrl=no=>"https://wa.me/"+WA+"?text="+encodeURIComponent(`طلب جديد #${no}\n\nالاسم: ${prof.nm}\nالهاتف: ${prof.ph}\nالمحافظة: ${city}\nالموقع: ${loc}${lm?"\nأقرب نقطة: "+lm:""}\n\nالمنتجات:\n${lines}\n\nالمجموع: ${fmt(tot)}\nالدفع: عند الاستلام`);
   t.disabled=true;t.textContent="جاري إرسال الطلب…";er.textContent="";
-  api("order",{items:snap,city,loc,lm,code:coupon?coupon.code:""}).then(r=>{
+  api("order",{items:snap,city,loc,lm,code:coupon?coupon.code:""}).then(r=>{if(r.ok)setTimeout(()=>api("remind",{}),62000);
     if(r.status===401){logout();authOpen("login");return;}
     if(r.ok){prof={...prof,ct:city,loc,lm};coupon=null;cart={};save();count();doneOk(r.no,null);return;}
     if(r.status===0||r.status>=500){const no=Math.floor(10000+Math.random()*90000);coupon=null;cart={};save();count();doneOk(no,waUrl(no));return;}
@@ -1179,6 +1179,7 @@ document.addEventListener("click",e=>{
   else if(d.cradd!==undefined)admCourier({add:$("#crp").value.trim()});
   else if(d.crdel!==undefined){if(confirm("إزالة المندوب؟"))admCourier({remove:d.crdel});}
   else if(d.crview!==undefined)crView({});
+  else if(d.crclaim!==undefined){t.disabled=true;t.textContent="جاري الاستلام…";crView({k:d.crclaim,act:"claim"});}
   else if(d.crstart!==undefined)crView({k:d.crstart,act:"start"});
   else if(d.crdone!==undefined){if(confirm("تأكيد تسليم الطلب؟"))crView({k:d.crdone,act:"done"});}
   else if(d.trk!==undefined)trackView(d.trk);
