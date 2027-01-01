@@ -757,7 +757,7 @@ async function admCourier(body){
   const r=await api("admin/courier",body);
   if(!r.ok){alert(r.error||"تعذّر التحميل");return;}
   const opts=sel=>'<option value="">— بدون مندوب —</option>'+r.couriers.map(c=>`<option value="${esc(c.phone)}" ${c.phone===sel?"selected":""}>${esc(c.name)}</option>`).join("");
-  $("#panel").innerHTML=`<div class="ph">المندوبين والتوصيل<button class="x" data-close>×</button></div><div class="pb"><button class="main alt" data-tghook style="margin:0 0 10px">🔗 ربط بوت تيليجرام لتتبع المندوبين</button><div class="ucard"><b>🏪 موقع المتجر</b> ${r.store?"✅ محدد":"(غير محدد)"}<input id="stl" placeholder="الصق رابط خرائط جوجل" style="${inStyle};margin-top:6px"><button class="main" data-stsave>حفظ الرابط</button><button class="main alt" data-sthere>📍 أنا بالمتجر، استعمل موقعي الحالي</button></div><div class="ucard"><b>➕ إضافة مندوب</b><input id="crp" type="tel" inputmode="tel" placeholder="رقم هاتفه المسجّل بالتطبيق" style="${inStyle};margin-top:6px"><button class="main" data-cradd>إضافة</button></div>${r.couriers.map(c=>`<div class="row"><div class="i">🛵 ${esc(c.name)}<small>${esc(c.phone)}</small></div><button class="qbtn" data-crdel="${esc(c.phone)}">🗑️</button></div>`).join("")}<h4 style="margin:12px 0 6px">تعيين الطلبات (${r.orders.length})</h4>${r.orders.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(o.name)}${o.track?' <span class="tag new">بالطريق</span>':""}<br><small>${esc(o.city)}${o.area?" - "+esc(o.area):""} · ${fmt(o.total)}</small>${o.track?`<button class="main" data-trk="${esc(o.k)}" style="margin-top:6px">🗺️ متابعة المندوب على الخريطة</button>`:""}<select data-crsel="${esc(o.k)}" style="${inStyle};margin-top:6px">${opts(o.courier)}</select></div>`).join("")||'<div class="empty">لا توجد طلبات مفتوحة</div>'}</div>${backHome}`;
+  $("#panel").innerHTML=`<div class="ph">المندوبين والتوصيل<button class="x" data-close>×</button></div><div class="pb"><button class="main alt" data-tghook style="margin:0 0 10px">🔗 ربط بوت تيليجرام لتتبع المندوبين</button><div class="ucard"><b>🏪 موقع المتجر</b> ${r.store?"✅ محدد":"(غير محدد)"}<input id="stl" placeholder="الصق رابط خرائط جوجل" style="${inStyle};margin-top:6px"><button class="main" data-stsave>حفظ الرابط</button><button class="main alt" data-sthere>📍 أنا بالمتجر، استعمل موقعي الحالي</button></div><div class="ucard"><b>➕ إضافة مندوب</b><input id="crp" type="tel" inputmode="tel" placeholder="رقم هاتفه المسجّل بالتطبيق" style="${inStyle};margin-top:6px"><button class="main" data-cradd>إضافة</button></div>${r.couriers.map(c=>`<div class="row"><div class="i">🛵 ${esc(c.name)}<small>${esc(c.phone)}</small></div><button class="qbtn" data-crdel="${esc(c.phone)}">🗑️</button></div>`).join("")}<h4 style="margin:12px 0 6px">تعيين الطلبات (${r.orders.length})</h4>${r.orders.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(o.name)}${o.track?' <span class="tag new">بالطريق</span>':""}<br><small>${esc(o.city)}${o.area?" - "+esc(o.area):""} · ${fmt(o.total)}</small>${o.track?`<button class="main" data-trk="${esc(o.k)}" style="margin-top:6px">🗺️ متابعة المندوب على الخريطة</button><button class="main alt" data-reveal="${esc(o.k)}" style="margin-top:6px">📡 كشف موقع المندوب</button>`:""}<select data-crsel="${esc(o.k)}" style="${inStyle};margin-top:6px">${opts(o.courier)}</select></div>`).join("")||'<div class="empty">لا توجد طلبات مفتوحة</div>'}</div>${backHome}`;
   document.querySelectorAll("[data-crsel]").forEach(s=>s.onchange=()=>admCourier({assign:s.dataset.crsel,courier:s.value}));
 }
 let gpsW=null,gpsAt=0;
@@ -919,6 +919,17 @@ async function trackView(k){
     setTimeout(tick,30000);
   };
   tick();
+}
+async function revealCourier(k,btn){
+  btn.disabled=true;const old=btn.textContent;btn.textContent="جاري الكشف…";
+  const r=await api("trk/view",{k});
+  btn.disabled=false;btn.textContent=old;
+  if(!r.ok){toast(r.error||"تعذّر الكشف");return;}
+  if(!r.active){toast("انتهى تتبع هذا الطلب");return;}
+  if(!r.pos){toast("المندوب لم يُحدّث موقعه بعد (حتى عبر تيليجرام)");return;}
+  const mins=Math.max(0,Math.round((Date.now()-r.pos.at)/60000));
+  window.open(`https://maps.google.com/?q=${r.pos.lat.toFixed(6)},${r.pos.lng.toFixed(6)}`,"_blank","noopener");
+  toast(mins<1?"آخر موقع معروف: الآن":"آخر موقع معروف: قبل "+mins+" دقيقة");
 }
 const canPush=()=>"serviceWorker"in navigator&&"PushManager"in window&&"Notification"in window;
 async function pushSubscribe(){
@@ -1315,6 +1326,7 @@ document.addEventListener("click",e=>{
   else if(d.crstart!==undefined)crView({k:d.crstart,act:"start"});
   else if(d.crdone!==undefined){if(confirm("تأكيد تسليم الطلب؟"))crView({k:d.crdone,act:"done"});}
   else if(d.trk!==undefined)trackView(d.trk);
+  else if(d.reveal!==undefined)revealCourier(d.reveal,t);
   else if(d.anotify!==undefined)admNotify();
   else if(d.anotifysend!==undefined)admNotifySend(t);
   else if(d.notes!==undefined)notesView();
