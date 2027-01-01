@@ -20,6 +20,9 @@
 body{font-family:Cairo,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
 button{font-family:inherit;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* الخرائط: ليلي تلقائياً من 6 مساءً إلى 6 صباحاً */
+.mapnight :is(#tmap,#cmap,#nmap) .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}
+.mapnight :is(#tmap,#cmap,#nmap){background:#1b2230}
 </style>
 <style>/* تصميم الطلبات */
 .ob{background:#fff;color:#0b2a47}
@@ -828,6 +831,8 @@ async function navView(to){
   };
   tick();
 }
+const mapTheme=()=>{const h=new Date().getHours();document.documentElement.classList.toggle("mapnight",h>=18||h<6);};
+mapTheme();setInterval(mapTheme,60000);
 async function crView(body){
   const r=await api(body.act?"courier/act":"courier/orders",body);
   if(!r.ok){toast(r.error||"تعذّر التحميل");if(body.act==="claim")crView({});return;}
