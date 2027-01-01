@@ -901,6 +901,29 @@ async function remindDue(env, origin) { // مرة واحدة لكل طلب لم 
     if (o && (o.st || "new") === "new" && !o.courier) await notifyMany(env, origin, await couriersList(env), "طلب #" + x.no, "يمعوود شوكت تستلم الطلب🤔🤬");
   }
 }
+const tgApi = async (env, method, body) => (await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) })).json();
+async function tgHook(env, request) { // الموقع المباشر للمندوب من تيليجرام
+  const secret = await env.DB.get("tgsec");
+  if (!secret || !ct(request.headers.get("X-Telegram-Bot-Api-Secret-Token") || "", secret)) return new Response("Forbidden", { status: 403 });
+  const up = await request.json().catch(() => ({})), m = up.message || up.edited_message;
+  if (!m || !m.chat || m.chat.type !== "private") return json({ ok: true });
+  const say = text => json({ method: "sendMessage", chat_id: m.chat.id, text });
+  const code = /^\/start ([0-9a-f]{24})$/.exec(m.text || "");
+  if (code) {
+    const p = await env.DB.get("tgc:" + code[1]);
+    if (!p) return say("انتهت صلاحية الرابط، اضغط «ربط تيليجرام» بالتطبيق من جديد.");
+    await env.DB.put("tg:" + m.chat.id, p); await env.DB.delete("tgc:" + code[1]);
+    return say("✅ تم الربط. عند التوصيل اضغط 📎 ← الموقع ← مشاركة الموقع المباشر.");
+  }
+  if (!m.location) return json({ ok: true });
+  const phone = await env.DB.get("tg:" + m.chat.id);
+  if (!phone || !(await env.DB.get("cr:" + phone))) return json({ ok: true });
+  if (!m.location.live_period) return up.message ? say("هذا موقع ثابت. اختر «مشاركة الموقع المباشر».") : json({ ok: true });
+  if (!(await env.DB.get("trk:" + phone))) return up.message ? say("اضغط «توصيل الآن» بالتطبيق حتى يظهر موقعك للزبون.") : json({ ok: true });
+  const old = JSON.parse((await env.DB.get("pos:" + phone)) || "null");
+  if (!old || Date.now() - old.at >= 55000) await env.DB.put("pos:" + phone, JSON.stringify({ lat: m.location.latitude, lng: m.location.longitude, at: Date.now() }), { expirationTtl: 600 });
+  return up.message ? say("📍 موقعك المباشر يوصل للزبون. تكدر تسد التطبيق.") : json({ ok: true });
+}
 async function courierRoute(env, ctx, url, route, a, b) {
   if (!a) return json({ error: "انتهت الجلسة" }, 401);
   if (route === "admin/courier") {
@@ -929,6 +952,16 @@ async function courierRoute(env, ctx, url, route, a, b) {
     const couriers = await Promise.all((await listAll(env, "cr:")).map(async k => ({ phone: k.slice(3), name: await env.DB.get(k) })));
     return json({ couriers, store: await storeLL(env), orders: (await openOrders(env)).map(orderView) });
   }
+  if (route === "admin/tghook") {
+    if (!a.admin) return json({ error: "غير مصرّح" }, 403);
+    if (!env.TELEGRAM_BOT_TOKEN) return json({ error: "أضف TELEGRAM_BOT_TOKEN بإعدادات Cloudflare ثم أعد النشر" }, 400);
+    const hook = url.origin + "/api/tg", info = await tgApi(env, "getWebhookInfo"), cur = info.result && info.result.url;
+    if (cur && cur !== hook && !b.force) return json({ other: new URL(cur).hostname });
+    let secret = await env.DB.get("tgsec");
+    if (!secret) { secret = rnd(24); await env.DB.put("tgsec", secret); }
+    const r = await tgApi(env, "setWebhook", { url: hook, secret_token: secret, allowed_updates: ["message", "edited_message"] });
+    return r.ok ? json({ done: true }) : json({ error: "تيليجرام رفض الربط، تأكد من التوكن" }, 400);
+  }
   if (route === "trk/view") { // الزبون: طلبه هو فقط، وأثناء التوصيل فقط
     const k = String(b.k || "");
     if (!/^o:\d+-\d+$/.test(k) || !(await env.DB.get("uo:" + a.phone + ":" + k))) return json({ error: "الطلب غير موجود" }, 404);
@@ -937,6 +970,23 @@ async function courierRoute(env, ctx, url, route, a, b) {
     return json({ active: true, store: await storeLL(env), dest: o.loc ? await resolveLL(o.loc) : null, name: await env.DB.get("cr:" + o.courier), phone: o.courier, pos: JSON.parse((await env.DB.get("pos:" + o.courier)) || "null") });
   }
   if (!(await env.DB.get("cr:" + a.phone))) return json({ error: "غير مصرّح" }, 403);
+  if (route === "courier/tglink") {
+    if (!env.TELEGRAM_BOT_TOKEN) return json({ error: "البوت غير مربوط بعد" }, 400);
+    const me = await tgApi(env, "getMe"), name = me.result && me.result.username;
+    if (!name) return json({ error: "تعذّر الوصول للبوت" }, 502);
+    const code = rnd(12); await env.DB.put("tgc:" + code, a.phone, { expirationTtl: 600 });
+    return json({ link: "https://t.me/" + name + "?start=" + code });
+  }
+  if (route === "courier/route") { // مسار القيادة من OSRM (خادم مجاني عام)
+    const p = [b.from && b.from.lng, b.from && b.from.lat, b.to && b.to[1], b.to && b.to[0]].map(Number);
+    if (!p.every(Number.isFinite)) return json({ error: "موقع غير صحيح" }, 400);
+    if (memHit("rt:" + a.phone, 120, 3600000)) return json({ error: "طلبات مسار كثيرة، انتظر قليلاً" }, 429);
+    const r = await soft(fetch(`https://router.project-osrm.org/route/v1/driving/${p[0]},${p[1]};${p[2]},${p[3]}?overview=full&geometries=geojson&steps=true`, { headers: { "User-Agent": "NCStore" } }).then(x => x.json()));
+    const x = r && r.routes && r.routes[0];
+    if (!x) return json({ error: "تعذّر حساب الطريق، استعمل ويز" }, 502);
+    return json({ line: x.geometry.coordinates.map(c => [c[1], c[0]]), dist: x.distance, time: x.duration,
+      steps: x.legs[0].steps.map(s => ({ at: [s.maneuver.location[1], s.maneuver.location[0]], type: s.maneuver.type, mod: s.maneuver.modifier || "", name: s.name || "" })) });
+  }
   if (route === "courier/pos") {
     const lat = Number(b.lat), lng = Number(b.lng);
     if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) return json({ error: "موقع غير صحيح" }, 400);
@@ -964,6 +1014,7 @@ async function courierRoute(env, ctx, url, route, a, b) {
     if (b.act === "start" && !o.track) {
       o.track = 1;
       await env.DB.put(k, JSON.stringify(o));
+      await env.DB.put("trk:" + a.phone, "1", { expirationTtl: 86400 });
       bg(ctx, notifyUser(env, url.origin, o.phone, "🛵 طلبك بالطريق", "المندوب بدأ توصيل الطلب #" + o.no + "، تابعه من «طلباتي»"));
     } else if (b.act === "done") {
       o.st = "done"; delete o.track;
@@ -974,7 +1025,7 @@ async function courierRoute(env, ctx, url, route, a, b) {
     }
   }
   const open = await openOrders(env), mine = open.filter(o => o.courier === a.phone || (b.act === "claim" && o.k === b.k));
-  if (!mine.some(o => o.track)) await soft(env.DB.delete("pos:" + a.phone));
+  if (!mine.some(o => o.track)) await soft(Promise.all([env.DB.delete("pos:" + a.phone), env.DB.delete("trk:" + a.phone)]));
   return json({ free: open.filter(o => !o.courier && !mine.includes(o)).map(o => ({ k: o.k, no: o.no, city: o.city || "", area: o.area || "", total: o.total })), store: await storeLL(env), orders: await Promise.all(mine.map(async o => ({ ...orderView(o), ll: o.loc ? await resolveLL(o.loc) : null }))) });
 }
 
@@ -994,6 +1045,7 @@ async function handle(request, env, ctx) {
     if (route === "health") return json({ ok: true, ai: env.AI ? "workers-ai" : "none", vision: !!env.AI && env.VISION_PUBLIC !== "0" });
     if (!env.DB) return json({ error: "الخادم غير مهيّأ: قاعدة البيانات DB غير مربوطة" }, 500);
     try {
+      if (route === "tg" && request.method === "POST") return await tgHook(env, request);
       if (request.method === "GET") {
         if (route === "catalog") {
           const cat = await readCatalog(env);
@@ -1367,7 +1419,7 @@ async function handle(request, env, ctx) {
         return json({ ok: true, id: note.id, ...(await pushBatch(env, url.origin, Math.max(0, parseInt(b.cursor, 10) || 0), note.to)) });
       }
 
-      if (route === "admin/courier" || route === "trk/view" || route.startsWith("courier/")) return courierRoute(env, ctx, url, route, a, b || {});
+      if (route === "admin/courier" || route === "admin/tghook" || route === "trk/view" || route.startsWith("courier/")) return courierRoute(env, ctx, url, route, a, b || {});
 
       if (route === "remind") { await remindDue(env, url.origin); return json({ ok: true }); }
 
