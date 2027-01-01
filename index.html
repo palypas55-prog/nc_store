@@ -21,8 +21,8 @@ body{font-family:Cairo,system-ui,sans-serif;background:var(--bg);color:var(--ink
 button{font-family:inherit;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* الخرائط: ليلي تلقائياً من 6 مساءً إلى 6 صباحاً */
-.mapnight :is(#tmap,#cmap,#nmap) .leaflet-tile-pane img.leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}
-.mapnight :is(#tmap,#cmap,#nmap){background:#1b2230}
+.mapnight :is(#tmap,#cmap,#nmap,#map) .leaflet-tile-pane img.leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}
+.mapnight :is(#tmap,#cmap,#nmap,#map){background:#1b2230}
 .nvh{display:flex;align-items:center;gap:8px;background:#062e6f;color:#fff}
 .nvb{padding:0 10px 90px;overflow:auto;flex:1}
 .nvstep{display:flex;gap:10px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:10px 12px;margin:8px 0;font-weight:700}
@@ -869,8 +869,7 @@ async function navView(v){
   };
   tick();
 }
-const mapTheme=()=>{const h=new Date().getHours();document.documentElement.classList.toggle("mapnight",h>=18||h<6);};
-mapTheme();setInterval(mapTheme,60000);
+document.documentElement.classList.add("mapnight"); // الخريطة دارك دائماً
 async function crView(body){
   const r=await api(body.act?"courier/act":"courier/orders",body);
   if(!r.ok){toast(r.error||"تعذّر التحميل");if(body.act==="claim")crView({});return;}
