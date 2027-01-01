@@ -863,7 +863,7 @@ async function pushBatch(env, origin, from, to) {
 // ===== المندوب وتتبع التوصيل =====
 const storeLL = async env => JSON.parse((await env.DB.get("storell")) || "null");
 const openOrders = async env => (await Promise.all((await listAll(env, "n:")).map(async x => { const k = x.slice(2), r = await env.DB.get(k); return r ? { k, ...JSON.parse(r) } : null; }))).filter(o => o && (o.st || "new") === "new");
-const orderView = o => ({ k: o.k, no: o.no, name: o.name, phone: o.phone, city: o.city || "", area: o.area || "", lm: o.lm || "", loc: o.loc || "", total: o.total, courier: o.courier || "", track: o.track ? 1 : 0 });
+const orderView = o => ({ k: o.k, no: o.no, name: o.name, phone: o.phone, city: o.city || "", area: o.area || "", lm: o.lm || "", loc: o.loc || "", total: o.total, courier: o.courier || "", track: o.track ? 1 : 0, go: o.go ? 1 : 0 });
 async function notifyUser(env, origin, phone, title, body) {
   const notes = await getNotes(env);
   await env.DB.put("notes", JSON.stringify([{ id: Date.now(), title, body, to: [phone], auto: 1 }, ...notes].slice(0, 100)));
@@ -939,7 +939,7 @@ async function courierRoute(env, ctx, url, route, a, b) {
       const raw = /^o:\d+-\d+$/.test(k) && await env.DB.get(k);
       if (!raw || (p && !(await env.DB.get("cr:" + p)))) return json({ error: "طلب أو مندوب غير صحيح" }, 400);
       const o = JSON.parse(raw), fresh = p && p !== o.courier;
-      if (p !== (o.courier || "")) { o.courier = p; delete o.track; }
+      if (p !== (o.courier || "")) { o.courier = p; delete o.track; delete o.go; }
       await env.DB.put(k, JSON.stringify(o));
       if (p) await env.DB.put("cl:" + k, p, { expirationTtl: 604800 }); else await env.DB.delete("cl:" + k);
       if (fresh) bg(ctx, notifyUser(env, url.origin, p, "🛵 إجاك طلب", "طلب #" + o.no + " — " + o.name + (o.city ? "، " + o.city : "") + ". افتحه من الحساب ← طلبات التوصيل"));
@@ -1006,13 +1006,16 @@ async function courierRoute(env, ctx, url, route, a, b) {
       }
       if (lost) return json({ error: "سبقك مندوب ثاني على هذا الطلب" }, 409);
       o.courier = a.phone;
+      o.track = 1; // الزبون يشوف المندوب من لحظة الموافقة
       await env.DB.put(k, JSON.stringify(o));
+      await env.DB.put("trk:" + a.phone, "1", { expirationTtl: 86400 });
+      bg(ctx, notifyUser(env, url.origin, o.phone, "🛵 المندوب استلم طلبك", "تكدر تشوف مكانه من «طلباتي» ← تتبع المندوب"));
       await putQ(env, (await getQ(env)).filter(x => x.k !== k));
       await bump(env);
     }
     if (!o || o.courier !== a.phone || (o.st || "new") !== "new") return json({ error: "الطلب غير متاح" }, 404);
-    if (b.act === "start" && !o.track) {
-      o.track = 1;
+    if (b.act === "start" && !o.go) {
+      o.track = 1; o.go = 1;
       await env.DB.put(k, JSON.stringify(o));
       await env.DB.put("trk:" + a.phone, "1", { expirationTtl: 86400 });
       bg(ctx, notifyUser(env, url.origin, o.phone, "🛵 طلبك بالطريق", "المندوب بدأ توصيل الطلب #" + o.no + "، تابعه من «طلباتي»"));
