@@ -21,7 +21,7 @@ body{font-family:Cairo,system-ui,sans-serif;background:var(--bg);color:var(--ink
 button{font-family:inherit;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* الخرائط: ليلي تلقائياً من 6 مساءً إلى 6 صباحاً */
-.mapnight :is(#tmap,#cmap,#nmap) .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}
+.mapnight :is(#tmap,#cmap,#nmap) .leaflet-tile-pane img.leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}
 .mapnight :is(#tmap,#cmap,#nmap){background:#1b2230}
 .nvh{display:flex;align-items:center;gap:8px;background:#062e6f;color:#fff}
 .nvb{padding:0 10px 90px;overflow:auto;flex:1}
@@ -36,6 +36,13 @@ button{font-family:inherit;cursor:pointer}
 .nvcard strong{display:block;font-size:16px}
 .nvcard small{color:var(--mute)}
 .nvdone{width:100%;border:2px solid #16a34a;color:#15803d;background:var(--bg);border-radius:18px;padding:12px;font:inherit;font-weight:700;font-size:18px}
+
+.mkstore{width:42px;height:42px;border-radius:50%;background:#102842;border:3px solid #fff;display:grid;place-items:center;box-sizing:border-box;box-shadow:0 4px 12px #10284255}
+:is(#tmap,#cmap,#nmap,#map) .leaflet-tooltip{background:#102842;color:#fff;border:0;border-radius:10px;padding:4px 10px;font:700 12px inherit;font-family:inherit;box-shadow:0 3px 10px #0003}
+:is(#tmap,#cmap,#nmap,#map) .leaflet-tooltip-top:before{border-top-color:#102842}
+:is(#tmap,#cmap,#nmap,#map) .leaflet-bar{border:0;border-radius:12px;overflow:hidden;box-shadow:0 3px 12px #0002}
+:is(#tmap,#cmap,#nmap,#map) .leaflet-control-attribution{font-size:9px;background:#fffb;border-radius:8px 0 0 0}
+.nvmap{border:1px solid #d5dde8!important;box-shadow:0 6px 20px #10284218}
 </style>
 <style>/* تصميم الطلبات */
 .ob{background:#fff;color:#0b2a47}
@@ -764,8 +771,29 @@ function gpsStart(){
   gpsT=setInterval(gpsSend,60000); // حتى لو المندوب واقف
   navigator.wakeLock&&navigator.wakeLock.request("screen").catch(()=>{});
 }
+const CDN="https://cdn.jsdelivr.net/npm/";
+const jsLoad=src=>new Promise((res,rej)=>{const e=document.createElement("script");e.src=src;e.onload=res;e.onerror=()=>{e.remove();rej();};document.head.appendChild(e);});
+let glP=null;
+const loadGL=()=>glP||(glP=(async()=>{
+  const l=document.createElement("link");l.rel="stylesheet";l.href=CDN+"maplibre-gl@4.7.1/dist/maplibre-gl.css";document.head.appendChild(l);
+  await jsLoad(CDN+"maplibre-gl@4.7.1/dist/maplibre-gl.js");
+  await jsLoad(CDN+"@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js");
+  maplibregl.setRTLTextPlugin(CDN+"@mapbox/mapbox-gl-rtl-text@0.2.3/mapbox-gl-rtl-text.min.js",false).catch(()=>{});
+})().catch(e=>{glP=null;throw e;}));
+/* خريطة متجهة واضحة، وإذا تعذّرت ترجع للخريطة العادية */
+async function mapLayer(m){
+  let gone=false;m.on("unload",()=>gone=true);
+  m.setMaxZoom(19);
+  const raster=()=>L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(m);
+  try{
+    await loadGL();if(gone)return;
+    const layer=L.maplibreGL({style:"https://tiles.openfreemap.org/styles/"+(document.documentElement.classList.contains("mapnight")?"dark":"liberty"),attribution:"OpenFreeMap © OpenMapTiles © OpenStreetMap"}).addTo(m);
+    const gl=layer.getMaplibreMap(),t=setTimeout(()=>{if(!gone){layer.remove();raster();}},9000);
+    gl.once("load",()=>clearTimeout(t));m.on("unload",()=>clearTimeout(t));
+  }catch(e){if(!gone)raster();}
+}
 const pin=(m,ll,html,label,size,anchor)=>L.marker(ll,{icon:L.divIcon({className:"",html,iconSize:size,iconAnchor:anchor})}).addTo(m).bindTooltip(label,{permanent:true,direction:"top",offset:[0,-anchor[1]]});
-const storeAt=(m,ll)=>pin(m,ll,'<div style="width:38px;height:38px;border-radius:50%;background:#fff;border:3px solid #102842;display:grid;place-items:center;font-size:20px;box-sizing:border-box">🏪</div>',"المتجر",[38,38],[19,19]);
+const storeAt=(m,ll)=>pin(m,ll,'<div class="mkstore"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0M10 20v-5h4v5"/></svg></div>',"المتجر",[42,42],[21,21]);
 const custAt=(m,ll,label)=>pin(m,ll,'<svg width="34" height="42" viewBox="0 0 34 42"><path d="M11 2h12v20h9L17 40 2 22h9z" fill="#16a34a" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>',label,[34,42],[17,40]);
 const dotAt=(m,ll,color,label)=>L.circleMarker(ll,{radius:11,color,fillColor:color,fillOpacity:.85}).addTo(m).bindTooltip(label,{permanent:true,direction:"top"});
 async function crMap(list,store){
@@ -773,7 +801,7 @@ async function crMap(list,store){
   try{await loadLeaflet();}catch(e){box.textContent="تعذّر تحميل الخريطة";return;}
   if(!box.isConnected)return;
   const m=L.map(box).setView(list[0].ll,14);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(m);
+  mapLayer(m);
   list.forEach(o=>custAt(m,o.ll,esc("#"+o.no+" "+o.name)));
   if(store)storeAt(m,store);
   const all=list.map(o=>o.ll).concat(store?[store]:[]);
@@ -859,7 +887,7 @@ async function baseMap(to){
   try{await loadLeaflet();}catch(e){$("#nstep").textContent="تعذّر تحميل الخريطة";return null;}
   if(!box.isConnected)return null;
   const m=L.map(box).setView(to||[33.3,44.4],to?15:11);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(m);
+  mapLayer(m);
   setTimeout(()=>m.invalidateSize(),250);
   return {m,box};
 }
@@ -1048,7 +1076,7 @@ async function admMap(){
   <div class="pf">${no.length?`<div style="font-size:12px;color:var(--mute);margin-bottom:6px">بدون إحداثيات (الرابط غير مقروء): ${no.map(u=>esc(u.name)).join("، ")}</div>`:""}<button class="skip" data-ahome style="margin:0 auto">رجوع للوحة التحكم</button></div>`;
   try{await loadLeaflet();}catch(e){$("#map").innerHTML='<div class="empty">تعذّر تحميل الخريطة، تحقق من الإنترنت</div>';return;}
   const m=L.map("map").setView([33.3,44.4],6);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(m);
+  mapLayer(m);
   const bs=[];
   pts.forEach(u=>{L.circleMarker([u.lat,u.lng],{radius:9,color:"#0d6b66",fillColor:"#14b8a6",fillOpacity:.85,weight:2}).addTo(m).bindPopup(`<b>${esc(u.name)}</b><br>${esc(u.phone)}<br>${esc(u.city)}${u.area?" - "+esc(u.area):""}<br><a href="${esc(u.loc)}" target="_blank" rel="noopener">فتح في خرائط جوجل</a>`);bs.push([u.lat,u.lng]);});
   if(bs.length)m.fitBounds(bs,{padding:[30,30],maxZoom:14});
