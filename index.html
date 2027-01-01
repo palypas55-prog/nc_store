@@ -30,7 +30,14 @@ button{font-family:inherit;cursor:pointer}
 .nvmap{position:relative;border:2px solid #0b47a8;border-radius:18px;overflow:hidden}
 #nmap{height:48vh;z-index:0}
 .nvloc{position:absolute;left:12px;bottom:14px;z-index:500;width:48px;height:48px;border-radius:50%;border:0;background:#fff;color:#1457e6;font-size:22px;transform:rotate(0);box-shadow:0 2px 10px #0004}
-.nvme{width:54px;height:54px;border-radius:50%;background:#1457e633;display:grid;place-items:center;font-size:30px}
+.nvme{width:54px;height:54px;border-radius:50%;background:#1457e626;display:grid;place-items:center}
+.nvme svg{transition:transform .4s}
+.mkhome{filter:drop-shadow(0 3px 4px #0004)}
+.nvchips{position:absolute;right:10px;bottom:28px;z-index:500;display:grid;gap:6px;min-width:120px}
+.nvchips span,.nvchips button{background:#fff;color:#0f1b2d;border:0;border-radius:99px;padding:5px 14px;box-shadow:0 3px 10px #0003;font-family:inherit;font-size:14px;font-weight:700}
+.nvchips span{color:#0f1b2d}
+.nvchips button{background:#1457e6;color:#fff;font-size:17px}
+.nvchips [hidden]{display:none}
 .nvcard{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid #b9d3ff;border-radius:18px;padding:10px 12px;margin:8px 0;background:var(--bg);font-size:13px}
 .nvcard b{display:block;color:#1457e6;font-size:18px}
 .nvcard strong{display:block;font-size:16px}
@@ -780,6 +787,23 @@ const loadGL=()=>glP||(glP=(async()=>{
   await jsLoad(CDN+"@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js");
   maplibregl.setRTLTextPlugin(CDN+"@mapbox/mapbox-gl-rtl-text@0.2.3/mapbox-gl-rtl-text.min.js",false).catch(()=>{});
 })().catch(e=>{glP=null;throw e;}));
+/* ألوان الخريطة: أرضية رمادية، شوارع بيضاء، حدائق خضراء */
+function paintMap(gl){
+  const set=(id,k,v)=>{try{gl.setPaintProperty(id,k,v);}catch(e){}};
+  const layers=gl.getStyle().layers;
+  layers.forEach(l=>{
+    const src=l["source-layer"];
+    if(l.type==="background")set(l.id,"background-color","#e3e6ee");
+    else if(src==="water"&&l.type==="fill")set(l.id,"fill-color","#8cc8ff");
+    else if(src==="building"&&l.type==="fill")set(l.id,"fill-color","#d3d8e3");
+    else if(src==="transportation"&&l.type==="line"&&!/rail/.test(l.id))set(l.id,"line-color",/casing/.test(l.id)?"#cfd5e2":"#ffffff");
+  });
+  const road=layers.find(l=>l["source-layer"]==="transportation"),src=road&&road.source;
+  if(!src)return;
+  const green=(id,layer,filter)=>{try{gl.addLayer({id,type:"fill",source:src,"source-layer":layer,...(filter?{filter}:{}),paint:{"fill-color":"#5fe03c","fill-opacity":.9}},road.id);}catch(e){}};
+  green("nc-park","park");
+  green("nc-grass","landcover",["in",["get","class"],["literal",["grass","wood"]]]);
+}
 /* خريطة متجهة واضحة، وإذا تعذّرت ترجع للخريطة العادية */
 async function mapLayer(m){
   let gone=false;m.on("unload",()=>gone=true);
@@ -787,14 +811,15 @@ async function mapLayer(m){
   const raster=()=>L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(m);
   try{
     await loadGL();if(gone)return;
-    const layer=L.maplibreGL({style:"https://tiles.openfreemap.org/styles/"+(document.documentElement.classList.contains("mapnight")?"dark":"liberty"),attribution:"OpenFreeMap © OpenMapTiles © OpenStreetMap"}).addTo(m);
+    const layer=L.maplibreGL({style:"https://tiles.openfreemap.org/styles/positron",attribution:"OpenFreeMap © OpenMapTiles © OpenStreetMap"}).addTo(m);
     const gl=layer.getMaplibreMap(),t=setTimeout(()=>{if(!gone){layer.remove();raster();}},9000);
-    gl.once("load",()=>clearTimeout(t));m.on("unload",()=>clearTimeout(t));
+    gl.once("load",()=>{clearTimeout(t);paintMap(gl);});m.on("unload",()=>clearTimeout(t));
   }catch(e){if(!gone)raster();}
 }
 const pin=(m,ll,html,label,size,anchor)=>L.marker(ll,{icon:L.divIcon({className:"",html,iconSize:size,iconAnchor:anchor})}).addTo(m).bindTooltip(label,{permanent:true,direction:"top",offset:[0,-anchor[1]]});
 const storeAt=(m,ll)=>pin(m,ll,'<div class="mkstore"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0M10 20v-5h4v5"/></svg></div>',"المتجر",[42,42],[21,21]);
-const custAt=(m,ll,label)=>pin(m,ll,'<svg width="34" height="42" viewBox="0 0 34 42"><path d="M11 2h12v20h9L17 40 2 22h9z" fill="#16a34a" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>',label,[34,42],[17,40]);
+const HOME='<div class="mkhome"><svg width="46" height="60" viewBox="0 0 46 60"><ellipse cx="23" cy="52" rx="15" ry="6" fill="#ff2d2d33" stroke="#e5141a" stroke-width="2.5"/><path d="M23 52C13 38 3 31 3 21a20 20 0 0 1 40 0c0 10-10 17-20 31z" fill="#e5141a" stroke="#fff" stroke-width="2"/><path d="M11 22L23 11l12 11h-4v10h-5v-7h-6v7h-5V22z" fill="#fff"/></svg></div>';
+const custAt=(m,ll,label)=>pin(m,ll,HOME,label,[46,60],[23,52]);
 const dotAt=(m,ll,color,label)=>L.circleMarker(ll,{radius:11,color,fillColor:color,fillOpacity:.85}).addTo(m).bindTooltip(label,{permanent:true,direction:"top"});
 async function crMap(list,store){
   const box=$("#cmap");if(!box)return;
@@ -808,7 +833,7 @@ async function crMap(list,store){
   setTimeout(()=>{m.invalidateSize();if(all.length>1)m.fitBounds(all,{paddingTopLeft:[40,70],paddingBottomRight:[40,30],maxZoom:15});else m.setView(all[0],15);},250);
   let me=null;const t=setInterval(()=>{ // موقع المندوب الحي على الخريطة
     if(!box.isConnected){clearInterval(t);m.remove();return;}
-    if(gpsLast){const p=[gpsLast.lat,gpsLast.lng];if(me)me.setLatLng(p);else me=dotAt(m,p,"#0d6b66","🛵 أنت");}
+    if(gpsLast){const p=[gpsLast.lat,gpsLast.lng];if(me)me.setLatLng(p);else me=pinRider(m,p,"أنت");}
   },3000);
 }
 async function tgHookSet(force){
@@ -840,6 +865,7 @@ async function navView(v){
   pinCust(m,to,"الزبون");
   let me=null,road=null,rt=null,last=0,follow=false;
   m.on("dragstart",()=>follow=false);
+  const go=$("#panel [data-ngo]");go.hidden=false;go.onclick=()=>{follow=true;if(me)m.setView(me.getLatLng(),17);};
   $("#panel [data-nfollow]").onclick=()=>{follow=true;if(me)m.setView(me.getLatLng(),17);};
   const route=async()=>{
     last=Date.now();
@@ -848,13 +874,13 @@ async function navView(v){
     if(!r.ok){head.textContent=r.error||"تعذّر حساب الطريق";return;}
     rt=r;rt.idx=r.steps.map(s=>nearIdx(r.line,s.at));
     if(road)road.remove();else m.fitBounds(r.line,{padding:[50,50],maxZoom:16});
-    road=L.polyline(r.line,{color:"#1457e6",weight:7}).addTo(m);
+    road=drawRoute(m,r.line);
   };
   const tick=async()=>{
     if(!box.isConnected||!$("#ov").classList.contains("show")){m.remove();return;}
     if(gpsLast){
       const p=[gpsLast.lat,gpsLast.lng];
-      if(me)me.setLatLng(p);else me=pinRider(m,p,"أنت");
+      if(me){const o=me.getLatLng();me.setLatLng(p);turnArrow(me,[o.lat,o.lng],p);}else me=pinRider(m,p,"أنت");
       if(follow)m.panTo(p);
       const i=rt?nearIdx(rt.line,p):0;
       if((!rt||meters(p,rt.line[i])>60)&&Date.now()-last>20000)await route();
@@ -869,7 +895,6 @@ async function navView(v){
   };
   tick();
 }
-document.documentElement.classList.add("mapnight"); // الخريطة دارك دائماً
 async function crView(body){
   const r=await api(body.act?"courier/act":"courier/orders",body);
   if(!r.ok){toast(r.error||"تعذّر التحميل");if(body.act==="claim")crView({});return;}
@@ -877,10 +902,12 @@ async function crView(body){
   $("#panel").innerHTML=`<div class="ph">طلبات التوصيل<button class="x" data-close>×</button></div><div class="pb"><button class="main alt" data-crview style="margin:0 0 10px">🔄 تحديث</button><button class="main alt" data-tglink style="margin:0 0 10px">✈️ ربط تيليجرام (التتبع والتطبيق مسدود)</button>${r.free.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> <span class="tag new">ينتظر مندوب</span><br>📍 ${esc(o.city)}${o.area?" - "+esc(o.area):""}<br>💰 <b>${fmt(o.total)}</b><button class="main" data-crclaim="${esc(o.k)}">✋ موافق</button></div>`).join("")}${r.orders.some(o=>o.track)?'<div class="cod">📍 موقعك يُرسل للزبون. أبقِ التطبيق مفتوحاً والشاشة شغالة.</div>':""}${r.orders.some(o=>o.ll)?'<div id="cmap" dir="ltr" style="height:260px;border-radius:12px;margin-bottom:10px;position:relative;z-index:0"></div>':""}${r.orders.map(o=>`<div class="ucard"><b>#${esc(o.no)}</b> · ${esc(o.name)}${o.track?"":' <span class="tag done">استلمته</span>'}<br>📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 ${esc(o.city)}${o.area?" - "+esc(o.area):""}${o.lm?" — "+esc(o.lm):""}<br>${locOf(o)}<br>💰 <b>${fmt(o.total)}</b>${o.ll?`<button class="main" data-nav="${o.ll[0]},${o.ll[1]},${esc(o.k)}">🧭 ابدأ الملاحة بالخريطة</button><a class="main" style="display:block;text-align:center;text-decoration:none;background:#33ccff;color:#06202b" href="https://waze.com/ul?ll=${o.ll[0]}%2C${o.ll[1]}&navigate=yes" target="_blank" rel="noopener">🚗 الملاحة عبر ويز</a>`:""}${o.go?"":`<button class="main" data-crstart="${esc(o.k)}">🛵 توصيل الآن</button>`}<button class="main alt" data-crdone="${esc(o.k)}">✅ تم التسليم</button></div>`).join("")||(r.free.length?"":'<div class="empty">لا توجد طلبات لك حالياً</div>')}</div>`;
   const pts=r.orders.filter(o=>o.ll);if(pts.length)crMap(pts,r.store);
 }
-const mapScreen=(title,back,banner,action)=>{$("#panel").innerHTML=`<div class="ph nvh">${back}<span style="flex:1;text-align:center">${title} 📍</span><button class="x" data-close>×</button></div><div class="nvb"><div class="nvstep"><i id="nico">➡️</i><span id="nstep">${banner}</span></div><div class="nvmap"><div id="nmap" dir="ltr"></div><button class="nvloc" data-nfollow aria-label="موقعي">➤</button></div><div class="nvcard"><div>🕒 الوقت المتوقع<b id="neta">—</b></div><div><strong id="nstat">جاري التوصيل…</strong><small id="ninfo">المسافة المتبقية: —</small></div><span style="font-size:34px">🛵</span></div>${action}</div>`;$("#ov").classList.add("show");};
-const pinCust=(m,ll,label)=>pin(m,ll,'<svg width="36" height="46" viewBox="0 0 36 46"><path d="M18 45C8 31 2 25 2 17a16 16 0 0 1 32 0c0 8-6 14-16 28z" fill="#e11d1d" stroke="#fff" stroke-width="2"/><circle cx="18" cy="12" r="5" fill="#fff"/><path d="M9 26c1-10 17-10 18 0z" fill="#fff"/></svg>',label,[36,46],[18,44]);
-const pinRider=(m,ll,label)=>pin(m,ll,'<div class="nvme">🛵</div>',label,[54,54],[27,27]);
-const setEta=(dist,time)=>{$("#neta").textContent=Math.max(1,Math.round(time/60))+" دقيقة";$("#ninfo").textContent="المسافة المتبقية: "+distTxt(dist);};
+const mapScreen=(title,back,banner,action)=>{$("#panel").innerHTML=`<div class="ph nvh">${back}<span style="flex:1;text-align:center">${title} 📍</span><button class="x" data-close>×</button></div><div class="nvb"><div class="nvstep"><i id="nico">➡️</i><span id="nstep">${banner}</span></div><div class="nvmap"><div id="nmap" dir="ltr"></div><div class="nvchips"><span>➤ <b id="cdist">—</b></span><span>🕒 <b id="ctime">—</b></span><button data-ngo hidden>← انطلق</button></div><button class="nvloc" data-nfollow aria-label="موقعي">➤</button></div><div class="nvcard"><div>🕒 الوقت المتوقع<b id="neta">—</b></div><div><strong id="nstat">جاري التوصيل…</strong><small id="ninfo">المسافة المتبقية: —</small></div><span style="font-size:34px">🛵</span></div>${action}</div>`;$("#ov").classList.add("show");};
+const pinCust=custAt;
+const pinRider=(m,ll,label)=>pin(m,ll,'<div class="nvme"><svg width="46" height="46" viewBox="0 0 46 46"><path d="M23 4L40 39 23 31 6 39z" fill="#1457e6" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg></div>',label,[54,54],[27,27]);
+const drawRoute=(m,line)=>L.featureGroup([L.polyline(line,{color:"#0b3bb5",weight:11}),L.polyline(line,{color:"#1d6bff",weight:7})]).addTo(m);
+const turnArrow=(me,a,b)=>{const el=me.getElement(),g=el&&el.querySelector(".nvme svg");if(!g||meters(a,b)<5)return;const k=Math.PI/180;g.style.transform=`rotate(${Math.atan2((b[1]-a[1])*Math.cos(a[0]*k),b[0]-a[0])/k}deg)`;};
+const setEta=(dist,time)=>{$("#cdist").textContent=distTxt(dist);$("#ctime").textContent=Math.max(1,Math.round(time/60))+" دقيقة";$("#neta").textContent=Math.max(1,Math.round(time/60))+" دقيقة";$("#ninfo").textContent="المسافة المتبقية: "+distTxt(dist);};
 async function baseMap(to){
   const box=$("#nmap");
   try{await loadLeaflet();}catch(e){$("#nstep").textContent="تعذّر تحميل الخريطة";return null;}
@@ -908,10 +935,10 @@ async function trackView(k){
         if(r.dest&&!home){home=pinCust(m,r.dest,admin?"الزبون":"موقعك");if(!me)m.setView(r.dest,14);}
         if(r.pos){
           const p=[r.pos.lat,r.pos.lng];
-          if(me)me.setLatLng(p);else me=pinRider(m,p,esc(r.name));
+          if(me){const o=me.getLatLng();me.setLatLng(p);turnArrow(me,[o.lat,o.lng],p);}else me=pinRider(m,p,esc(r.name));
           if(!fitted&&r.dest){m.fitBounds([p,r.dest],{padding:[60,60],maxZoom:15});fitted=true;}
           if(road){road.remove();road=null;}
-          if(r.road){road=L.polyline(r.road.line,{color:"#1457e6",weight:7}).addTo(m);setEta(r.road.dist,r.road.time);}
+          if(r.road){road=drawRoute(m,r.road.line);setEta(r.road.dist,r.road.time);}
         }else $("#ninfo").textContent="بانتظار موقع المندوب…";
       }
     }
