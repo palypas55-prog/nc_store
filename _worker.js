@@ -808,11 +808,12 @@ async function lyApply(env, o) {
 }
 const pendingCount = async env => soft(env.DB.list({ prefix: "p:" }).then(r => r.keys.length), 0);
 const newOrdersCount = async env => soft(env.DB.list({ prefix: "n:" }).then(r => r.keys.length), 0);
+const isCourier = async (env, user, phone) => phone !== ADMIN_PHONE && (user.role === "courier" || !!(await env.DB.get("cr:" + phone)));
 const getFavs = async (env, phone) => JSON.parse((await env.DB.get("fv:" + phone)) || "[]");
 async function session(env, user, phone) {
   const cat = await readCatalog(env);
-  const admin = phone === ADMIN_PHONE;
-  return { favs: await getFavs(env, phone), token: await newSession(env, phone, user.pv), profile: profile(user), prices: pricesMap(cat.items, admin), admin, pending: admin ? await pendingCount(env) : 0, orders: admin ? await newOrdersCount(env) : 0 };
+  const admin = phone === ADMIN_PHONE, courier = await isCourier(env, user, phone);
+  return { courier, favs: await getFavs(env, phone), token: await newSession(env, phone, user.pv), profile: profile(user), prices: courier ? {} : pricesMap(cat.items, admin), admin, pending: admin ? await pendingCount(env) : 0, orders: admin ? await newOrdersCount(env) : 0 };
 }
 
 export default {
@@ -1096,8 +1097,8 @@ async function handle(request, env, ctx) {
         }
         if (route === "me") {
           if (!a) return json({ error: "انتهت الجلسة" }, 401);
-          const cat = await readCatalog(env);
-          return json({ favs: await getFavs(env, a.phone), profile: profile(a.user), prices: pricesMap(cat.items, a.admin), admin: a.admin, pending: a.admin ? await pendingCount(env) : 0, orders: a.admin ? await newOrdersCount(env) : 0, sup: a.admin ? await soft(env.DB.list({ prefix: "sa:" }).then(r => r.keys.length), 0) : (await env.DB.get("su:" + a.phone)) ? 1 : 0 });
+          const cat = await readCatalog(env), courier = await isCourier(env, a.user, a.phone);
+          return json({ courier, favs: await getFavs(env, a.phone), profile: profile(a.user), prices: courier ? {} : pricesMap(cat.items, a.admin), admin: a.admin, pending: a.admin ? await pendingCount(env) : 0, orders: a.admin ? await newOrdersCount(env) : 0, sup: a.admin ? await soft(env.DB.list({ prefix: "sa:" }).then(r => r.keys.length), 0) : (await env.DB.get("su:" + a.phone)) ? 1 : 0 });
         }
         if (route === "loyalty") {
           if (!a) return json({ error: "انتهت الجلسة" }, 401);
@@ -1288,7 +1289,8 @@ async function handle(request, env, ctx) {
         const name = safe(b.name, 60), sname = safe(b.sname, 60), phone = normPhone(b.phone), pin = String(b.pin ?? "");
         const city = safe(b.city, 40), area = safe(b.area, 60), loc = clean(b.loc, 300), lm = safe(b.lm, 120);
         if (name.length < 2) return json({ error: "اكتب اسمك الكامل" }, 400);
-        if (sname.length < 2) return json({ error: "اكتب اسم المحل" }, 400);
+        const role = b.role === "courier" ? "courier" : "";
+        if (!role && sname.length < 2) return json({ error: "اكتب اسم المحل" }, 400);
         if (!/^07\d{9}$/.test(phone)) return json({ error: "رقم الهاتف غير صحيح" }, 400);
         if (phone === ADMIN_PHONE) return json({ error: "هذا الرقم محجوز، استخدم تبويب «دخول»" }, 409);
         if (!/^[A-Za-z0-9]{6,12}$/.test(pin)) return json({ error: "الرمز السري من 6 إلى 12 حرفاً أو رقماً (إنجليزي)" }, 400);
@@ -1297,7 +1299,8 @@ async function handle(request, env, ctx) {
         if (await env.DB.get("u:" + phone)) return json({ error: "هذا الرقم مسجّل مسبقاً، استخدم تبويب «دخول»" }, 409);
         const salt = rnd(16);
         const invited = await env.DB.get("i:" + phone);
-        const user = { name, sname, phone, city, area, loc, lm, salt, hash: await hashPin(pin, salt), created: Date.now(), status: invited !== null ? "approved" : "pending" };
+        const user = { name, sname, phone, city, area, loc, lm, salt, hash: await hashPin(pin, salt), created: Date.now(), status: invited !== null && !role ? "approved" : "pending" };
+        if (role) user.role = role; // المندوب يحتاج موافقة المدير دائماً
         const ll = await resolveLL(loc);
         if (ll) { user.lat = ll[0]; user.lng = ll[1]; } else user.llx = 1;
         if (b.shop) {
@@ -1305,13 +1308,13 @@ async function handle(request, env, ctx) {
           await env.DB.put("si:" + phone, b.shop); user.shop = 1;
         }
         await env.DB.put("u:" + phone, JSON.stringify(user));
-        if (invited !== null) {
+        if (invited !== null && !role) {
           await env.DB.delete("i:" + phone);
           return json(await session(env, user, phone));
         }
         await env.DB.put("p:" + phone, "1");
         await bump(env);
-        bg(ctx, notify(env, `👤 طلب تسجيل جديد (بانتظار موافقتك)\nالاسم: ${name}\nالمحل: ${sname}\nالهاتف: ${phone}\nالمحافظة: ${city}\nالمنطقة: ${area}\nالموقع: ${loc}`));
+        bg(ctx, notify(env, `${role ? "🛵 طلب تسجيل مندوب" : "👤 طلب تسجيل جديد"} (بانتظار موافقتك)\nالاسم: ${name}\nالمحل: ${sname}\nالهاتف: ${phone}\nالمحافظة: ${city}\nالمنطقة: ${area}\nالموقع: ${loc}`));
         return json({ pending: true });
       }
 
@@ -1605,7 +1608,10 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
           u.status = act === "approve" ? "approved" : "rejected";
           await env.DB.put("u:" + phone, JSON.stringify(u));
           await env.DB.delete("p:" + phone);
+          if (act === "approve" && u.role === "courier") { await env.DB.put("cr:" + phone, u.name || phone); await env.DB.delete("i:" + phone); }
+          if (act === "reject") await env.DB.delete("cr:" + phone);
         }
+        if (act === "remove") await env.DB.delete("cr:" + phone);
         return json({ ok: true, pending: await pendingCount(env) });
       }
 
@@ -1894,6 +1900,7 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
       }
 
       if (route === "order") {
+        if (a && await isCourier(env, a.user, a.phone)) return json({ error: "حساب المندوب لا يمكنه الطلب" }, 403);
         if (!a) return json({ error: "انتهت الجلسة، سجّل الدخول من جديد" }, 401);
         if (await hit(env, "ord:" + a.phone, 20, 3600)) { secLog(env, ctx, "order_flood", { ip: ipOf(request), phone: a.phone }, true); return json({ error: "عدد الطلبات كبير خلال ساعة، حاول لاحقاً أو تواصل معنا" }, 429); }
         const cat = await getCatalog(env);

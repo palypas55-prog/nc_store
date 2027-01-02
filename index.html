@@ -312,6 +312,17 @@ header{background:var(--dark);border-bottom:3px solid var(--brand);box-shadow:0 
 </style>
 <div class="ov" id="ov"><div class="panel" id="panel"></div></div>
 <div class="ov" id="reg"></div>
+<div id="crhome"></div>
+<style id="courier-css">
+#crhome{display:none}
+body.courier>*:not(#ov):not(#reg):not(#crhome):not(#toast):not(#pushask):not(#ringbar):not(#areasheet):not(#intro):not(script):not(style){display:none!important}
+body.courier #crhome{display:block;max-width:420px;margin:0 auto;padding:calc(24px + env(safe-area-inset-top)) 16px 40px;text-align:center}
+#crhome img{width:150px;border-radius:12px}#crhome .main{display:block;margin-top:12px;padding:16px}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.roles button{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:10px;font-weight:800;font-size:14px}
+.roles i{display:block;font-style:normal;font-size:28px}
+.roles .on{border-color:var(--brand);background:#0f9d9422}
+</style>
 
 <script>
 const ROWS=[
@@ -552,15 +563,21 @@ async function apiRaw(path,body){
     return {...j,ok:r.ok,status:r.status};
   }catch(e){return {ok:false,status:0,error:"تعذّر الاتصال، تحقق من الإنترنت وأعد المحاولة"}}
 }
+let regRole="";
+function courierMode(on,name){
+  document.body.classList.toggle("courier",on);
+  try{on?localStorage.setItem("nc_cr","1"):localStorage.removeItem("nc_cr")}catch(e){}
+  $("#crhome").innerHTML=on?`<img src="logo.png" alt="NC Store"><h2>🛵 قائمة المندوب</h2><p>${esc(name||"")}</p><button class="main" data-crhome>📦 طلبات التوصيل</button><button class="main alt" data-notes>🔔 الإشعارات</button><button class="main alt" data-logout>تسجيل الخروج</button>`:"";
+}
 function setSession(d){
   if(d.token){tok=d.token;saveTok();}
   prof=d.profile;
   if(d.favs)favSet=new Set(d.favs);
   if(d.prices){PRICES_MAP=d.prices;P.forEach(x=>x.p=PRICES_MAP[x.id]??null);}
   isAdmin=!!d.admin;pendingN=d.pending||0;ordersN=d.orders||0;supN=d.sup||0;$("#adm").style.display=$("#ordbtn").style.display=isAdmin?"":"none";badge();if(isAdmin)startPoll();
-  dvMark();grid();count();startPing();if(!isAdmin){pushSync();pushAsk();}
+  courierMode(!!d.courier,prof&&prof.nm);dvMark();grid();count();startPing();if(!isAdmin){pushSync();pushAsk();}
 }
-function logout(){gpsStop();pushOff();$("#pushask")?.remove();clearInterval(pingT);pingT=null;clearInterval(pollT);pollT=null;ringStop();tok="";saveTok();prof=null;PRICES_MAP=null;isAdmin=false;$("#adm").style.display=$("#ordbtn").style.display="none";P.forEach(x=>x.p=null);coupon=null;cart={};save();count();favSet=new Set();cat="all";chips();grid();close();}
+function logout(){courierMode(false);gpsStop();pushOff();$("#pushask")?.remove();clearInterval(pingT);pingT=null;clearInterval(pollT);pollT=null;ringStop();tok="";saveTok();prof=null;PRICES_MAP=null;isAdmin=false;$("#adm").style.display=$("#ordbtn").style.display="none";P.forEach(x=>x.p=null);coupon=null;cart={};save();count();favSet=new Set();cat="all";chips();grid();close();}
 
 const PHOTO={si:"screen-iphone.jpg",bi:"battery-iphone.jpg",fl:"flex-iphone.jpg",fs:"earpiece-iphone.jpg",ss:"screen-samsung.jpg",sh:"screen-huawei.jpg",sn:"screen-infinix.jpg"};
 const ART=(()=>{
@@ -662,10 +679,10 @@ const open=()=>{cartView();$("#ov").classList.add("show")};
 const close=()=>$("#ov").classList.remove("show");
 
 function authOpen(mode){
-  const reg=mode==="reg";
+  const reg=mode==="reg";regRole="";
   $("#reg").innerHTML=`<div class="modal"><div class="mh"><img src="logo.png" alt="NC Store"><h3>أهلاً بك في NC Store</h3><p>سجّل الدخول لتشاهد الأسعار وتطلب</p></div><div class="mb">
   <div class="tabs"><button data-tab="login" class="${reg?"":"on"}">دخول</button><button data-tab="reg" class="${reg?"on":""}">تسجيل جديد</button></div>
-  ${reg?`<div class="f"><input id="rn" placeholder="الاسم الكامل"><input id="rsn" placeholder="اسم المحل"><input id="rp" type="tel" inputmode="tel" placeholder="رقم الهاتف"><input id="rw" type="password" maxlength="12" autocapitalize="off" autocomplete="off" placeholder="رمز سري (6-12 حرف أو رقم إنجليزي)"><select id="rc"><option value="">المحافظة</option>${provOpts()}</select><input id="ra" readonly autocomplete="off" placeholder="المنطقة / الحي (اختياري) — اختر المحافظة أولاً" style="cursor:pointer;background:#f5f7fa url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%238a94a6%27 stroke-width=%272.4%27 stroke-linecap=%27round%27%3E%3Cpath d=%27M6 9l6 6 6-6%27/%3E%3C/svg%3E') no-repeat left 16px center/18px"><div class="shopbox"><label>📷 صورة المتجر (اختياري)</label><input id="rs" type="file" accept="image/*"></div><button class="locbtn" type="button" data-loc="rl">📍 إرسال موقعي الحالي</button><input id="rl" placeholder="رابط موقعك على خرائط جوجل"><input id="rm" placeholder="أقرب نقطة دالة (اختياري)"></div><div class="err" id="aerr"></div><button class="main" data-doreg>إنشاء حساب</button>`
+  ${reg?`<div class="roles"><button type="button" class="on" data-role=""><i>🛍️</i>زبون</button><button type="button" data-role="courier"><i>🛵</i>مندوب</button></div><div class="f"><input id="rn" placeholder="الاسم الكامل"><input id="rsn" placeholder="اسم المحل"><input id="rp" type="tel" inputmode="tel" placeholder="رقم الهاتف"><input id="rw" type="password" maxlength="12" autocapitalize="off" autocomplete="off" placeholder="رمز سري (6-12 حرف أو رقم إنجليزي)"><select id="rc"><option value="">المحافظة</option>${provOpts()}</select><input id="ra" readonly autocomplete="off" placeholder="المنطقة / الحي (اختياري) — اختر المحافظة أولاً" style="cursor:pointer;background:#f5f7fa url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%238a94a6%27 stroke-width=%272.4%27 stroke-linecap=%27round%27%3E%3Cpath d=%27M6 9l6 6 6-6%27/%3E%3C/svg%3E') no-repeat left 16px center/18px"><div class="shopbox"><label>📷 صورة المتجر (اختياري)</label><input id="rs" type="file" accept="image/*"></div><button class="locbtn" type="button" data-loc="rl">📍 إرسال موقعي الحالي</button><input id="rl" placeholder="رابط موقعك على خرائط جوجل"><input id="rm" placeholder="أقرب نقطة دالة (اختياري)"></div><div class="err" id="aerr"></div><button class="main" data-doreg>إنشاء حساب</button>`
   :`<div class="f"><input id="lp" type="tel" inputmode="tel" placeholder="رقم الهاتف"><input id="lw" type="password" maxlength="12" autocapitalize="off" autocomplete="off" placeholder="الرمز السري"></div><div class="err" id="aerr"></div><button class="main" data-dologin>دخول</button><button class="skip" data-forgot>نسيت كلمة المرور؟</button>`}
   <button class="skip" data-skip>تخطي الآن</button><a class="skip" style="text-align:center" href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a></div></div>`;
   $("#reg").classList.add("show");
@@ -684,7 +701,7 @@ async function doReg(t){
   const g=i=>$("#"+i).value.trim(),er=$("#aerr");
   const name=g("rn"),sname=g("rsn"),ph=normPhone(g("rp")),pin=toLatin(g("rw")),city=g("rc"),area=g("ra"),loc=g("rl"),lm=g("rm");
   if(name.length<2){er.textContent="اكتب اسمك الكامل";return;}
-  if(sname.length<2){er.textContent="اكتب اسم المحل";return;}
+  if(!regRole&&sname.length<2){er.textContent="اكتب اسم المحل";return;}
   if(!/^07\d{9}$/.test(ph)){er.textContent="اكتب رقم هاتف صحيح مكوّن من 11 رقماً";return;}
   if(!/^[A-Za-z0-9]{6,12}$/.test(pin)){er.textContent="الرمز السري من 6 إلى 12 حرفاً أو رقماً (إنجليزي)";return;}
   if(!city){er.textContent="اختر المحافظة";return;}
@@ -692,7 +709,7 @@ async function doReg(t){
   t.disabled=true;er.textContent="جاري الإرسال…";
   let shop;const fl=$("#rs").files[0];
   if(fl){try{shop=await readImg(fl,520,0.7);}catch(e){t.disabled=false;er.textContent="تعذّر قراءة صورة المتجر، جرّب صورة أخرى";return;}}
-  const r=await api("register",{name,sname,phone:ph,pin,city,area,loc,lm,shop});t.disabled=false;er.textContent="";
+  const r=await api("register",{role:regRole,name,sname,phone:ph,pin,city,area,loc,lm,shop});t.disabled=false;er.textContent="";
   if(!r.ok){er.textContent=r.error||"حدث خطأ، أعد المحاولة";return;}
   if(r.pending){$("#reg").innerHTML=`<div class="modal"><h3>✅ تم إرسال طلب التسجيل</h3><p>حسابك بانتظار موافقة المتجر. بعد الموافقة ادخل برقم هاتفك والرقم السري الذي اخترته.</p><button class="main" data-tab="login">رجوع لصفحة الدخول</button></div>`;return;}
   setSession(r);$("#reg").classList.remove("show");
@@ -1089,7 +1106,7 @@ function uCard(u,mode){
   const img=u.shop?`<a data-shop="${esc(u.phone)}" target="_blank" rel="noopener"><img class="shopimg" style="width:56px;height:56px" alt=""></a>`:"";
   const btns=mode==="pending"?`<div class="btns"><button class="main" data-aok="${esc(u.phone)}">✅ موافقة</button><button class="main alt" style="margin-top:0;color:#dc2626;border-color:#dc2626" data-ano="${esc(u.phone)}">❌ رفض</button></div>`
    :`<div class="btns"><button class="main alt" style="margin-top:0;color:#dc2626;border-color:#dc2626" data-arem="${esc(u.phone)}">🗑️ إزالة المشترك</button></div>`;
-  return `<div class="ucard"><div class="urow">${img}<div style="flex:1;min-width:0"><span class="nc-dot ${online(u.seen)?"on":""}"></span>👤 <b>${esc(u.name)}</b>${u.sname?" · 🏪 "+esc(u.sname):""}${u.status==="rejected"?' <span class="tag new">مرفوض</span>':""}<br><small style="color:var(--mute)">${seenTxt(u.seen)}</small><br>📞 <a href="tel:${esc(u.phone)}">${esc(u.phone)}</a><br>📍 ${esc(u.city)}${u.area?" - "+esc(u.area):""}${u.lm?" — "+esc(u.lm):""}<br>${locOf(u)}</div></div>${btns}</div>`;
+  return `<div class="ucard"><div class="urow">${img}<div style="flex:1;min-width:0"><span class="nc-dot ${online(u.seen)?"on":""}"></span>👤 <b>${esc(u.name)}</b>${u.role==="courier"?' <span class="tag new">🛵 مندوب</span>':""}${u.sname?" · 🏪 "+esc(u.sname):""}${u.status==="rejected"?' <span class="tag new">مرفوض</span>':""}<br><small style="color:var(--mute)">${seenTxt(u.seen)}</small><br>📞 <a href="tel:${esc(u.phone)}">${esc(u.phone)}</a><br>📍 ${esc(u.city)}${u.area?" - "+esc(u.area):""}${u.lm?" — "+esc(u.lm):""}<br>${locOf(u)}</div></div>${btns}</div>`;
 }
 function admSubs(){
   const ap=adm.users.filter(u=>u.status==="approved"),pe=adm.users.filter(u=>u.status==="pending"),rj=adm.users.filter(u=>u.status==="rejected");
@@ -1344,6 +1361,8 @@ document.addEventListener("click",e=>{
   else if(d.cradd!==undefined)admCourier({add:$("#crp").value.trim()});
   else if(d.crdel!==undefined){if(confirm("إزالة المندوب؟"))admCourier({remove:d.crdel});}
   else if(d.crview!==undefined)crView({});
+  else if(d.crhome!==undefined){$("#panel").innerHTML='<div class="pb"><div class="empty">جاري التحميل…</div><button class="x" data-close>×</button></div>';$("#ov").classList.add("show");crView({});}
+  else if(d.role!==undefined){regRole=d.role;document.querySelectorAll(".roles button").forEach(b=>b.classList.toggle("on",b.dataset.role===regRole));$("#rsn").hidden=$("#reg .shopbox").hidden=!!regRole;}
   else if(d.tghook!==undefined)tgHookSet(false);
   else if(d.tglink!==undefined)tgLink(t);
   else if(d.nav!==undefined)navView(d.nav);
@@ -1418,7 +1437,7 @@ $("#q").addEventListener("pointerdown",e=>{const i=e.target;if(document.activeEl
 chips();grid();count();
 (async()=>{
   await loadCatalog();
-  if(tok){const r=await api("me");if(r.ok)setSession(r);else if(r.status===401){tok="";saveTok();}}
+  if(tok){try{if(localStorage.getItem("nc_cr"))courierMode(true)}catch(e){}const r=await api("me");if(r.ok)setSession(r);else if(r.status===401){tok="";saveTok();courierMode(false);}}
   let sk=false;try{sk=!!localStorage.getItem("skipreg")}catch(e){}
   if(!prof&&!sk)authOpen("login");
 })();
