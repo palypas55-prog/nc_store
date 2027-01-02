@@ -2635,76 +2635,20 @@ main.wrap{max-width:1228px}
   var widget=document.getElementById('ncElevenLabsWidget');
   var status=document.getElementById('ncVoiceCallStatus');
   if(!button||!widget||!status)return;
-  var loading=false,connected=false;
   function say(message){status.textContent=message;status.classList.add('show');}
-  function hideStatus(){status.classList.remove('show');}
-  function ready(){return typeof widget.startConversation==='function';}
-  function enableWhenReady(){
-    var started=Date.now();
-    var poll=setInterval(function(){
-      if(ready()){
-        clearInterval(poll);button.disabled=false;hideStatus();
-      }else if(Date.now()-started>15000){
-        clearInterval(poll);button.disabled=false;
-        say('تعذر تحميل المساعد الصوتي. حدّث الصفحة أو استخدم نافذة المساعد.');
-        widget.classList.add('nc-widget-fallback');
-      }
-    },200);
-  }
-  button.addEventListener('click',async function(){
-    if(loading)return;
-    if(!ready()){
-      say('المساعد لم يكتمل تحميله بعد. انتظر قليلاً ثم حاول مجدداً.');
-      return;
-    }
-    if(!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-      say('الاتصال الصوتي يحتاج فتح الموقع عبر HTTPS ومنح إذن الميكروفون.');
-      return;
-    }
-    loading=true;button.disabled=true;
-    say('يرجى السماح باستخدام الميكروفون لبدء المكالمة.');
-    try{
-      await widget.startConversation();
-      connected=true;
-      say('تم بدء الاتصال. تحدث الآن مع مساعد NC STORE.');
-    }catch(error){
-      console.error('NC STORE voice assistant:',error);
-      var msg=String(error&&error.message||error||'');
-      if(/permission|denied|microphone/i.test(msg)){
-        say('لم يتم السماح بالميكروفون. افتح إعدادات الموقع واسمح باستخدام الميكروفون.');
-      }else{
-        say('تعذر بدء المكالمة. تحقق من الإنترنت وإعدادات الوكيل ثم حاول مجدداً.');
-      }
-    }finally{
-      loading=false;button.disabled=false;
-    }
-  });
-  widget.addEventListener('conversationStarted',function(){
-    connected=true;say('أنت متصل الآن بمساعد NC STORE الصوتي.');
-  });
-  widget.addEventListener('conversationEnded',function(){
-    connected=false;say('انتهت المكالمة. يمكنك الاتصال بنا مجدداً.');
+  function fail(){button.disabled=false;say('تعذر تحميل خدمة الصوت. تحقق من الإنترنت ثم حدّث الصفحة.');}
+  button.addEventListener('click',function(){
+    if(!window.customElements||!customElements.get('elevenlabs-convai')){fail();return;}
+    status.classList.remove('show');
+    button.style.display='none';
+    widget.classList.add('nc-widget-fallback');
   });
   var script=document.createElement('script');
   script.src='https://unpkg.com/@elevenlabs/convai-widget-embed';
-  script.async=true;script.type='text/javascript';
-  script.onload=function(){
-    if(window.customElements&&customElements.whenDefined){
-      customElements.whenDefined('elevenlabs-convai').then(enableWhenReady).catch(function(){
-        button.disabled=false;widget.classList.add('nc-widget-fallback');
-        say('تعذر تهيئة المساعد الصوتي. استخدم نافذة المساعد الظاهرة.');
-      });
-    }else{
-      enableWhenReady();
-    }
-  };
-  script.onerror=function(){
-    button.disabled=false;widget.classList.add('nc-widget-fallback');
-    say('تعذر تحميل خدمة الصوت. تحقق من الإنترنت ثم حدّث الصفحة.');
-  };
-  say('جارٍ تجهيز المساعد الصوتي...');
+  script.async=true;
+  script.onload=function(){button.disabled=false;};
+  script.onerror=fail;
   document.body.appendChild(script);
-  enableWhenReady();
 })();
 </script>
 
