@@ -563,7 +563,7 @@ async function apiRaw(path,body){
     return {...j,ok:r.ok,status:r.status};
   }catch(e){return {ok:false,status:0,error:"تعذّر الاتصال، تحقق من الإنترنت وأعد المحاولة"}}
 }
-let regRole="";
+let admRole="";
 function courierMode(on,name){
   document.body.classList.toggle("courier",on);
   try{on?localStorage.setItem("nc_cr","1"):localStorage.removeItem("nc_cr")}catch(e){}
@@ -679,10 +679,10 @@ const open=()=>{cartView();$("#ov").classList.add("show")};
 const close=()=>$("#ov").classList.remove("show");
 
 function authOpen(mode){
-  const reg=mode==="reg";regRole="";
+  const reg=mode==="reg";
   $("#reg").innerHTML=`<div class="modal"><div class="mh"><img src="logo.png" alt="NC Store"><h3>أهلاً بك في NC Store</h3><p>سجّل الدخول لتشاهد الأسعار وتطلب</p></div><div class="mb">
   <div class="tabs"><button data-tab="login" class="${reg?"":"on"}">دخول</button><button data-tab="reg" class="${reg?"on":""}">تسجيل جديد</button></div>
-  ${reg?`<div class="roles"><button type="button" class="on" data-role=""><i>🛍️</i>زبون</button><button type="button" data-role="courier"><i>🛵</i>مندوب</button></div><div class="f"><input id="rn" placeholder="الاسم الكامل"><input id="rsn" placeholder="اسم المحل"><input id="rp" type="tel" inputmode="tel" placeholder="رقم الهاتف"><input id="rw" type="password" maxlength="12" autocapitalize="off" autocomplete="off" placeholder="رمز سري (6-12 حرف أو رقم إنجليزي)"><select id="rc"><option value="">المحافظة</option>${provOpts()}</select><input id="ra" readonly autocomplete="off" placeholder="المنطقة / الحي (اختياري) — اختر المحافظة أولاً" style="cursor:pointer;background:#f5f7fa url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%238a94a6%27 stroke-width=%272.4%27 stroke-linecap=%27round%27%3E%3Cpath d=%27M6 9l6 6 6-6%27/%3E%3C/svg%3E') no-repeat left 16px center/18px"><div class="shopbox"><label>📷 صورة المتجر (اختياري)</label><input id="rs" type="file" accept="image/*"></div><button class="locbtn" type="button" data-loc="rl">📍 إرسال موقعي الحالي</button><input id="rl" placeholder="رابط موقعك على خرائط جوجل"><input id="rm" placeholder="أقرب نقطة دالة (اختياري)"></div><div class="err" id="aerr"></div><button class="main" data-doreg>إنشاء حساب</button>`
+  ${reg?`<div class="f"><input id="rn" placeholder="الاسم الكامل"><input id="rsn" placeholder="اسم المحل"><input id="rp" type="tel" inputmode="tel" placeholder="رقم الهاتف"><input id="rw" type="password" maxlength="12" autocapitalize="off" autocomplete="off" placeholder="رمز سري (6-12 حرف أو رقم إنجليزي)"><select id="rc"><option value="">المحافظة</option>${provOpts()}</select><input id="ra" readonly autocomplete="off" placeholder="المنطقة / الحي (اختياري) — اختر المحافظة أولاً" style="cursor:pointer;background:#f5f7fa url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%238a94a6%27 stroke-width=%272.4%27 stroke-linecap=%27round%27%3E%3Cpath d=%27M6 9l6 6 6-6%27/%3E%3C/svg%3E') no-repeat left 16px center/18px"><div class="shopbox"><label>📷 صورة المتجر (اختياري)</label><input id="rs" type="file" accept="image/*"></div><button class="locbtn" type="button" data-loc="rl">📍 إرسال موقعي الحالي</button><input id="rl" placeholder="رابط موقعك على خرائط جوجل"><input id="rm" placeholder="أقرب نقطة دالة (اختياري)"></div><div class="err" id="aerr"></div><button class="main" data-doreg>إنشاء حساب</button>`
   :`<div class="f"><input id="lp" type="tel" inputmode="tel" placeholder="رقم الهاتف"><input id="lw" type="password" maxlength="12" autocapitalize="off" autocomplete="off" placeholder="الرمز السري"></div><div class="err" id="aerr"></div><button class="main" data-dologin>دخول</button><button class="skip" data-forgot>نسيت كلمة المرور؟</button>`}
   <button class="skip" data-skip>تخطي الآن</button><a class="skip" style="text-align:center" href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a></div></div>`;
   $("#reg").classList.add("show");
@@ -701,7 +701,7 @@ async function doReg(t){
   const g=i=>$("#"+i).value.trim(),er=$("#aerr");
   const name=g("rn"),sname=g("rsn"),ph=normPhone(g("rp")),pin=toLatin(g("rw")),city=g("rc"),area=g("ra"),loc=g("rl"),lm=g("rm");
   if(name.length<2){er.textContent="اكتب اسمك الكامل";return;}
-  if(!regRole&&sname.length<2){er.textContent="اكتب اسم المحل";return;}
+  if(sname.length<2){er.textContent="اكتب اسم المحل";return;}
   if(!/^07\d{9}$/.test(ph)){er.textContent="اكتب رقم هاتف صحيح مكوّن من 11 رقماً";return;}
   if(!/^[A-Za-z0-9]{6,12}$/.test(pin)){er.textContent="الرمز السري من 6 إلى 12 حرفاً أو رقماً (إنجليزي)";return;}
   if(!city){er.textContent="اختر المحافظة";return;}
@@ -709,7 +709,7 @@ async function doReg(t){
   t.disabled=true;er.textContent="جاري الإرسال…";
   let shop;const fl=$("#rs").files[0];
   if(fl){try{shop=await readImg(fl,520,0.7);}catch(e){t.disabled=false;er.textContent="تعذّر قراءة صورة المتجر، جرّب صورة أخرى";return;}}
-  const r=await api("register",{role:regRole,name,sname,phone:ph,pin,city,area,loc,lm,shop});t.disabled=false;er.textContent="";
+  const r=await api("register",{name,sname,phone:ph,pin,city,area,loc,lm,shop});t.disabled=false;er.textContent="";
   if(!r.ok){er.textContent=r.error||"حدث خطأ، أعد المحاولة";return;}
   if(r.pending){$("#reg").innerHTML=`<div class="modal"><h3>✅ تم إرسال طلب التسجيل</h3><p>حسابك بانتظار موافقة المتجر. بعد الموافقة ادخل برقم هاتفك والرقم السري الذي اخترته.</p><button class="main" data-tab="login">رجوع لصفحة الدخول</button></div>`;return;}
   setSession(r);$("#reg").classList.remove("show");
@@ -1109,9 +1109,10 @@ function uCard(u,mode){
   return `<div class="ucard"><div class="urow">${img}<div style="flex:1;min-width:0"><span class="nc-dot ${online(u.seen)?"on":""}"></span>👤 <b>${esc(u.name)}</b>${u.role==="courier"?' <span class="tag new">🛵 مندوب</span>':""}${u.sname?" · 🏪 "+esc(u.sname):""}${u.status==="rejected"?' <span class="tag new">مرفوض</span>':""}<br><small style="color:var(--mute)">${seenTxt(u.seen)}</small><br>📞 <a href="tel:${esc(u.phone)}">${esc(u.phone)}</a><br>📍 ${esc(u.city)}${u.area?" - "+esc(u.area):""}${u.lm?" — "+esc(u.lm):""}<br>${locOf(u)}</div></div>${btns}</div>`;
 }
 function admSubs(){
+  admRole="";
   const ap=adm.users.filter(u=>u.status==="approved"),pe=adm.users.filter(u=>u.status==="pending"),rj=adm.users.filter(u=>u.status==="rejected");
   $("#panel").innerHTML=`<div class="ph">المشتركون (${ap.length})<button class="x" data-close>×</button></div><div class="pb"><button class="main alt" data-ncrefsubs style="margin:0 0 8px">🔄 تحديث حالة الاتصال</button>
-  <div class="ucard"><b>➕ إضافة مشترك برقم الهاتف</b><div class="f" style="margin-top:6px"><input id="sp" type="tel" inputmode="tel" placeholder="رقم الهاتف"><input id="sn" placeholder="الاسم (اختياري)"></div><div class="err" id="aerr"></div><button class="main" data-aadd>إضافة</button><small style="color:var(--mute)">المشترك يسجّل بنفس الرقم فيُقبل مباشرة بدون انتظار.</small></div>
+  <div class="ucard"><b>➕ إضافة مشترك برقم الهاتف</b><div class="f" style="margin-top:6px"><input id="sp" type="tel" inputmode="tel" placeholder="رقم الهاتف"><input id="sn" placeholder="الاسم (اختياري)"><input id="spw" type="text" maxlength="12" autocapitalize="off" autocomplete="off" placeholder="الرمز السري (6-12 حرف أو رقم إنجليزي)"></div><div class="roles" style="margin-top:8px"><button type="button" class="on" data-role=""><i>🛍️</i>زبون</button><button type="button" data-role="courier"><i>🛵</i>مندوب</button></div><div class="err" id="aerr"></div><button class="main" data-aadd>إضافة</button><small style="color:var(--mute)">إذا كتبت رمزاً يدخل مباشرة بالرقم والرمز. بدون رمز (للزبون فقط) يسجّل بنفسه بنفس الرقم فيُقبل مباشرة.</small></div>
   ${pe.length?`<h4 style="margin:10px 0 6px">⏳ بانتظار موافقتك (${pe.length})</h4>`+pe.map(u=>uCard(u,"pending")).join(""):""}
   ${adm.invites.length?`<h4 style="margin:10px 0 6px">📨 مضافون لم يسجّلوا بعد (${adm.invites.length})</h4>`+adm.invites.map(i=>`<div class="row"><div class="i">📞 ${esc(i.phone)}<small>${esc(i.name)}</small></div><button class="qbtn" data-aun="${esc(i.phone)}">🗑️</button></div>`).join(""):""}
   <h4 style="margin:10px 0 6px">✅ المشتركون (${ap.length})</h4>${ap.map(u=>uCard(u,"ok")).join("")||'<div class="empty">لا يوجد مشتركون بعد</div>'}
@@ -1362,7 +1363,7 @@ document.addEventListener("click",e=>{
   else if(d.crdel!==undefined){if(confirm("إزالة المندوب؟"))admCourier({remove:d.crdel});}
   else if(d.crview!==undefined)crView({});
   else if(d.crhome!==undefined){$("#panel").innerHTML='<div class="pb"><div class="empty">جاري التحميل…</div><button class="x" data-close>×</button></div>';$("#ov").classList.add("show");crView({});}
-  else if(d.role!==undefined){regRole=d.role;document.querySelectorAll(".roles button").forEach(b=>b.classList.toggle("on",b.dataset.role===regRole));$("#rsn").hidden=$("#reg .shopbox").hidden=!!regRole;}
+  else if(d.role!==undefined){admRole=d.role;document.querySelectorAll(".roles button").forEach(b=>b.classList.toggle("on",b.dataset.role===admRole));}
   else if(d.tghook!==undefined)tgHookSet(false);
   else if(d.tglink!==undefined)tgLink(t);
   else if(d.nav!==undefined)navView(d.nav);
@@ -1387,7 +1388,9 @@ document.addEventListener("click",e=>{
   else if(d.aadd!==undefined){
     const ph=normPhone($("#sp").value.trim()),er=$("#aerr");
     if(!/^07\d{9}$/.test(ph)){er.textContent="اكتب رقم هاتف صحيح مكوّن من 11 رقماً";return;}
-    admAct(t,"admin/adduser",{phone:ph,name:$("#sn").value.trim()},admSubs);
+    const pin=toLatin($("#spw").value.trim());
+    if((pin||admRole)&&!/^[A-Za-z0-9]{6,12}$/.test(pin)){er.textContent="اكتب رمزاً سرياً من 6 إلى 12 حرفاً أو رقماً (إنجليزي)";return;}
+    admAct(t,"admin/adduser",{phone:ph,name:$("#sn").value.trim(),pin,role:admRole},admSubs);
   }
   else if(d.aok!==undefined)admAct(t,"admin/user",{phone:d.aok,action:"approve"},admSubs);
   else if(d.ano!==undefined)admAct(t,"admin/user",{phone:d.ano,action:"reject"},admSubs);

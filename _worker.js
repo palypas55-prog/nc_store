@@ -1289,8 +1289,7 @@ async function handle(request, env, ctx) {
         const name = safe(b.name, 60), sname = safe(b.sname, 60), phone = normPhone(b.phone), pin = String(b.pin ?? "");
         const city = safe(b.city, 40), area = safe(b.area, 60), loc = clean(b.loc, 300), lm = safe(b.lm, 120);
         if (name.length < 2) return json({ error: "اكتب اسمك الكامل" }, 400);
-        const role = b.role === "courier" ? "courier" : "";
-        if (!role && sname.length < 2) return json({ error: "اكتب اسم المحل" }, 400);
+        if (sname.length < 2) return json({ error: "اكتب اسم المحل" }, 400);
         if (!/^07\d{9}$/.test(phone)) return json({ error: "رقم الهاتف غير صحيح" }, 400);
         if (phone === ADMIN_PHONE) return json({ error: "هذا الرقم محجوز، استخدم تبويب «دخول»" }, 409);
         if (!/^[A-Za-z0-9]{6,12}$/.test(pin)) return json({ error: "الرمز السري من 6 إلى 12 حرفاً أو رقماً (إنجليزي)" }, 400);
@@ -1299,8 +1298,7 @@ async function handle(request, env, ctx) {
         if (await env.DB.get("u:" + phone)) return json({ error: "هذا الرقم مسجّل مسبقاً، استخدم تبويب «دخول»" }, 409);
         const salt = rnd(16);
         const invited = await env.DB.get("i:" + phone);
-        const user = { name, sname, phone, city, area, loc, lm, salt, hash: await hashPin(pin, salt), created: Date.now(), status: invited !== null && !role ? "approved" : "pending" };
-        if (role) user.role = role; // المندوب يحتاج موافقة المدير دائماً
+        const user = { name, sname, phone, city, area, loc, lm, salt, hash: await hashPin(pin, salt), created: Date.now(), status: invited !== null ? "approved" : "pending" };
         const ll = await resolveLL(loc);
         if (ll) { user.lat = ll[0]; user.lng = ll[1]; } else user.llx = 1;
         if (b.shop) {
@@ -1308,13 +1306,13 @@ async function handle(request, env, ctx) {
           await env.DB.put("si:" + phone, b.shop); user.shop = 1;
         }
         await env.DB.put("u:" + phone, JSON.stringify(user));
-        if (invited !== null && !role) {
+        if (invited !== null) {
           await env.DB.delete("i:" + phone);
           return json(await session(env, user, phone));
         }
         await env.DB.put("p:" + phone, "1");
         await bump(env);
-        bg(ctx, notify(env, `${role ? "🛵 طلب تسجيل مندوب" : "👤 طلب تسجيل جديد"} (بانتظار موافقتك)\nالاسم: ${name}\nالمحل: ${sname}\nالهاتف: ${phone}\nالمحافظة: ${city}\nالمنطقة: ${area}\nالموقع: ${loc}`));
+        bg(ctx, notify(env, `👤 طلب تسجيل جديد (بانتظار موافقتك)\nالاسم: ${name}\nالمحل: ${sname}\nالهاتف: ${phone}\nالمحافظة: ${city}\nالمنطقة: ${area}\nالموقع: ${loc}`));
         return json({ pending: true });
       }
 
@@ -1625,6 +1623,15 @@ Category codes: si iPhone screens, bi iPhone batteries, fl iPhone charging flex,
           if (u.status === "approved" || !u.status) return json({ error: "هذا الرقم مشترك مسبقاً" }, 409);
           u.status = "approved"; await env.DB.put("u:" + phone, JSON.stringify(u)); await env.DB.delete("p:" + phone);
           return json({ ok: true, approved: true });
+        }
+        const pin = String(b.pin ?? ""), courier = b.role === "courier";
+        if ((pin || courier) && !/^[A-Za-z0-9]{6,12}$/.test(pin)) return json({ error: "الرمز السري من 6 إلى 12 حرفاً أو رقماً (إنجليزي)" }, 400);
+        if (pin) {
+          const salt = rnd(16), user = { name: name || phone, sname: "", phone, city: "", area: "", loc: "", lm: "", salt, hash: await hashPin(pin, salt), pv: Date.now(), created: Date.now(), status: "approved" };
+          if (courier) { user.role = "courier"; await env.DB.put("cr:" + phone, user.name); } else await env.DB.delete("cr:" + phone);
+          await env.DB.put("u:" + phone, JSON.stringify(user));
+          await env.DB.delete("i:" + phone);
+          return json({ ok: true });
         }
         await env.DB.put("i:" + phone, name);
         return json({ ok: true });
