@@ -2588,5 +2588,69 @@ main.wrap{max-width:1228px}
 @media(max-width:360px){.vmatch{gap:5px}.vmatch-card{padding:5px}.vmatch-card img{height:105px}.vmatch-card b{font-size:10px}}
 </style>
 
+
+<!-- NC STORE: ElevenLabs direct voice assistant -->
+<style id="nc-voice-assistant-style">
+  #ncVoiceCallButton{
+    position:fixed; z-index:9997; left:16px;
+    bottom:calc(var(--navh, 80px) + env(safe-area-inset-bottom, 0px) + 14px);
+    display:flex; align-items:center; justify-content:center; gap:10px;
+    min-height:54px; padding:0 19px; border:0; border-radius:999px;
+    background:linear-gradient(135deg,#111827,#263b59); color:#fff;
+    box-shadow:0 8px 26px rgba(15,23,42,.24); font:inherit;font-size:15px;font-weight:600;line-height:1.2;
+    cursor:pointer; direction:rtl; -webkit-tap-highlight-color:transparent;
+  }
+  #ncVoiceCallButton:focus-visible{outline:3px solid #60a5fa;outline-offset:3px}
+  #ncVoiceCallButton[disabled]{opacity:.72;cursor:wait}
+  #ncVoiceCallButton .nc-voice-icon{width:21px;height:21px;display:block;flex:none}
+  #ncVoiceCallStatus{position:fixed;z-index:9997;left:16px;bottom:calc(var(--navh, 80px) + env(safe-area-inset-bottom, 0px) + 76px);max-width:min(290px,calc(100vw - 32px));padding:8px 12px;border-radius:12px;background:#fff;color:#263244;box-shadow:0 3px 18px #0002;font:inherit;font-size:13px;line-height:1.5;display:none;direction:rtl}
+  #ncVoiceCallStatus.show{display:block}
+  #ncElevenLabsWidget{display:none!important}
+  @media(min-width:900px){#ncVoiceCallButton{left:24px;bottom:24px}#ncVoiceCallStatus{left:24px;bottom:86px}}
+</style>
+<button id="ncVoiceCallButton" type="button" aria-label="اتصل بمساعد NC STORE الصوتي">
+  <svg class="nc-voice-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 1 0-7 0v5A3.5 3.5 0 0 0 12 15Z" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+  <span>اتصل بالمساعد الصوتي</span>
+</button>
+<div id="ncVoiceCallStatus" role="status" aria-live="polite"></div>
+<elevenlabs-convai id="ncElevenLabsWidget" agent-id="agent_8101mbb5da8tfqgrafw22tzbnh1h"></elevenlabs-convai>
+<script>
+(function(){
+  var button=document.getElementById('ncVoiceCallButton');
+  var widget=document.getElementById('ncElevenLabsWidget');
+  var status=document.getElementById('ncVoiceCallStatus');
+  if(!button||!widget||!status)return;
+  function say(message){status.textContent=message;status.classList.add('show');}
+  function ready(){return !!(widget&&typeof widget.startConversation==='function');}
+  button.addEventListener('click',async function(){
+    if(!ready()){say('جارٍ تجهيز الاتصال الصوتي، حاول مرة أخرى بعد لحظات.');return;}
+    button.disabled=true;
+    say('يرجى السماح باستخدام الميكروفون لبدء المكالمة.');
+    try{
+      await widget.startConversation();
+      say('أنت متصل الآن بمساعد NC STORE الصوتي.');
+    }catch(error){
+      say('تعذر بدء المكالمة. تأكد من السماح بالميكروفون ثم حاول مجدداً.');
+      console.error('NC STORE voice assistant:',error);
+    }finally{button.disabled=false;}
+  });
+  widget.addEventListener('conversationStarted',function(){say('أنت متصل الآن بمساعد NC STORE الصوتي.');});
+  widget.addEventListener('conversationEnded',function(){say('انتهت المكالمة. يمكنك الاتصال بنا مجدداً في أي وقت.');});
+  var script=document.createElement('script');
+  script.src='https://unpkg.com/@elevenlabs/convai-widget-embed';
+  script.async=true;script.type='text/javascript';
+  script.onload=function(){if(window.customElements&&customElements.whenDefined){customElements.whenDefined('elevenlabs-convai').then(function(){button.disabled=false;});}};
+  script.onerror=function(){say('تعذر تحميل خدمة الاتصال الصوتي. تحقق من اتصال الإنترنت.');};
+  button.disabled=true;
+  say('جارٍ تجهيز المساعد الصوتي...');
+  document.body.appendChild(script);
+  var attempts=0,timer=setInterval(function(){
+    attempts++;
+    if(ready()){clearInterval(timer);button.disabled=false;status.classList.remove('show');}
+    else if(attempts>40){clearInterval(timer);button.disabled=false;say('تعذر تجهيز المساعد الآن. حاول تحديث الصفحة.');}
+  },250);
+})();
+</script>
+
 </body>
 </html>
